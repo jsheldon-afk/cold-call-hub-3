@@ -61,7 +61,8 @@
   .cb{padding:14px 16px}
   #map{height:520px}
   #lmap{height:360px}
-  #map,#lmap{position:relative;z-index:0;isolation:isolate;background:#EEF1F4}
+  #cmap{height:340px}
+  #map,#lmap,#cmap{position:relative;z-index:0;isolation:isolate;background:#EEF1F4}
   .maptools{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
   .maptools button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink-2)}
   .maptools button:hover{border-color:var(--blue-2);color:var(--blue)}
@@ -210,6 +211,9 @@
     <div>
       <div class="card"><div class="ch">Namedroppers to mention</div><div class="scroll"><table id="l-nd"></table></div></div>
       <div class="card"><div class="ch">Nearby Bilt buildings &amp; Dinova companies</div><div class="cb" id="l-hooks"></div></div>
+      <div class="card"><div class="ch">Bilt and Dinova around this prospect <span id="cmleg"></span></div>
+        <div class="maptools" id="cmtools"><button data-c="Bilt" class="on">Bilt</button><button data-c="Dinova">Dinova</button><span class="hint" id="cmsum" style="margin-left:6px"></span></div>
+        <div id="cmap"></div></div>
     </div>
   </div>
 </div>
@@ -429,7 +433,7 @@ function initSearch(){bindSearch($('#q'),$('#dd'),{places:true});bindSearch($('#
   $('#lclear').onclick=()=>{SEL=null;['#lh','#lc','#lt','#lp'].forEach(x=>$(x).value='');renderLookup()};
   loadProspects()}
 function showTab(v){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));$('#v-market').hidden=v!=='market';$('#v-lookup').hidden=v!=='lookup';
-  setTimeout(()=>{if(v==='market')map.invalidateSize();else if(lmap)lmap.invalidateSize()},0)}
+  setTimeout(()=>{if(v==='market')map.invalidateSize();else{if(lmap)lmap.invalidateSize();if(cmap)cmap.invalidateSize()}},0)}
 function goMarket(m,h){showTab('market');
   $('#mkt').value=m;try{localStorage.setItem('pi_mkt',m)}catch(e){}renderMarket();setTimeout(()=>{map.invalidateSize();
     if(h){const p=cur.filter(r=>r.h===h&&r.la!=null);if(p.length)map.fitBounds(L.latLngBounds(p.map(r=>[r.la,r.lo])).pad(.3))}},50)}
@@ -464,8 +468,27 @@ function renderLookup(){const m=$('#lm').value,pool=R.filter(r=>r.m===m);
   const tally=f=>{const c={};src.forEach(r=>String(r[f]||'').split(/,\s*(?:and\s+)?|\s+and\s+/).map(s=>s.trim()).filter(Boolean).forEach(s=>c[s]=(c[s]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0])};
   const b=tally('bilt'),d=tally('din');
   $('#l-hooks').innerHTML=`<div style="margin-bottom:8px"><b>Bilt buildings</b><br>${b.length?b.map(x=>`<span class="chip">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div><b>Dinova companies</b><br>${d.length?d.map(x=>`<span class="chip g">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div class="hint" style="margin-top:8px">From the partners ${hoodPts.length?'in '+esc(P.h):'most like this prospect'}.</div>`;
-  drawLmap(P,set,nd.map(x=>x.r))}
+  drawLmap(P,set,nd.map(x=>x.r));CM.P=P;CM.pool=pool;drawCmap()}
 let lmap,llyr;
+// ---------- Bilt / Dinova map: nearby partners sized by what they do through that channel
+const CM={ch:'Bilt',P:null,pool:[]};let cmap,clyr;
+const chGm=(r,ch)=>{const x=(r.ps||[]).find(p=>p[0]===ch);return x?x[1]:0};
+function drawCmap(){const P=CM.P,ch=CM.ch;if(!P)return;
+  if(!cmap){cmap=L.map('cmap',{preferCanvas:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(cmap);
+    $$('#cmtools button').forEach(b=>b.onclick=()=>{CM.ch=b.dataset.c;$$('#cmtools button').forEach(x=>x.classList.toggle('on',x===b));drawCmap()})}
+  setTimeout(()=>cmap.invalidateSize(),0);if(clyr)cmap.removeLayer(clyr);clyr=L.layerGroup().addTo(cmap);
+  const col=ch==='Bilt'?'#185FA5':'#0F6E56',field=ch==='Bilt'?'bilt':'din';
+  const pts=CM.pool.filter(r=>r.la!=null).map(r=>({r,g:chGm(r,ch),km:P.la!=null?dist(P,r):null}));
+  const near=P.la!=null?pts.filter(x=>x.km<=3):pts;
+  near.forEach(({r,g})=>{const on=g>0;L.circleMarker([r.la,r.lo],{radius:on?5+Math.min(14,Math.sqrt(g/250)):4,color:'#fff',weight:1,fillColor:on?col:'#C9CED4',fillOpacity:on?.85:.7})
+    .bindTooltip(`<b>${esc(r.n)}</b><br>${on?money(g)+'/mo through '+ch:'Not doing '+ch+' volume yet'}${r[field]?'<br><span style="color:#7A8590">Near: '+esc(r[field])+'</span>':''}`).on('click',()=>openD(r.id)).addTo(clyr)});
+  if(P.la!=null)L.circleMarker([P.la,P.lo],{radius:10,color:'#fff',weight:2,fillColor:'#D6453D',fillOpacity:1}).bindTooltip(SEL?esc(SEL.name):'Prospect area').addTo(clyr);
+  const mile=pts.filter(x=>x.km!=null&&x.km<=1.609),tot=sum(mile.map(x=>x.g)),n=mile.filter(x=>x.g>0).length;
+  $('#cmsum').innerHTML=P.la==null?'Pick a prospect, ZIP or neighborhood to see what’s around it.':n?`Partners within a mile do <b>${money(tot)}</b> a month through ${ch} (${n} of ${mile.length}).`:`No partner within a mile does ${ch} volume yet.`;
+  $('#cmleg').innerHTML=`<i class="dot" style="background:${col}"></i>Bigger dot, more ${ch} GMV&nbsp;&nbsp;<i class="dot" style="background:#C9CED4"></i>No ${ch} volume`;
+  const view=P.la!=null?near.map(x=>[x.r.la,x.r.lo]).concat([[P.la,P.lo]]):pts.map(x=>[x.r.la,x.r.lo]);
+  if(P.la!=null){const close=view.map(p=>[p,(p[0]-P.la)**2+(p[1]-P.lo)**2]).sort((a,b)=>a[1]-b[1]).slice(0,25).map(x=>x[0]);cmap.fitBounds(L.latLngBounds(close).pad(.15),{maxZoom:15})}
+  else if(view.length)cmap.fitBounds(L.latLngBounds(view).pad(.1))}
 function drawLmap(P,set,nds){if(!lmap){lmap=L.map('lmap',{preferCanvas:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(lmap)}
   setTimeout(()=>lmap.invalidateSize(),0);if(llyr)lmap.removeLayer(llyr);llyr=L.layerGroup().addTo(lmap);const pts=[];
   const add=(r,col,rad)=>{if(r.la==null)return;pts.push([r.la,r.lo]);L.circleMarker([r.la,r.lo],{radius:rad,color:'#fff',weight:1,fillColor:col,fillOpacity:.9}).bindTooltip(`<b>${esc(r.n)}</b><br>${money(r.gm)}/mo · ${pct(r.tr)}`).on('click',()=>openD(r.id)).addTo(llyr)};
