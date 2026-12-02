@@ -153,6 +153,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .mf-pill{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;font-size:12px}
 .mf-filters{display:flex;gap:8px;flex-wrap:wrap}.mf-filters select{width:auto}
 .mf-msg{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.mf-bar .t i,.mf-bars .r{cursor:pointer}.mf-bar .t i:hover{filter:brightness(1.15)}.mf-bars .r:hover{color:var(--accent);text-decoration:underline}
+.mf-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:600}
+.mf-chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:13px;padding:0 4px}
+#mfMe[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.mf-tbl a{color:var(--accent);font-weight:600;text-decoration:none}.mf-tbl a:hover{text-decoration:underline}
 </style>
 <div class="wrap">
 <div class="callfirst" role="note"><b>You CALL first.</b> Everything here backs up a conversation. Pick up the phone, then send it while you're on the call or right after.</div>
@@ -241,14 +246,18 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <p class="hint" id="mfAsOf">Taylor Rozencwaig’s and Kristen Garcia’s teams · open opportunities by current Salesforce stage</p>
       <p class="mf-take" id="mfTake"></p>
     </div>
-    <div class="seg" id="mfTeam"><button type="button" data-v="">Full team</button><button type="button" data-v="Kristen">Kristen’s team</button><button type="button" data-v="Taylor">Taylor’s team</button></div>
+    <div class="mf-filters" style="align-items:end">
+      <div><span class="hint" style="display:block;font-weight:600;margin-bottom:4px">Team</span><div class="seg" id="mfTeam"><button type="button" data-v="">Full team</button><button type="button" data-v="Kristen">Kristen’s team</button><button type="button" data-v="Taylor">Taylor’s team</button></div></div>
+      <label for="mfWho">Rep<select id="mfWho"><option value="">All reps</option></select></label>
+      <button type="button" class="btn ghost" id="mfMe" aria-pressed="false">Just me</button>
+    </div>
   </div>
   <div class="mf-msg" id="mfMsg">Sign in with Google at the top to load this tab.</div>
   <div id="mfBody" class="mf" hidden>
     <div class="mf-tiles" id="mfTiles"></div>
     <div class="mf-two">
-      <div class="mf-card"><h3>Missed meetings by rep</h3><p class="hint">“Missed (Actively Rescheduling)”, plus Demo Scheduled opps whose meeting date has passed</p><div class="mf-leg" id="mfLegM"></div><div class="mf-bars" id="mfMissed"></div></div>
-      <div class="mf-card"><h3>Follow-ups by rep</h3><p class="hint">“Following Up”, “Follow-up Missed” and “On Hold - Interested”</p><div class="mf-leg" id="mfLegF"></div><div class="mf-bars" id="mfFollow"></div></div>
+      <div class="mf-card"><h3>Missed meetings by rep</h3><p class="hint">Click a bar to list those opportunities below.</p><p class="hint">“Missed (Actively Rescheduling)”, plus Demo Scheduled opps whose meeting date has passed</p><div class="mf-leg" id="mfLegM"></div><div class="mf-bars" id="mfMissed"></div></div>
+      <div class="mf-card"><h3>Follow-ups by rep</h3><p class="hint">Click a bar to list those opportunities below.</p><p class="hint">“Following Up”, “Follow-up Missed” and “On Hold - Interested”</p><div class="mf-leg" id="mfLegF"></div><div class="mf-bars" id="mfFollow"></div></div>
     </div>
     <div class="mf-two">
       <div class="mf-card"><h3>Missed meetings by days since demo set</h3><p class="hint">Aged from Demo Set Date</p><div class="mf-leg" data-age="No demo set date"></div><div class="mf-bars" id="mfAgeM"></div></div>
@@ -259,9 +268,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div class="mf-card"><h3>Follow-ups by days since last call</h3><p class="hint">From Last Call Date</p><div class="mf-leg" data-age="No call logged"></div><div class="mf-bars" id="mfCallF"></div></div>
     </div>
     <div class="mf-card"><h3>Rep scorecard</h3><div class="mf-tbl" style="margin-top:8px"><table><thead><tr><th>Rep</th><th>Team</th><th class="num">Missed</th><th class="num">Demo date passed</th><th class="num">Following up</th><th class="num">Follow-up missed</th><th class="num">On hold</th><th class="num">Total</th><th class="num">Avg days in missed</th></tr></thead><tbody id="mfReps"></tbody></table></div></div>
-    <div class="mf-card">
-      <div class="bar" style="justify-content:space-between"><div><h3>Every opportunity</h3><p class="hint">Longest in stage first · 14+ days amber, 30+ red</p></div>
-        <div class="mf-filters"><select id="mfStage" aria-label="Stage"><option value="">All stages</option><option>Missed (Actively Rescheduling)</option><option value="Demo Scheduled">Demo Scheduled (date passed)</option><option>Following Up</option><option>Follow-up Missed</option><option>On Hold - Interested</option></select><select id="mfRep" aria-label="Rep"><option value="">All reps</option></select></div></div>
+    <div class="mf-card" id="mfList">
+      <div class="bar" style="justify-content:space-between"><div><h3 id="mfListH">Every opportunity</h3><p class="hint">Longest in stage first · 14+ days amber, 30+ red</p></div>
+        <div class="mf-filters"><span class="mf-chip" id="mfPick" hidden><span id="mfPickT"></span><button type="button" id="mfPickX" aria-label="Clear chart filter">✕</button></span><select id="mfStage" aria-label="Stage"><option value="">All stages</option><option>Missed (Actively Rescheduling)</option><option value="Demo Scheduled">Demo Scheduled (date passed)</option><option>Following Up</option><option>Follow-up Missed</option><option>On Hold - Interested</option></select></div></div>
       <div class="mf-tbl" style="margin-top:8px"><table><thead><tr><th>Opportunity</th><th>Rep</th><th>Stage</th><th class="num">Days in stage</th><th>Demo set</th><th>Date held</th><th>Last call</th><th class="num"># Reschedules</th></tr></thead><tbody id="mfOpps"></tbody></table></div>
     </div>
     <details><summary class="hint">How these are counted</summary><p class="hint">Open opportunities (not closed won/lost) owned by a rep whose Salesforce manager is Taylor Rozencwaig or Kristen Garcia, by current stage, as of the saved copy shown above (refreshed from Salesforce each weekday morning). <b>Missed meetings</b> = “Missed (Actively Rescheduling)”, plus opps still in “Demo Scheduled” whose Rescheduled FOR date (or Scheduled FOR, if never rescheduled) had passed. <b>Follow-ups</b> = “Following Up”, “Follow-up Missed” and “On Hold - Interested”. Age brackets are whole days before today. Days in stage is Salesforce’s Days in Current Stage as of the save.</p></details>
@@ -935,13 +944,15 @@ SHEET.token=storedToken()||RW;loadSheet();
 </script>
 
 <script>
-// Top tabs + "Missed & follow-ups" tab. Data: missed.enc (encrypted, refreshed each weekday morning from Salesforce)
+// Top tabs + "Missed & follow-ups" tab. Data: missed.enc (encrypted, refreshed from Salesforce)
 // opened with collateral_pipeline_key from the Cold Call Hub sheet's Resources tab, so it is only readable when signed in.
 (function(){
-const MF={data:null,loading:false,team:store.get('cb_mfTeam',''),stage:'',rep:'',timer:null};
+const SF='https://seatedapp.lightning.force.com/lightning/r/Opportunity/';
+const MF={data:null,loading:false,team:store.get('cb_mfTeam',''),who:store.get('cb_mfWho',''),stage:'',pick:null,timer:null};
 const C={missed:'#0e6b62',passed:'#c2410c',fu:'#2563eb',fum:'#b42318',hold:'#7c5cc4',none:'#93b4d8'};
-const AGE=[['0–7 days',7,'#15803d'],['8–14',14,'#65a30d'],['15–30',30,'#ca8a04'],['31–60',60,'#ea580c'],['Over 60',Infinity,'#b42318']];
+const AGE=[['0–7 days',7,'#15803d'],['8–14 days',14,'#65a30d'],['15–30 days',30,'#ca8a04'],['31–60 days',60,'#ea580c'],['Over 60 days',Infinity,'#b42318']];
 const MST=['Missed (Actively Rescheduling)','Demo Scheduled'],FST=['Following Up','Follow-up Missed','On Hold - Interested'];
+const SEG={missed:[MST[0]],passed:[MST[1]],fu:[FST[0]],fum:[FST[1]],hold:[FST[2]]};
 function showTab(v){const m=v==='missed';$('#vBuild').hidden=m;$('#vMissed').hidden=!m;$$('#vTabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
  try{history.replaceState(null,'',m?'#missed':location.pathname+location.search)}catch(e){}if(m)mfLoad()}
 $$('#vTabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.v));
@@ -949,8 +960,16 @@ const leg=(el,items)=>{el.innerHTML=items.map(([l,c])=>`<span><i style="backgrou
 leg($('#mfLegM'),[['Missed (actively rescheduling)',C.missed],['Demo date passed, not updated',C.passed]]);
 leg($('#mfLegF'),[['Following up',C.fu],['Follow-up missed',C.fum],['On hold – interested',C.hold]]);
 $$('#vMissed [data-age]').forEach(el=>leg(el,[...AGE.map(a=>[a[0],a[2]]),[el.dataset.age,C.none]]));
-$$('#mfTeam button').forEach(b=>b.onclick=()=>{MF.team=b.dataset.v;store.set('cb_mfTeam',MF.team);mfRender()});
-$('#mfStage').onchange=e=>{MF.stage=e.target.value;mfOpps()};$('#mfRep').onchange=e=>{MF.rep=e.target.value;mfOpps()};
+$$('#mfTeam button').forEach(b=>b.onclick=()=>{MF.team=b.dataset.v;store.set('cb_mfTeam',MF.team);MF.pick=null;mfRender()});
+$('#mfWho').onchange=e=>setWho(e.target.value);
+$('#mfMe').onclick=()=>{if($('#mfMe').getAttribute('aria-pressed')==='true')return setWho('');const me=myRep();if(me)setWho(me);else{MF.choosingMe=true;toast('Pick yourself in the Rep list. It’s remembered for next time.');$('#mfWho').focus()}};
+$('#mfStage').onchange=e=>{MF.stage=e.target.value;mfOpps()};
+$('#mfPickX').onclick=()=>{MF.pick=null;mfOpps()};
+function setWho(v){MF.who=v;store.set('cb_mfWho',v);if(v&&MF.choosingMe)store.set('cb_mfMeRep',v);MF.choosingMe=false;MF.pick=null;mfRender()}
+// Who is "me": the signed-in Seated email, else the rep picked in "Your pipeline", else the last rep chosen here
+function myEmail(){let em=(typeof ME!=='undefined'&&ME.email)||'';if(!em){try{em=JSON.parse(localStorage.getItem('seated_cch_auth')||'null')?.profile?.email||''}catch(e){}}return String(em||'').toLowerCase()}
+function myRep(){if(!MF.data)return '';const rows=MF.data.rows,em=myEmail();let hit=em&&rows.find(o=>o.email===em);if(hit)return hit.rep;
+ const sid=store.get('cb_sfRep','');hit=sid&&rows.find(o=>o.ownerId===sid);if(hit)return hit.rep;const last=store.get('cb_mfMeRep','');return rows.some(o=>o.rep===last)?last:''}
 const msg=(t,show)=>{$('#mfMsg').textContent=t;$('#mfMsg').hidden=!show};
 async function mfLoad(){if(MF.data||MF.loading)return;
  if(!SHEET.token){msg('Sign in with Google at the top (your Seated account) to load this tab.',true);clearInterval(MF.timer);MF.timer=setInterval(()=>{if(SHEET.token){clearInterval(MF.timer);mfLoad()}},1000);return}
@@ -961,41 +980,56 @@ async function mfLoad(){if(MF.data||MF.loading)return;
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
   const d=JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   MF.data={asOf:d.asOf,rows:d.rows.map(a=>Object.fromEntries(d.cols.map((c,i)=>[c,a[i]])))};
+  if(MF.who&&!MF.data.rows.some(o=>o.rep===MF.who))MF.who='';
   msg('',false);$('#mfBody').hidden=false;mfRender()}
  catch(e){msg(e.message==='nofile'?'Couldn’t find the saved data. Ask James.':e.message==='nokey'?'The data key is missing from the Cold Call Hub sheet. Ask James.':e.status===401||e.status===403?'Your Google sign-in expired or can’t read the Cold Call Hub sheet. Sign in again at the top.':'Couldn’t open the data. Reload the page to try again.',true)}
  finally{MF.loading=false}}
 const today=()=>{const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())};
 const daysSince=s=>s?Math.max(0,Math.floor((today()-Date.parse(String(s).slice(0,10)+'T00:00:00Z'))/864e5)):null;
+const bucket=s=>{const d=daysSince(s);return d==null?'none':'a'+AGE.findIndex(a=>d<=a[1])};
 const team=o=>o.mgr?o.mgr.split(' ')[0]+'’s team':'';
 const fmtD=s=>s?new Date(String(s).slice(0,10)+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'—';
-const rowsF=()=>MF.data.rows.filter(o=>!MF.team||(o.mgr||'').startsWith(MF.team));
+const teamRows=()=>MF.data.rows.filter(o=>!MF.team||(o.mgr||'').startsWith(MF.team));
+const rowsF=()=>teamRows().filter(o=>!MF.who||o.rep===MF.who);
 function byRep(rows){const m=new Map();for(const o of rows){if(!o.rep)continue;let r=m.get(o.rep);if(!r){r={rep:o.rep,team:team(o),missed:0,passed:0,fu:0,fum:0,hold:0,d:0};m.set(o.rep,r)}
  if(o.stage===MST[0]){r.missed++;r.d+=o.days||0}else if(o.stage===MST[1])r.passed++;else if(o.stage===FST[0])r.fu++;else if(o.stage===FST[1])r.fum++;else if(o.stage===FST[2])r.hold++}
  return [...m.values()].map(r=>Object.assign(r,{mAll:r.missed+r.passed,fAll:r.fu+r.fum+r.hold,total:r.missed+r.passed+r.fu+r.fum+r.hold,avg:r.missed?Math.round(r.d/r.missed):null})).sort((a,b)=>b.total-a.total||a.rep.localeCompare(b.rep))}
-function bars(el,list,segs){const rows=list.filter(r=>segs.reduce((a,s)=>a+(r[s[0]]||0),0)>0);
+// A bar chart: one row per rep, stacked segments. Clicking a segment (or the rep's name) filters the list below.
+function bars(el,list,segs,chart){const rows=list.filter(r=>segs.reduce((a,s)=>a+(r[s[0]]||0),0)>0);
  if(!rows.length){el.innerHTML='<span class="hint">None for this team.</span><span></span>';return}
  const tot=r=>segs.reduce((a,s)=>a+(r[s[0]]||0),0),max=Math.max(...rows.map(tot));
- el.innerHTML=rows.sort((a,b)=>tot(b)-tot(a)||a.rep.localeCompare(b.rep)).map(r=>{const t=tot(r);const tip=`${r.rep}${r.team?' · '+r.team:''}\n`+segs.filter(s=>r[s[0]]).map(s=>`${s[1]}: ${r[s[0]]}`).join('\n')+`\nTotal: ${t}`;
-  return `<span class="r" title="${esc(r.rep)}">${esc(r.rep)}</span><span class="mf-bar" title="${esc(tip)}"><span class="t" style="width:calc((100% - 34px) * ${t/max})">${segs.map(s=>r[s[0]]?`<i style="width:${r[s[0]]/t*100}%;background:${s[2]}"></i>`:'').join('')}</span><b>${t}</b></span>`}).join('')}
-function ages(rows,stages,f){const m=new Map();for(const o of rows){if(!o.rep||!stages.includes(o.stage))continue;let r=m.get(o.rep);if(!r){r={rep:o.rep,team:team(o),none:0};AGE.forEach((a,i)=>r['a'+i]=0);m.set(o.rep,r)}
- const d=daysSince(o[f]);if(d==null)r.none++;else r['a'+AGE.findIndex(a=>d<=a[1])]++}return [...m.values()]}
-const ageSegs=none=>[...AGE.map((a,i)=>['a'+i,a[0]+(i?' days':''),a[2]]),['none',none,C.none]];
+ el.innerHTML=rows.sort((a,b)=>tot(b)-tot(a)||a.rep.localeCompare(b.rep)).map(r=>{const t=tot(r);
+  return `<span class="r" title="List ${esc(r.rep)}’s opportunities" data-chart="${chart}" data-rep="${esc(r.rep)}">${esc(r.rep)}</span><span class="mf-bar"><span class="t" style="width:calc((100% - 34px) * ${t/max})">${segs.map(s=>r[s[0]]?`<i style="width:${r[s[0]]/t*100}%;background:${s[2]}" data-chart="${chart}" data-rep="${esc(r.rep)}" data-seg="${s[0]}" data-lab="${esc(s[1])}" title="${esc(r.rep)} · ${esc(s[1])}: ${r[s[0]]} (click to list)"></i>`:'').join('')}</span><b>${t}</b></span>`}).join('')}
+const CHARTS={mfMissed:{stages:MST,label:'missed meetings'},mfFollow:{stages:FST,label:'follow-ups'},
+ mfAgeM:{stages:MST,f:'demoSet',label:'missed meetings',by:'since demo set'},mfAgeF:{stages:FST,f:'held',label:'follow-ups',by:'since demo held'},
+ mfCallM:{stages:MST,f:'lastCall',label:'missed meetings',by:'since last call'},mfCallF:{stages:FST,f:'lastCall',label:'follow-ups',by:'since last call'}};
+$('#mfBody').addEventListener('click',e=>{const el=e.target.closest('[data-chart]');if(!el)return;const c=CHARTS[el.dataset.chart],seg=el.dataset.seg;
+ const p={rep:el.dataset.rep,stages:c.stages,label:`${el.dataset.rep} · ${c.label}`};
+ if(seg&&SEG[seg]){p.stages=SEG[seg];p.label=`${el.dataset.rep} · ${el.dataset.lab}`}
+ else if(seg&&c.f){p.f=c.f;p.b=seg;p.label=`${el.dataset.rep} · ${c.label} · ${el.dataset.lab}${seg==='none'?'':' '+c.by}`}
+ MF.pick=p;MF.stage='';$('#mfStage').value='';mfOpps();$('#mfList').scrollIntoView({behavior:'smooth',block:'start'})});
+function ages(rows,stages,f){const m=new Map();for(const o of rows){if(!o.rep||!stages.includes(o.stage))continue;let r=m.get(o.rep);if(!r){r={rep:o.rep,team:team(o),none:0};AGE.forEach((a,i)=>r['a'+i]=0);m.set(o.rep,r)}r[bucket(o[f])]++}return [...m.values()]}
+const ageSegs=none=>[...AGE.map((a,i)=>['a'+i,a[0],a[2]]),['none',none,C.none]];
 function mfRender(){if(!MF.data)return;$$('#mfTeam button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===MF.team)));
- const asOf=new Date(MF.data.asOf);$('#mfAsOf').textContent=`Taylor Rozencwaig’s and Kristen Garcia’s teams · open opportunities by current Salesforce stage · saved from Salesforce ${isNaN(asOf)?'':asOf.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}, refreshed each weekday morning`;
+ const asOf=new Date(MF.data.asOf);$('#mfAsOf').textContent=`Taylor Rozencwaig’s and Kristen Garcia’s teams · open opportunities by current Salesforce stage · saved from Salesforce ${isNaN(asOf)?'':asOf.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
+ const names=[...new Set(teamRows().map(o=>o.rep).filter(Boolean))].sort();if(MF.who&&!names.includes(MF.who))MF.who='';
+ $('#mfWho').innerHTML='<option value="">All reps</option>'+names.map(x=>`<option${x===MF.who?' selected':''}>${esc(x)}</option>`).join('');
+ $('#mfMe').setAttribute('aria-pressed',String(!!MF.who&&MF.who===myRep()));
  const rows=rowsF(),reps=byRep(rows),n=s=>rows.filter(o=>o.stage===s).length;
  const lead=k=>{const m=Math.max(0,...reps.map(r=>r[k]));const ns=m?reps.filter(r=>r[k]===m).map(r=>r.rep):[];return ns.length?`<b>${esc(ns.length>1?ns.slice(0,-1).join(', ')+' & '+ns[ns.length-1]:ns[0])}</b> (${m})`:'—'};
- $('#mfTake').innerHTML=`Most missed meetings: ${lead('mAll')}, counting demos whose date has passed. Most follow-ups: ${lead('fAll')}, including on hold.`;
- const tiles=[['Missed (actively rescheduling)',n(MST[0]),`${rows.filter(o=>o.stage===MST[0]&&(o.days||0)>=14).length} sitting 14+ days`],['Demo date passed',n(MST[1]),'Still in Demo Scheduled after the meeting date'],['Following up',n(FST[0]),'Meeting held, rep chasing next step'],['Follow-up missed',n(FST[1]),'Follow-up meeting was missed'],['On hold – interested',n(FST[2]),'Interested, parked for later'],['Reps covered',reps.length,'Direct reports in the chosen team']];
+ $('#mfTake').innerHTML=MF.who?`<b>${esc(MF.who)}</b>: ${reps[0]?reps[0].mAll:0} missed meetings (counting demos whose date has passed) and ${reps[0]?reps[0].fAll:0} follow-ups (including on hold).`:`Most missed meetings: ${lead('mAll')}, counting demos whose date has passed. Most follow-ups: ${lead('fAll')}, including on hold.`;
+ const tiles=[['Missed (actively rescheduling)',n(MST[0]),`${rows.filter(o=>o.stage===MST[0]&&(o.days||0)>=14).length} sitting 14+ days`],['Demo date passed',n(MST[1]),'Still in Demo Scheduled after the meeting date'],['Following up',n(FST[0]),'Meeting held, rep chasing next step'],['Follow-up missed',n(FST[1]),'Follow-up meeting was missed'],['On hold – interested',n(FST[2]),'Interested, parked for later'],['Reps covered',reps.length,MF.who?'Just this rep':'Direct reports in the chosen team']];
  $('#mfTiles').innerHTML=tiles.map(([l,v,s])=>`<div class="mf-tile"><p class="l">${esc(l)}</p><p class="n">${v.toLocaleString()}</p><p class="hint">${esc(s)}</p></div>`).join('');
- bars($('#mfMissed'),reps,[['missed','Missed (actively rescheduling)',C.missed],['passed','Demo date passed',C.passed]]);
- bars($('#mfFollow'),reps,[['fu','Following up',C.fu],['fum','Follow-up missed',C.fum],['hold','On hold – interested',C.hold]]);
- bars($('#mfAgeM'),ages(rows,MST,'demoSet'),ageSegs('No demo set date'));bars($('#mfAgeF'),ages(rows,FST,'held'),ageSegs('No date held'));
- bars($('#mfCallM'),ages(rows,MST,'lastCall'),ageSegs('No call logged'));bars($('#mfCallF'),ages(rows,FST,'lastCall'),ageSegs('No call logged'));
+ bars($('#mfMissed'),reps,[['missed','Missed (actively rescheduling)',C.missed],['passed','Demo date passed',C.passed]],'mfMissed');
+ bars($('#mfFollow'),reps,[['fu','Following up',C.fu],['fum','Follow-up missed',C.fum],['hold','On hold – interested',C.hold]],'mfFollow');
+ bars($('#mfAgeM'),ages(rows,MST,'demoSet'),ageSegs('No demo set date'),'mfAgeM');bars($('#mfAgeF'),ages(rows,FST,'held'),ageSegs('No date held'),'mfAgeF');
+ bars($('#mfCallM'),ages(rows,MST,'lastCall'),ageSegs('No call logged'),'mfCallM');bars($('#mfCallF'),ages(rows,FST,'lastCall'),ageSegs('No call logged'),'mfCallF');
  $('#mfReps').innerHTML=reps.map(r=>`<tr><td>${esc(r.rep)}</td><td>${esc(r.team)}</td>${[r.missed,r.passed,r.fu,r.fum,r.hold,r.total].map(v=>`<td class="num">${v}</td>`).join('')}<td class="num ${r.avg>=30?'mf-red':r.avg>=14?'mf-amb':''}">${r.avg==null?'—':r.avg}</td></tr>`).join('');
- const names=reps.map(r=>r.rep).sort();if(MF.rep&&!names.includes(MF.rep))MF.rep='';
- $('#mfRep').innerHTML='<option value="">All reps</option>'+names.map(x=>`<option${x===MF.rep?' selected':''}>${esc(x)}</option>`).join('');mfOpps()}
-function mfOpps(){const rows=rowsF().filter(o=>(!MF.stage||o.stage===MF.stage)&&(!MF.rep||o.rep===MF.rep)).sort((a,b)=>(b.days||0)-(a.days||0));
- $('#mfOpps').innerHTML=rows.length?rows.map(o=>`<tr><td>${esc(o.opp)}</td><td>${esc(o.rep)}</td><td><span class="mf-pill">${esc(o.stage==='Demo Scheduled'?'Demo Scheduled · date passed':o.stage)}</span></td><td class="num ${o.days>=30?'mf-red':o.days>=14?'mf-amb':''}">${o.days==null?'—':o.days}</td><td>${fmtD(o.demoSet)}</td><td>${fmtD(o.held)}</td><td>${fmtD(o.lastCall)}</td><td class="num">${o.resched}</td></tr>`).join(''):'<tr><td colspan="8" class="hint">No opportunities match.</td></tr>'}
+ mfOpps()}
+function mfOpps(){const p=MF.pick;$('#mfPick').hidden=!p;$('#mfPickT').textContent=p?p.label:'';
+ const rows=rowsF().filter(o=>(!MF.stage||o.stage===MF.stage)&&(!p||(o.rep===p.rep&&p.stages.includes(o.stage)&&(!p.f||bucket(o[p.f])===p.b)))).sort((a,b)=>(b.days||0)-(a.days||0));
+ $('#mfListH').textContent=p||MF.stage||MF.who?`Opportunities (${rows.length})`:`Every opportunity (${rows.length})`;
+ $('#mfOpps').innerHTML=rows.length?rows.map(o=>`<tr><td>${/^006[A-Za-z0-9]{12,15}$/.test(o.id)?`<a href="${SF}${o.id}/view" target="_blank" rel="noopener" title="Open in Salesforce">${esc(o.opp)} ↗</a>`:esc(o.opp)}</td><td>${esc(o.rep)}</td><td><span class="mf-pill">${esc(o.stage==='Demo Scheduled'?'Demo Scheduled · date passed':o.stage)}</span></td><td class="num ${o.days>=30?'mf-red':o.days>=14?'mf-amb':''}">${o.days==null?'—':o.days}</td><td>${fmtD(o.demoSet)}</td><td>${fmtD(o.held)}</td><td>${fmtD(o.lastCall)}</td><td class="num">${o.resched}</td></tr>`).join(''):'<tr><td colspan="8" class="hint">No opportunities match.</td></tr>'}
 if(location.hash==='#missed')showTab('missed');
 })();
 </script>

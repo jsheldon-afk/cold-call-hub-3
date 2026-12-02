@@ -3,7 +3,7 @@
 Usage: python3 build_missed.py SOQL_RESULT.json KEY_B64 OUT.enc
 
 SOQL_RESULT.json is the Salesforce answer ({"totalSize", "done", "records"}) to:
-  SELECT Id, Name, Owner.Name, Owner.Manager.Name, StageName, Days_in_Current_Stage__c,
+  SELECT Id, Name, OwnerId, Owner.Name, Owner.Email, Owner.Manager.Name, StageName, Days_in_Current_Stage__c,
   LastActivityDate, Times_Rescheduled__c, Demo_Set_Date__c, Date_Held__c, Last_Call_Date__c,
   Scheduled_FOR__c, Rescheduled_FOR__c FROM Opportunity WHERE IsClosed = false
   AND Owner.ManagerId IN ('005Jw00000uxwMHIAY','005Jw00000IzcVpIAJ')
@@ -39,11 +39,12 @@ for r in recs:
         i(r.get("Times_Rescheduled__c")) or 0, r.get("Demo_Set_Date__c") or "",
         r.get("Date_Held__c") or "", r.get("Last_Call_Date__c") or "",
         (r.get("Scheduled_FOR__c") or "")[:10], (r.get("Rescheduled_FOR__c") or "")[:10],
+        r.get("OwnerId") or "", (o.get("Email") or "").lower(),
     ])
 
 now = datetime.datetime.now(datetime.timezone.utc)
 payload = {"asOf": now.isoformat(timespec="minutes"),
-           "cols": ["id", "opp", "rep", "mgr", "stage", "days", "resched", "demoSet", "held", "lastCall", "schedFor", "reschedFor"],
+           "cols": ["id", "opp", "rep", "mgr", "stage", "days", "resched", "demoSet", "held", "lastCall", "schedFor", "reschedFor", "ownerId", "email"],
            "rows": rows}
 raw = gzip.compress(json.dumps(payload, separators=(",", ":")).encode())
 iv = os.urandom(12)
