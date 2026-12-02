@@ -85,7 +85,8 @@
   .btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer}
   #gmsg{margin-top:12px;font-size:12px;color:var(--orange)}
   .search{position:relative}
-  .search input{width:260px}
+  .search input{width:320px}
+  .dd .sec{padding:6px 12px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);cursor:default}
   .dd{position:absolute;top:calc(100% + 4px);left:0;width:360px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow:auto;z-index:1200;color:var(--text)}
   .dd div{padding:8px 12px;cursor:pointer;border-bottom:.5px solid var(--border)}
   .dd div:hover{background:var(--blue-lt)}
@@ -103,7 +104,7 @@
 <div class="topbar">
   <h1>Partner Intelligence</h1>
   <div class="tabs"><button data-v="market" class="on">Market</button><button data-v="lookup">Prospect lookup</button></div>
-  <div class="search"><input id="q" placeholder="Find a partner…" autocomplete="off"><div class="dd" id="dd" hidden></div></div>
+  <div class="search"><input id="q" placeholder="Search partners, neighborhoods, markets…" autocomplete="off"><div class="dd" id="dd" hidden></div></div>
   <div class="sp"></div>
   <span class="asof" id="asof"></span>
   <a href="index.html">← Cold Call Hub</a>
@@ -216,7 +217,7 @@ function start(){
 
 // ---------- market view
 let map,lyr,layer='pins',cur=[];
-function initMap(){map=L.map('map',{preferCanvas:true});L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',maxZoom:19}).addTo(map)}
+function initMap(){map=L.map('map',{preferCanvas:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map)}
 const TRC=t=>t==null?'#999':t<0.13?'#D9822B':t<0.17?'#378ADD':'#0F6E56';
 function drawMap(fit){if(lyr)map.removeLayer(lyr);const pts=cur.filter(r=>r.la!=null);
   if(layer==='gmv'){const mx=Math.max(...pts.map(r=>r.gm||0),1);lyr=L.heatLayer(pts.filter(r=>r.gm>0).map(r=>[r.la,r.lo,Math.sqrt(r.gm/mx)]),{radius:22,blur:18,minOpacity:.35})}
@@ -304,10 +305,22 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
 // ---------- search
 function initSearch(){const q=$('#q'),dd=$('#dd');
   q.oninput=()=>{const s=q.value.trim().toLowerCase();if(s.length<2){dd.hidden=true;return}
-    const hits=R.filter(r=>r.n.toLowerCase().includes(s)).slice(0,12);
-    dd.innerHTML=hits.length?hits.map(r=>`<div data-id="${r.id}"><b>${esc(r.n)}</b><br><span class="hint">${esc([r.h,r.m].filter(Boolean).join(' · '))} · ${money(r.gm)}/mo</span></div>`).join(''):'<div class="muted">No partner matches</div>';
-    dd.hidden=false;$$('#dd div[data-id]').forEach(d=>d.onclick=()=>{dd.hidden=true;q.value='';openD(d.dataset.id)})};
+    const has=x=>String(x||'').toLowerCase().includes(s);
+    const mk={},hd={};R.forEach(r=>{if(has(r.m))mk[r.m]=(mk[r.m]||0)+1;if(r.h&&has(r.h)){const k=r.m+'||'+r.h;hd[k]=(hd[k]||0)+1}});
+    const parts=R.filter(r=>has(r.n)||has(r.a)).sort((a,b)=>(b.gm||0)-(a.gm||0)).slice(0,8);
+    const hoods=Object.entries(hd).sort((a,b)=>b[1]-a[1]).slice(0,6),mkts=Object.entries(mk).sort((a,b)=>b[1]-a[1]).slice(0,4);
+    let h='';
+    if(mkts.length)h+='<div class="sec">Markets</div>'+mkts.map(([m,n])=>`<div data-m="${esc(m)}"><b>${esc(m)}</b> <span class="hint">${n} partners</span></div>`).join('');
+    if(hoods.length)h+='<div class="sec">Neighborhoods</div>'+hoods.map(([k,n])=>{const [m,x]=k.split('||');return `<div data-m="${esc(m)}" data-h="${esc(x)}"><b>${esc(x)}</b> <span class="hint">${esc(m)} · ${n} partners</span></div>`}).join('');
+    if(parts.length)h+='<div class="sec">Partners</div>'+parts.map(r=>`<div data-id="${r.id}"><b>${esc(r.n)}</b><br><span class="hint">${esc([r.h,r.m].filter(Boolean).join(' · '))} · ${money(r.gm)}/mo</span></div>`).join('');
+    dd.innerHTML=h||'<div class="muted">No matches</div>';dd.hidden=false;
+    $$('#dd div[data-id]').forEach(d=>d.onclick=()=>{dd.hidden=true;q.value='';openD(d.dataset.id)});
+    $$('#dd div[data-m]').forEach(d=>d.onclick=()=>{dd.hidden=true;q.value='';goMarket(d.dataset.m,d.dataset.h)})};
+  q.onkeydown=e=>{if(e.key==='Enter'){const f=$('#dd div[data-id],#dd div[data-m]');if(f)f.click()}};
   document.addEventListener('click',e=>{if(!e.target.closest('.search'))dd.hidden=true})}
+function goMarket(m,h){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v==='market'));$('#v-market').hidden=false;$('#v-lookup').hidden=true;
+  $('#mkt').value=m;try{localStorage.setItem('pi_mkt',m)}catch(e){}renderMarket();setTimeout(()=>{map.invalidateSize();
+    if(h){const p=cur.filter(r=>r.h===h&&r.la!=null);if(p.length)map.fitBounds(L.latLngBounds(p.map(r=>[r.la,r.lo])).pad(.3))}},50)}
 
 // ---------- prospect lookup
 function fillLookup(){const m=$('#lm').value,rows=R.filter(r=>r.m===m);
