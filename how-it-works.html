@@ -44,7 +44,8 @@
   /* call finder */
   .finder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; margin-top: 14px; }
   @media (max-width: 860px) { .finder { grid-template-columns: minmax(0, 1fr); } }
-  .who-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .who-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+  .who-tabs button { text-align: center; }
   .who-tabs button, .options button { font: inherit; font-size: 14px; border: 1px solid var(--border); background: var(--white); border-radius: 8px; padding: 8px 12px; cursor: pointer; text-align: left; color: var(--text); }
   .who-tabs button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
   .options { display: grid; gap: 6px; }
@@ -288,7 +289,16 @@
       { q: "Shouldn't be called for another reason", d: "End Cadence – Other", meez: ["Every contact on the account stops, and the account is flagged for James."], you: ["Leave a Salesforce note saying why.", "Temp reject or disqualify the account yourself."] }
     ]},
     opp: { label: "Account already has an opp", items: [
-      { q: "Any call on an account with an open opportunity", d: "EO – … (the matching EO disposition)", meez: ["Any EO disposition means the account is in an opp, so prospecting stops on it."], you: ["Run the opp with Next Call Date. Meez never changes that date."] }
+      { q: "Pitched the owner", d: "EO – Pitched DM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "DM Connect is checked."], you: ["Update the opp's stage and Next Call Date in Salesforce."] },
+      { q: "Pitched someone who isn't the owner", d: "EO – Pitched Non DM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set a Next Call Date to reach the owner."] },
+      { q: "Owner moved forward (form, next step agreed)", d: "EO – DM Forward Progress", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "DM Connect is checked."], you: ["Update the opp's stage and Next Call Date in Salesforce."] },
+      { q: "Owner asked you to call back or send info", d: "EO – DM Callback / Send Info", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "DM Connect is checked."], you: ["Set the Next Call Date for the callback, and send the info if they asked."] },
+      { q: "Owner said no", d: "EO – DM Not Interested", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "Meez does not temp reject an account with an open opp."], you: ["Update the opportunity in Salesforce yourself (stage and loss reason)."] },
+      { q: "Owner hung up right away", d: "EO – DM HU Immediately", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set a Next Call Date for a better time."] },
+      { q: "Left a voicemail on the owner's mobile", d: "EO – DM Mobile Left VM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] },
+      { q: "Left a voicemail on the restaurant line", d: "EO – Business Line Left VM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] },
+      { q: "Left a message with staff", d: "EO – GK Left Message", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] },
+      { q: "No answer, no voicemail", d: "EO – No Answer No VM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] }
     ]}
   };
   var whoTabs = document.getElementById('whoTabs'), options = document.getElementById('options'), result = document.getElementById('result');
@@ -308,7 +318,7 @@
       b.onclick = function () { [].forEach.call(options.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); show(it); };
       options.appendChild(b);
     });
-    result.innerHTML = '<p class="empty">Pick what happened on the call.</p>';
+    var first = options.firstChild; if (first) first.click();
   }
   Object.keys(D).forEach(function (k) {
     var b = el('button', { type: 'button', 'aria-pressed': String(k === cur), text: D[k].label });
