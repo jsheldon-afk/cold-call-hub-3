@@ -204,7 +204,7 @@ function start(){
   $('#gate').remove();R=D.restaurants;R.forEach(r=>byId[r.id]=r);
   $('#asof').textContent='Revenue & GMV: '+D.window+' run-rate · refreshed '+D.asof;
   const mk={};R.forEach(r=>mk[r.m]=(mk[r.m]||0)+1);
-  const opts=Object.entries(mk).sort((a,b)=>b[1]-a[1]).map(([m,n])=>`<option value="${esc(m)}">${esc(m)} (${n})</option>`).join('');
+  const opts=Object.entries(mk).sort((a,b)=>(a[0]==='Other markets')-(b[0]==='Other markets')||b[1]-a[1]).map(([m,n])=>`<option value="${esc(m)}">${esc(m)} (${n})</option>`).join('');
   $('#mkt').innerHTML=opts;$('#lm').innerHTML=opts;
   let saved=null;try{saved=localStorage.getItem('pi_mkt')}catch(e){}
   if(saved&&mk[saved]){$('#mkt').value=saved;$('#lm').value=saved}
@@ -281,7 +281,7 @@ function openD(id){const r=byId[id];if(!r)return;
   $('#dbody').innerHTML=`
   <div class="dh"><h2>${esc(r.n)}</h2>
     <div>${r.nd?`<span class="chip nd">⭐ ${esc(r.nd)} namedropper</span>`:''}${r.c?`<span class="chip">${esc(r.c)}</span>`:''}${r.t?`<span class="chip">${esc(r.t)}</span>`:''}${r.p?`<span class="chip">${PRICE(r.p)}</span>`:''}${r.d?`<span class="chip g">Decile ${r.d} of 10</span>`:''}</div>
-    <div class="hint" style="margin-top:6px">${esc([r.a,r.h,r.m].filter(Boolean).join(' · '))}</div></div>
+    <div class="hint" style="margin-top:6px">${esc([r.a,r.h,r.m,r.mo&&r.mo!==r.m?'Salesforce market: '+r.mo:null].filter(Boolean).join(' · '))}</div></div>
   <div class="ds"><h3>With Seated (${esc(D.window)} run-rate)</h3>
     <div class="kpis"><div class="kpi"><div class="l">GMV / mo</div><div class="v">${money(r.gm)}</div><div class="s">${money(r.gm!=null?r.gm*12:null)} / yr</div></div>
     <div class="kpi"><div class="l">Revenue / mo</div><div class="v">${money(r.rv)}</div><div class="s">${money(r.rv!=null?r.rv*12:null)} / yr</div></div>
