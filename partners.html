@@ -85,7 +85,13 @@
   .btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer}
   #gmsg{margin-top:12px;font-size:12px;color:var(--orange)}
   .search{position:relative}
-  .search input{width:320px}
+  .search input{width:340px}
+  .lsearch{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .lsearch .search input{width:420px}
+  #lmap{height:340px}
+  .phead{background:var(--blue-lt);border:1px solid #CFE2F7;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:none}
+  .phead b{font-size:15px}
+  .ghost{background:#fff;border:1.5px solid var(--border);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
   .dd .sec{padding:6px 12px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);cursor:default}
   .dd{position:absolute;top:calc(100% + 4px);left:0;width:360px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow:auto;z-index:1200;color:var(--text)}
   .dd div{padding:8px 12px;cursor:pointer;border-bottom:.5px solid var(--border)}
@@ -104,7 +110,7 @@
 <div class="topbar">
   <h1>Partner Intelligence</h1>
   <div class="tabs"><button data-v="market" class="on">Market</button><button data-v="lookup">Prospect lookup</button></div>
-  <div class="search"><input id="q" placeholder="Search partners, neighborhoods, markets…" autocomplete="off"><div class="dd" id="dd" hidden></div></div>
+  <div class="search"><input id="q" placeholder="Search a partner, prospect, ZIP, neighborhood or market…" autocomplete="off"><div class="dd" id="dd" hidden></div></div>
   <div class="sp"></div>
   <span class="asof" id="asof"></span>
   <a href="index.html">← Cold Call Hub</a>
@@ -139,7 +145,9 @@
 </div>
 
 <div class="wrap" id="v-lookup" hidden>
-  <div class="card"><div class="ch">Describe the prospect <span>everything except market is optional</span></div><div class="cb">
+  <div class="card"><div class="ch">Prospect <span id="pstatus">search a real prospect, or describe one below</span></div><div class="cb">
+    <div class="lsearch"><div class="search"><input id="lq" placeholder="Search a prospect, partner or ZIP…" autocomplete="off"><div class="dd" id="ldd" hidden></div></div><button class="ghost" id="lclear">Clear</button></div>
+    <div class="phead" id="phead"></div>
     <div class="lk">
       <div><label>Market</label><select id="lm"></select></div>
       <div><label>Neighborhood</label><select id="lh"></select></div>
@@ -151,6 +159,7 @@
   </div></div>
   <div class="grid">
     <div>
+      <div class="card"><div class="ch">Map <span><i class="dot" style="background:#D6453D"></i>prospect · <i class="dot" style="background:#185FA5"></i>similar partners · <i class="dot" style="background:#C9A227"></i>namedroppers</span></div><div id="lmap"></div></div>
       <div class="card"><div class="ch">What restaurants like this do with Seated</div><div class="cb big" id="l-sum"></div></div>
       <div class="card"><div class="ch">Most similar partners <span>click for details</span></div><div class="scroll"><table id="l-sim"></table></div></div>
     </div>
@@ -209,11 +218,13 @@ function start(){
   let saved=null;try{saved=localStorage.getItem('pi_mkt')}catch(e){}
   if(saved&&mk[saved]){$('#mkt').value=saved;$('#lm').value=saved}
   $('#mkt').onchange=()=>{try{localStorage.setItem('pi_mkt',$('#mkt').value)}catch(e){}renderMarket()};
-  $('#lm').onchange=()=>{fillLookup();renderLookup()};['#lh','#lc','#lt','#lp'].forEach(s=>$(s).onchange=renderLookup);
-  $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('#v-market').hidden=b.dataset.v!=='market';$('#v-lookup').hidden=b.dataset.v!=='lookup';if(b.dataset.v==='market')setTimeout(()=>map.invalidateSize(),0);else{$('#lm').value=$('#mkt').value;fillLookup();renderLookup()}});
+  $('#lm').onchange=()=>{SEL=null;fillLookup();renderLookup()};['#lh','#lc','#lt','#lp'].forEach(s=>$(s).onchange=renderLookup);
+  $$('.tabs button').forEach(b=>b.onclick=()=>{showTab(b.dataset.v);if(b.dataset.v==='lookup'&&!SEL){$('#lm').value=$('#mkt').value;fillLookup();renderLookup()}});
   $$('.maptools button').forEach(b=>b.onclick=()=>{layer=b.dataset.l;$$('.maptools button').forEach(x=>x.classList.toggle('on',x===b));drawMap()});
   initSearch();initMap();renderMarket();
+  fromHash();window.addEventListener('hashchange',fromHash);
 }
+function fromHash(){const hp=location.hash.match(/^#p=(.+)$/);if(!hp)return;try{const p=JSON.parse(decodeURIComponent(hp[1]));history.replaceState(null,'',location.pathname);goProspect(Object.assign({kind:'prospect'},p))}catch(e){}}
 
 // ---------- market view
 let map,lyr,layer='pins',cur=[];
@@ -303,24 +314,74 @@ function closeD(){$('#drawer').classList.remove('open')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
 
 // ---------- search
-function initSearch(){const q=$('#q'),dd=$('#dd');
-  q.oninput=()=>{const s=q.value.trim().toLowerCase();if(s.length<2){dd.hidden=true;return}
-    const has=x=>String(x||'').toLowerCase().includes(s);
-    const mk={},hd={};R.forEach(r=>{if(has(r.m))mk[r.m]=(mk[r.m]||0)+1;if(r.h&&has(r.h)){const k=r.m+'||'+r.h;hd[k]=(hd[k]||0)+1}});
-    const parts=R.filter(r=>has(r.n)||has(r.a)).sort((a,b)=>(b.gm||0)-(a.gm||0)).slice(0,8);
-    const hoods=Object.entries(hd).sort((a,b)=>b[1]-a[1]).slice(0,6),mkts=Object.entries(mk).sort((a,b)=>b[1]-a[1]).slice(0,4);
-    let h='';
-    if(mkts.length)h+='<div class="sec">Markets</div>'+mkts.map(([m,n])=>`<div data-m="${esc(m)}"><b>${esc(m)}</b> <span class="hint">${n} partners</span></div>`).join('');
-    if(hoods.length)h+='<div class="sec">Neighborhoods</div>'+hoods.map(([k,n])=>{const [m,x]=k.split('||');return `<div data-m="${esc(m)}" data-h="${esc(x)}"><b>${esc(x)}</b> <span class="hint">${esc(m)} · ${n} partners</span></div>`}).join('');
-    if(parts.length)h+='<div class="sec">Partners</div>'+parts.map(r=>`<div data-id="${r.id}"><b>${esc(r.n)}</b><br><span class="hint">${esc([r.h,r.m].filter(Boolean).join(' · '))} · ${money(r.gm)}/mo</span></div>`).join('');
-    dd.innerHTML=h||'<div class="muted">No matches</div>';dd.hidden=false;
-    $$('#dd div[data-id]').forEach(d=>d.onclick=()=>{dd.hidden=true;q.value='';openD(d.dataset.id)});
-    $$('#dd div[data-m]').forEach(d=>d.onclick=()=>{dd.hidden=true;q.value='';goMarket(d.dataset.m,d.dataset.h)})};
-  q.onkeydown=e=>{if(e.key==='Enter'){const f=$('#dd div[data-id],#dd div[data-m]');if(f)f.click()}};
-  document.addEventListener('click',e=>{if(!e.target.closest('.search'))dd.hidden=true})}
-function goMarket(m,h){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v==='market'));$('#v-market').hidden=false;$('#v-lookup').hidden=true;
+// ---------- prospects (read from the Cold Call Hub's own browser cache, else the Accounts tab)
+let PROS=null,PROS_LC=null,PROS_LOADING=null,SEL=null;
+function rollMkt(m){m=String(m||'').trim();if(!m||['the US','America','Multi-City Group'].includes(m))return 'Other markets';
+  if(D.area[m])m=D.area[m];else if(m.startsWith('the ')&&m.endsWith(' area'))m=m.slice(4,-5);if(D.area[m])m=D.area[m];
+  return D.markets.includes(m)?m:'Other markets'}
+function hubCache(){return new Promise(ok=>{try{const r=indexedDB.open('cchCache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onsuccess=()=>{try{const t=r.result.transaction('kv','readonly').objectStore('kv').get('bundle_v1');t.onsuccess=()=>ok(t.result||null);t.onerror=()=>ok(null)}catch(e){ok(null)}};r.onerror=()=>ok(null)}catch(e){ok(null)}})}
+async function sheetAccounts(){const meta=await (await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET.id+'?fields=sheets.properties(title,gridProperties/rowCount)',{headers:{Authorization:'Bearer '+SHEET.token}})).json();
+  const n=((meta.sheets||[]).find(x=>x.properties.title==='Accounts')||{properties:{gridProperties:{rowCount:0}}}).properties.gridProperties.rowCount;
+  const H={};(await vals('Accounts!A1:S1'))[0].forEach((h,i)=>H[String(h).trim()]=i);const jobs=[];
+  for(let st=2;st<=n;st+=15000)jobs.push(vals('Accounts!A'+st+':S'+Math.min(st+14999,n)).catch(()=>[]));
+  const out=[];const g=(row,k)=>H[k]==null?'':String(row[H[k]]??'');const nn=x=>{const v=parseFloat(String(x).replace(/[^0-9.\-]/g,''));return isNaN(v)?null:v};
+  (await Promise.all(jobs)).forEach(v=>v.forEach(row=>{const lat=nn(g(row,'Latitude')),lon=nn(g(row,'Longitude'));if(!g(row,'Account Name')||lat==null)return;
+    const pr=parseFloat(g(row,'Google Price Level'));
+    out.push({id:g(row,'Full Account ID'),name:g(row,'Account Name'),lat,lon,address:g(row,'Billing Address Line 1'),neighborhood:g(row,'Neighborhood').trim(),zip:g(row,'Billing Zip/Postal Code'),market:g(row,'Seated Market').trim(),cuisine:g(row,'Primary Cuisine'),rtype:g(row,'Restaurant Type').trim(),price:isNaN(pr)?null:Math.round(pr),status:g(row,'Account Status').trim()})}));
+  return out}
+function loadProspects(){if(PROS_LOADING)return PROS_LOADING;
+  $('#pstatus').textContent='loading prospects…';
+  PROS_LOADING=(async()=>{let b=await hubCache();let list=b&&b.PROSPECTS&&b.PROSPECTS.length?b.PROSPECTS:null;
+    if(!list){try{list=await sheetAccounts()}catch(e){list=[]}}
+    PROS=list;PROS_LC=list.map(x=>String(x.name||'').toLowerCase());
+    $('#pstatus').textContent=PROS.length?PROS.length.toLocaleString()+' prospects searchable':'prospects couldn’t load: open the Cold Call Hub once, then come back';
+    const q=$('#q');if(q.value.trim().length>=2)q.oninput();const lq=$('#lq');if(lq.value.trim().length>=2)lq.oninput()})();
+  return PROS_LOADING}
+
+// ---------- unified search
+function zipKey(z){return String(z||'').trim().slice(0,5)}
+function searchHits(s,opt){s=s.trim().toLowerCase();const has=x=>String(x||'').toLowerCase().includes(s);const H=[];
+  if(/^\d{3,5}$/.test(s)){const zc={};R.forEach(r=>{if(r.z&&r.z.startsWith(s))zc[r.z]=(zc[r.z]||0)+1});
+    (PROS||[]).forEach(x=>{const z=zipKey(x.zip);if(z.startsWith(s)&&!(z in zc))zc[z]=0});
+    Object.entries(zc).sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([z,n])=>H.push({k:'zip',sec:'ZIP codes',z,label:`<b>${z}</b> <span class="hint">${n} partner${n===1?'':'s'}</span>`}))}
+  if(opt.places){const mk={},hd={};R.forEach(r=>{if(has(r.m))mk[r.m]=(mk[r.m]||0)+1;if(r.h&&has(r.h)){const k=r.m+'||'+r.h;hd[k]=(hd[k]||0)+1}});
+    Object.entries(mk).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([m,n])=>H.push({k:'mkt',sec:'Markets',m,label:`<b>${esc(m)}</b> <span class="hint">${n} partners</span>`}));
+    Object.entries(hd).sort((a,b)=>b[1]-a[1]).slice(0,4).forEach(([k,n])=>{const [m,h]=k.split('||');H.push({k:'hood',sec:'Neighborhoods',m,h,label:`<b>${esc(h)}</b> <span class="hint">${esc(m)} · ${n} partners</span>`})})}
+  R.filter(r=>has(r.n)||has(r.a)).sort((a,b)=>(b.gm||0)-(a.gm||0)).slice(0,6).forEach(r=>H.push({k:'partner',sec:'Partners',id:r.id,label:`<b>${esc(r.n)}</b><br><span class="hint">${esc([r.a,r.h,r.m].filter(Boolean).join(' · '))} · ${money(r.gm)}/mo</span>`}));
+  if(PROS&&s.length>=3){let c=0;for(let i=0;i<PROS.length&&c<8;i++){if(PROS_LC[i].includes(s)){const x=PROS[i];if(x.status==='Live')continue;c++;
+      H.push({k:'pros',sec:'Prospects',i,label:`<b>${esc(x.name)}</b><br><span class="hint">${esc([x.address,x.neighborhood,rollMkt(x.market)].filter(Boolean).join(' · '))}${x.status?' · '+esc(x.status):''}</span>`})}}}
+  else if(!PROS&&s.length>=3)H.push({k:'none',sec:'Prospects',label:'<span class="hint">Loading prospects…</span>'});
+  return H}
+function bindSearch(inp,dd,opt){
+  inp.oninput=()=>{const s=inp.value;if(s.trim().length<2){dd.hidden=true;return}
+    const H=searchHits(s,opt);let html='',sec='';
+    H.forEach((h,i)=>{if(h.sec!==sec){sec=h.sec;html+=`<div class="sec">${sec}</div>`}html+=`<div data-i="${i}">${h.label}</div>`});
+    dd.innerHTML=html||'<div class="muted">No matches</div>';dd.hidden=false;
+    $$('#'+dd.id+' div[data-i]').forEach(d=>d.onclick=()=>{dd.hidden=true;inp.value='';pick(H[+d.dataset.i],opt)})};
+  inp.onkeydown=e=>{if(e.key==='Enter'){const f=dd.querySelector('div[data-i]');if(f&&!dd.hidden)f.click()}};
+  inp.onfocus=()=>loadProspects()}
+function pick(h,opt){if(h.k==='mkt')goMarket(h.m);else if(h.k==='hood')goMarket(h.m,h.h);
+  else if(h.k==='partner'){const r=byId[h.id];if(opt.subjectPartner)goProspect({kind:'partner',name:r.n,address:r.a,lat:r.la,lon:r.lo,zip:r.z,market:r.m,neighborhood:r.h,cuisine:r.c,rtype:r.t,price:r.p,id:r.id,status:'Live partner'});
+    else{goMarket(r.m);if(r.la!=null)setTimeout(()=>map.setView([r.la,r.lo],15),80);openD(r.id)}}
+  else if(h.k==='pros')goProspect(Object.assign({kind:'prospect'},PROS[h.i]));
+  else if(h.k==='zip'){const pts=R.filter(r=>r.z===h.z&&r.la!=null).map(r=>[r.la,r.lo]).concat((PROS||[]).filter(x=>zipKey(x.zip)===h.z).slice(0,300).map(x=>[x.lat,x.lon]));
+    if(!pts.length)return;const mk={};R.filter(r=>r.z===h.z).forEach(r=>mk[r.m]=(mk[r.m]||0)+1);(PROS||[]).filter(x=>zipKey(x.zip)===h.z).slice(0,300).forEach(x=>{const m=rollMkt(x.market);mk[m]=(mk[m]||0)+1});
+    goProspect({kind:'zip',name:'ZIP '+h.z,zip:h.z,lat:avg(pts.map(p=>p[0])),lon:avg(pts.map(p=>p[1])),market:Object.entries(mk).sort((a,b)=>b[1]-a[1])[0][0]})}}
+function initSearch(){bindSearch($('#q'),$('#dd'),{places:true});bindSearch($('#lq'),$('#ldd'),{places:false,subjectPartner:true});
+  document.addEventListener('click',e=>{if(!e.target.closest('.search')){$('#dd').hidden=true;$('#ldd').hidden=true}});
+  $('#lclear').onclick=()=>{SEL=null;['#lh','#lc','#lt','#lp'].forEach(x=>$(x).value='');renderLookup()};
+  loadProspects()}
+function showTab(v){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));$('#v-market').hidden=v!=='market';$('#v-lookup').hidden=v!=='lookup';
+  setTimeout(()=>{if(v==='market')map.invalidateSize();else if(lmap)lmap.invalidateSize()},0)}
+function goMarket(m,h){showTab('market');
   $('#mkt').value=m;try{localStorage.setItem('pi_mkt',m)}catch(e){}renderMarket();setTimeout(()=>{map.invalidateSize();
     if(h){const p=cur.filter(r=>r.h===h&&r.la!=null);if(p.length)map.fitBounds(L.latLngBounds(p.map(r=>[r.la,r.lo])).pad(.3))}},50)}
+function setOpt(sel,v){if(v==null||v==='')return;v=String(v);if(![...$(sel).options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v;$(sel).appendChild(o)}$(sel).value=v}
+function goProspect(p){showTab('lookup');SEL=p;const m=rollMkt(p.market);$('#lm').value=[...$('#lm').options].some(o=>o.value===m)?m:$('#lm').value;fillLookup();
+  ['#lh','#lc','#lt','#lp'].forEach(x=>$(x).value='');
+  if(p.kind!=='zip'){setOpt('#lh',p.neighborhood);setOpt('#lc',p.cuisine);setOpt('#lt',p.rtype);if(p.price)$('#lp').value=String(p.price)}
+  renderLookup()}
 
 // ---------- prospect lookup
 function fillLookup(){const m=$('#lm').value,rows=R.filter(r=>r.m===m);
@@ -329,22 +390,33 @@ function fillLookup(){const m=$('#lm').value,rows=R.filter(r=>r.m===m);
 function renderLookup(){const m=$('#lm').value,pool=R.filter(r=>r.m===m);
   const P={c:$('#lc').value||null,t:$('#lt').value||null,h:$('#lh').value||null,p:+$('#lp').value||null};
   const hoodPts=P.h?pool.filter(r=>r.h===P.h&&r.la!=null):[];
-  if(hoodPts.length){P.la=avg(hoodPts.map(r=>r.la));P.lo=avg(hoodPts.map(r=>r.lo))}
+  if(SEL&&SEL.lat!=null){P.la=SEL.lat;P.lo=SEL.lon}else if(hoodPts.length){P.la=avg(hoodPts.map(r=>r.la));P.lo=avg(hoodPts.map(r=>r.lo))}
+  const ph=$('#phead');if(SEL){ph.style.display='block';ph.innerHTML=`<b>${esc(SEL.name)}</b> <span class="hint">${esc([SEL.address,SEL.neighborhood,SEL.zip,rollMkt(SEL.market)].filter(Boolean).join(' · '))}${SEL.status?' · '+esc(SEL.status):''}</span>`}else ph.style.display='none';
   P.id='__prospect';
-  const anyF=P.c||P.t||P.h||P.p;
-  const sims=anyF?similar(P,pool,12):[...pool].filter(r=>r.gm!=null).sort((a,b)=>b.gm-a.gm).slice(0,12).map(b=>({b,w:['top in market']}));
+  const anyF=P.c||P.t||P.h||P.p||(SEL&&P.la!=null);
+  const attrs=P.c||P.t||P.h||P.p;
+  const sims=(!attrs&&P.la!=null)?pool.filter(r=>r.gm!=null&&r.la!=null).map(b=>({b,km:dist(P,b)})).sort((x,y)=>x.km-y.km).slice(0,12).map(x=>({b:x.b,w:[(x.km*0.621).toFixed(1)+' mi away']})):anyF?similar(P,pool,12):[...pool].filter(r=>r.gm!=null).sort((a,b)=>b.gm-a.gm).slice(0,12).map(b=>({b,w:['top in market']}));
   const set=sims.map(x=>x.b);
-  const desc=[P.c,P.t,P.p?PRICE(P.p):null,P.h?'in '+P.h:null].filter(Boolean).join(' · ')||'restaurants in '+m;
-  $('#l-sum').innerHTML=set.length?`The ${set.length} partners most like this (${esc(desc)}) do a median of <b>${money(med(set.map(r=>r.gm)))}</b> a month in GMV through Seated (${money(med(set.map(r=>r.gm))*12)} a year), at a median take rate of <b>${pct(med(set.map(r=>r.tr)))}</b>.<div class="hint" style="margin-top:6px">Range ${money(Math.min(...set.map(r=>r.gm)))}–${money(Math.max(...set.map(r=>r.gm)))} a month. ${esc(m)} overall: median ${money(med(pool.map(r=>r.gm)))}.</div>`:'<span class="muted">No partners in this market match yet. Try fewer filters.</span>';
+  const desc=SEL?esc(SEL.name):([P.c,P.t,P.p?PRICE(P.p):null,P.h?'in '+P.h:null].filter(Boolean).join(' · ')||'restaurants in '+m);
+  $('#l-sum').innerHTML=set.length?`The ${set.length} partners most like this (${desc}) do a median of <b>${money(med(set.map(r=>r.gm)))}</b> a month in GMV through Seated (${money(med(set.map(r=>r.gm))*12)} a year), at a median take rate of <b>${pct(med(set.map(r=>r.tr)))}</b>.<div class="hint" style="margin-top:6px">Range ${money(Math.min(...set.map(r=>r.gm)))}–${money(Math.max(...set.map(r=>r.gm)))} a month. ${esc(m)} overall: median ${money(med(pool.map(r=>r.gm)))}.</div>`:'<span class="muted">No partners in this market match yet. Try fewer filters.</span>';
   sortable('#l-sim',[['Partner','n',x=>esc(x.b.n)+(x.b.nd?' <span class="chip nd">⭐</span>':'')],['Why','w',x=>`<span class="muted">${esc(x.w.join(', '))}</span>`],['GMV / mo','gm',x=>money(x.b.gm)],['TR','tr',x=>pct(x.b.tr)]],sims.map(x=>Object.assign({},x,{n:x.b.n,gm:x.b.gm,tr:x.b.tr})),x=>openD(x.b.id));
   // namedroppers: in the neighborhood first, then nearest, then city/national
   let nd=pool.filter(r=>r.nd);
-  nd=nd.map(r=>({r,km:P.la!=null&&r.la!=null?dist(P,r):null,same:P.h&&r.h===P.h})).sort((a,b)=>(b.same-a.same)||((a.km??99)-(b.km??99))||({National:0,City:1,Neighborhood:2}[a.r.nd]-{National:0,City:1,Neighborhood:2}[b.r.nd])).slice(0,15);
+  nd=nd.map(r=>({r,km:P.la!=null&&r.la!=null?dist(P,r):null,same:!SEL&&P.h&&r.h===P.h})).sort((a,b)=>(b.same-a.same)||((a.km??99)-(b.km??99))||({National:0,City:1,Neighborhood:2}[a.r.nd]-{National:0,City:1,Neighborhood:2}[b.r.nd])).slice(0,15);
   $('#l-nd').innerHTML='<tr><th>Partner</th><th>Where</th><th>GMV / mo</th></tr>'+nd.map(x=>`<tr class="click" onclick="openD('${x.r.id}')"><td>${esc(x.r.n)} <span class="chip nd">${esc(x.r.nd)}</span></td><td>${esc(x.r.h||'—')}${x.km!=null?` <span class="hint">${(x.km*0.621).toFixed(1)} mi</span>`:''}</td><td>${money(x.r.gm)}</td></tr>`).join('');
   const src=(hoodPts.length?pool.filter(r=>r.h===P.h):set).slice(0,40);
   const tally=f=>{const c={};src.forEach(r=>String(r[f]||'').split(/,\s*(?:and\s+)?|\s+and\s+/).map(s=>s.trim()).filter(Boolean).forEach(s=>c[s]=(c[s]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0])};
   const b=tally('bilt'),d=tally('din');
-  $('#l-hooks').innerHTML=`<div style="margin-bottom:8px"><b>Bilt buildings</b><br>${b.length?b.map(x=>`<span class="chip">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div><b>Dinova companies</b><br>${d.length?d.map(x=>`<span class="chip g">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div class="hint" style="margin-top:8px">From the partners ${hoodPts.length?'in '+esc(P.h):'most like this prospect'}.</div>`}
+  $('#l-hooks').innerHTML=`<div style="margin-bottom:8px"><b>Bilt buildings</b><br>${b.length?b.map(x=>`<span class="chip">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div><b>Dinova companies</b><br>${d.length?d.map(x=>`<span class="chip g">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div class="hint" style="margin-top:8px">From the partners ${hoodPts.length?'in '+esc(P.h):'most like this prospect'}.</div>`;
+  drawLmap(P,set,nd.map(x=>x.r))}
+let lmap,llyr;
+function drawLmap(P,set,nds){if(!lmap){lmap=L.map('lmap',{preferCanvas:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(lmap)}
+  setTimeout(()=>lmap.invalidateSize(),0);if(llyr)lmap.removeLayer(llyr);llyr=L.layerGroup().addTo(lmap);const pts=[];
+  const add=(r,col,rad)=>{if(r.la==null)return;pts.push([r.la,r.lo]);L.circleMarker([r.la,r.lo],{radius:rad,color:'#fff',weight:1,fillColor:col,fillOpacity:.9}).bindTooltip(`<b>${esc(r.n)}</b><br>${money(r.gm)}/mo · ${pct(r.tr)}`).on('click',()=>openD(r.id)).addTo(llyr)};
+  set.forEach(r=>add(r,'#185FA5',7));nds.filter(r=>!set.includes(r)).forEach(r=>add(r,'#C9A227',7));
+  if(P.la!=null){pts.push([P.la,P.lo]);L.circleMarker([P.la,P.lo],{radius:10,color:'#fff',weight:2,fillColor:'#D6453D',fillOpacity:1}).bindTooltip(SEL?esc(SEL.name):'Prospect area').addTo(llyr)}
+  if(P.la!=null){const near=pts.map(p=>[p,(p[0]-P.la)**2+(p[1]-P.lo)**2]).sort((a,b)=>a[1]-b[1]).slice(0,10).map(x=>x[0]);lmap.fitBounds(L.latLngBounds(near).pad(.2),{maxZoom:15})}
+  else if(pts.length)lmap.fitBounds(L.latLngBounds(pts).pad(.1))}
 </script>
 </body>
 </html>

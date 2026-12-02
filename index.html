@@ -1671,6 +1671,11 @@ function render() {
     nd: ccbND, dinOne: (nd.dinova && nd.dinova.insert) || '', dinova: (nd.dinova && nd.dinova.show) || [], status: p.status || ''
   }));
 
+  var piHref = 'partners.html#p=' + encodeURIComponent(JSON.stringify({
+    id: p.id || '', name: p.name || '', address: p.address || '', lat: p.lat, lon: p.lon, zip: p.zip || '', market: p.market || '',
+    neighborhood: p.neighborhood || '', cuisine: p.cuisine || '', rtype: p.rtype || '', price: p.price, status: p.status || ''
+  }));
+
   // Awards callout — accolades the prospect has earned (credibility / opener fuel)
   var awardsHtml = '';
   if (p.awards) {
@@ -1710,6 +1715,7 @@ function render() {
     +   '<a class="ri-gzip" href="' + gzipHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP for its info tile">🔎 Google + ZIP</a>'
     +   '<a class="ri-gzip" href="' + ownerHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP + owner to find the owner">👤 Find owner</a>'
     +   '<a class="ri-gzip" href="' + ccbHref + '" target="_blank" rel="noopener" title="Open the Collateral Builder filled in with this restaurant">✉️ Build collateral</a>'
+    +   '<a class="ri-gzip" href="' + piHref + '" target="_blank" rel="noopener" title="Open Partner Intelligence for this prospect: similar partners, what they earn, nearby namedroppers">📊 Market intelligence</a>'
     + '</div>'
     + (p.manual ? '<div class="mkt-compact" style="color:var(--orange);background:var(--orange-lt);margin-top:8px;">✏️ Manual match · ZIP ' + esc(p.zip) + (p.market ? ' · ' + esc(p.market) : '') + ' — namedroppers & distances are approximate for the area.</div>' : '')
     + '<div class="ri-chips">'
