@@ -142,6 +142,45 @@
   .btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}
   .btn:hover{background:var(--blue-2)}
   #gmsg{margin-top:14px;font-size:13px;color:var(--amber)}
+  /* my demos */
+  .dgrid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:1000px){.dgrid{grid-template-columns:1fr}}
+  .dlist{position:sticky;top:72px;max-height:calc(100vh - 90px);overflow:auto}
+  .dlist h4{font-size:12px;font-weight:600;color:var(--muted);padding:12px 16px 6px}
+  .ditem{padding:10px 16px;border-top:1px solid #F0F2F4;cursor:pointer}
+  .ditem:hover{background:#F7FAFD}
+  .ditem.on{background:var(--blue-lt);box-shadow:inset 3px 0 0 var(--blue)}
+  .ditem b{display:block;font-size:14px;font-weight:600}
+  .ditem .when{font-size:12px;color:var(--ink-2)}
+  .ditem .st{float:right;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--green-lt);color:var(--green)}
+  .ditem .st.wait{background:#FFF3E0;color:var(--amber)}
+  .dhead{padding:18px 20px;border-bottom:1px solid var(--line)}
+  .dhead h2{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+  .dhead .meta{color:var(--ink-2);margin-top:6px;font-size:14px}
+  .dlinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .dlinks a,.dlinks button{display:inline-flex;align-items:center;gap:6px;text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+  .dlinks a:hover,.dlinks button:hover{border-color:var(--blue-2);color:var(--blue)}
+  .dlinks .pri{background:var(--blue);border-color:var(--blue);color:#fff}
+  .dlinks .pri:hover{background:var(--blue-2);color:#fff}
+  .facts{display:grid;grid-template-columns:28px 1fr;gap:9px 8px;padding:16px 20px;font-size:14px;line-height:1.5}
+  .facts .ic{font-size:16px;line-height:1.35;text-align:center}
+  .facts.warn{background:#FFFAF2}
+  .ndcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;padding:14px 20px 18px}
+  .ndc{border:1px solid var(--line);border-radius:10px;padding:11px 13px;cursor:pointer;background:#fff}
+  .ndc:hover{border-color:var(--blue-2);box-shadow:0 4px 14px rgba(23,33,43,.06)}
+  .ndc b{font-size:14px;display:block;line-height:1.25}
+  .ndc .g{font-size:20px;font-weight:600;letter-spacing:-.02em;margin-top:6px}
+  .ndc .g small{font-size:12px;font-weight:400;color:var(--muted)}
+  .ndc.backup{background:#FBFBFC}
+  .sec2{padding:6px 20px 16px}
+  .sec2 h3{font-size:15px;font-weight:600;margin:14px 0 8px;display:flex;gap:8px;align-items:center}
+  .sec2 ul{list-style:none;display:grid;gap:7px}
+  .sec2 li{padding-left:16px;position:relative;line-height:1.55;font-size:14px;color:var(--ink-2);max-width:95ch}
+  .sec2 li::before{content:'';position:absolute;left:2px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--blue-2)}
+  .sec2 li b{color:var(--ink)}
+  .sec2 p{font-size:14px;line-height:1.55;color:var(--ink-2);max-width:95ch}
+  .sec2 code{font-size:12.5px;background:#F1F3F5;padding:1px 5px;border-radius:4px}
+  .empty{padding:40px 24px;color:var(--ink-2);text-align:center;line-height:1.6}
   .leaflet-container{font-family:inherit}
   .leaflet-tooltip{border-radius:8px;border:1px solid var(--line);box-shadow:0 6px 18px rgba(23,33,43,.12);padding:7px 10px;font-size:12.5px}
 </style>
@@ -157,7 +196,7 @@
 
 <div class="topbar">
   <h1>Partner Intelligence</h1>
-  <div class="tabs"><button data-v="market" class="on">Market</button><button data-v="lookup">Prospect lookup</button></div>
+  <div class="tabs"><button data-v="market" class="on">Market</button><button data-v="lookup">Prospect lookup</button><button data-v="demos">My demos</button></div>
   <div class="search"><input id="q" placeholder="Search a partner, prospect, ZIP, neighborhood or market…" autocomplete="off"><div class="dd" id="dd" hidden></div></div>
   <div class="sp"></div>
   <span class="asof" id="asof"></span>
@@ -213,8 +252,21 @@
       <div class="card"><div class="ch">Nearby Bilt buildings &amp; Dinova companies</div><div class="cb" id="l-hooks"></div></div>
       <div class="card"><div class="ch">Bilt and Dinova around this prospect <span id="cmleg"></span></div>
         <div class="maptools" id="cmtools"><button data-c="Bilt" class="on">Bilt</button><button data-c="Dinova">Dinova</button><span class="hint" id="cmsum" style="margin-left:6px"></span></div>
+        <div class="cb" id="cmplaces" style="border-bottom:1px solid var(--line);padding:10px 16px"></div>
         <div id="cmap"></div></div>
     </div>
+  </div>
+</div>
+
+<div class="wrap" id="v-demos" hidden>
+  <div class="row" style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+    <h2 style="font-size:28px;font-weight:600;letter-spacing:-.02em">My demos</h2>
+    <select class="f" id="drep" aria-label="Rep"></select>
+    <span class="hint" id="dstat"></span>
+  </div>
+  <div class="dgrid">
+    <div class="card dlist" id="dlist"></div>
+    <div id="ddetail"><div class="card"><div class="empty">Pick a demo on the left to see its prep brief.</div></div></div>
   </div>
 </div>
 
@@ -272,7 +324,7 @@ function start(){
   if(saved&&mk[saved]){$('#mkt').value=saved;$('#lm').value=saved}
   $('#mkt').onchange=()=>{try{localStorage.setItem('pi_mkt',$('#mkt').value)}catch(e){}renderMarket()};
   $('#lm').onchange=()=>{SEL=null;fillLookup();renderLookup()};['#lh','#lc','#lt','#lp'].forEach(s=>$(s).onchange=renderLookup);
-  $$('.tabs button').forEach(b=>b.onclick=()=>{showTab(b.dataset.v);if(b.dataset.v==='lookup'&&!SEL){$('#lm').value=$('#mkt').value;fillLookup();renderLookup()}});
+  $$('.tabs button').forEach(b=>b.onclick=()=>{showTab(b.dataset.v);try{localStorage.setItem('pi_tab',b.dataset.v)}catch(e){}if(b.dataset.v==='lookup'&&!SEL){$('#lm').value=$('#mkt').value;fillLookup();renderLookup()}});
   $$('.maptools button').forEach(b=>b.onclick=()=>{layer=b.dataset.l;$$('.maptools button').forEach(x=>x.classList.toggle('on',x===b));drawMap()});
   initSearch();initMap();renderMarket();
   fromHash();window.addEventListener('hashchange',fromHash);
@@ -432,7 +484,7 @@ function initSearch(){bindSearch($('#q'),$('#dd'),{places:true});bindSearch($('#
   document.addEventListener('click',e=>{if(!e.target.closest('.search')){$('#dd').hidden=true;$('#ldd').hidden=true}});
   $('#lclear').onclick=()=>{SEL=null;['#lh','#lc','#lt','#lp'].forEach(x=>$(x).value='');renderLookup()};
   loadProspects()}
-function showTab(v){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));$('#v-market').hidden=v!=='market';$('#v-lookup').hidden=v!=='lookup';
+function showTab(v){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));$('#v-market').hidden=v!=='market';$('#v-lookup').hidden=v!=='lookup';$('#v-demos').hidden=v!=='demos';if(v==='demos')loadDemos();
   setTimeout(()=>{if(v==='market')map.invalidateSize();else{if(lmap)lmap.invalidateSize();if(cmap)cmap.invalidateSize()}},0)}
 function goMarket(m,h){showTab('market');
   $('#mkt').value=m;try{localStorage.setItem('pi_mkt',m)}catch(e){}renderMarket();setTimeout(()=>{map.invalidateSize();
@@ -442,6 +494,78 @@ function goProspect(p){showTab('lookup');SEL=p;const m=rollMkt(p.market);$('#lm'
   ['#lh','#lc','#lt','#lp'].forEach(x=>$(x).value='');
   if(p.kind!=='zip'){setOpt('#lh',p.neighborhood);setOpt('#lc',p.cuisine);setOpt('#lt',p.rtype);if(p.price)$('#lp').value=String(p.price)}
   renderLookup()}
+
+// ---------- my demos (briefs synced from #all-sales-demossssss into the sheet's "Demo Briefs" tab)
+let DEMOS=null,DEMO_SEL=null;
+const EMO={robot_face:'🤖',star:'⭐',moneybag:'💰',bust_in_silhouette:'👤',knife_fork_plate:'🍽️',round_pushpin:'📍',office:'🏢',warning:'⚠️',white_check_mark:'✅',house:'🏠',vertical_traffic_light:'🚦',bar_chart:'📊',date:'📅',chart_with_upwards_trend:'📈',closed_lock_with_key:'🔐',mega:'📣',bookmark_tabs:'📑',x:'❌',calendar:'📆',telephone_receiver:'📞',fire:'🔥',rotating_light:'🚨'};
+function slackHtml(t){const keep=[];const hold=h=>'\u0000'+(keep.push(h)-1)+'\u0000';
+  t=String(t||'').replace(/<@[A-Z0-9]+\|([^>]+)>/g,(_,n)=>hold('<b>'+esc(n)+'</b>')).replace(/<@[A-Z0-9]+>/g,'')
+   .replace(/<(https?:[^>|]+)\|([^>]+)>/g,(_,u,l)=>hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`))
+   .replace(/<(https?:[^>]+)>/g,(_,u)=>hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//,'').slice(0,40))}</a>`));
+  t=esc(t).replace(/:([a-z0-9_+\-]+):/g,(m,k)=>EMO[k]||'').replace(/`([^`]+)`/g,'<code>$1</code>')
+   .replace(/(^|[\s(])\*([^*\n]+)\*/g,'$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_/g,'$1<i>$2</i>');
+  return t.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[+i])}
+const lines=t=>String(t||'').split('\n').map(x=>x.trim()).filter(x=>x&&!/^\*?Sent using\*?/i.test(x));
+function sections(t){const out=[];let cur=null;
+  lines(t).forEach(l=>{const h=l.match(/^((?::[a-z0-9_+\-]+:\s*)+)\*([^*]+)\*\s*$/);
+    if(h){cur={icon:(h[1].match(/:([a-z0-9_+\-]+):/)||[])[1],title:h[2].trim(),items:[]};out.push(cur)}
+    else{if(!cur){cur={title:'',items:[]};out.push(cur)}cur.items.push(l.replace(/^[•\-]\s*/,''))}});return out}
+const tcase=s=>s.toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase());
+const nkey=s=>String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[–—\-]/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+let RKEY=null;function findPartner(name,mkt){RKEY=RKEY||R.reduce((m,r)=>{(m[nkey(r.n)]=m[nkey(r.n)]||[]).push(r);return m},{});
+  const k=nkey(name);let c=RKEY[k]||[];if(!c.length){const ks=Object.keys(RKEY).filter(x=>x.startsWith(k)||k.startsWith(x)&&x.length>5);c=ks.flatMap(x=>RKEY[x])}
+  return c.find(r=>r.m===mkt)||c[0]||null}
+function ndFromText(t){const out=[];lines(t).map(l=>l.replace(/^[•\-]\s*/,'')).forEach(l=>{const m=l.match(/^(?:(?::[a-z_]+:\s*)?\*?(Namedrop|Namedroppers|Backups)\*?:?\*?)\s*:?\s*(.*)$/i);if(!m)return;
+    const kind=/backup/i.test(m[1])?'backup':'main';
+    m[2].split(/\s+·\s+/).forEach(seg=>{let name=seg,link=null;const lk=seg.match(/<(https?:[^>|]+)\|([^>]+)>/);if(lk){name=lk[2];link=lk[1]}
+      name=name.replace(/\s*\(.*$/,'').replace(/^City namedroppers\s+/i,'').trim();const mi=(seg.match(/([\d.]+)\s*mi\b/)||[])[1];
+      if(name&&name.length<70&&!/ are live$/.test(name))out.push({name,kind,mi,link})})});
+  const seen={};return out.filter(x=>{const k=nkey(x.name);if(seen[k])return false;seen[k]=1;return true})}
+async function loadDemos(force){if(DEMOS&&!force){renderDemoList();return}
+  $('#dstat').textContent='Loading demos…';
+  try{const v=await vals('Demo Briefs!A2:N2000');
+    DEMOS=v.filter(r=>r[0]).map(r=>({ts:r[0],at:r[1]?new Date(r[1]):null,mraw:r[2]||'',m:rollMkt(r[2]),name:r[3]||'',deal:r[4]||'',setter:r[5]||'',rep:r[6]||'',slack:r[7]||'',deck:r[8]||'',brief:r[9]||'',biz:r[10]||'',mk:r[11]||'',synced:r[12]||''}));
+    const reps=[...new Set(DEMOS.map(d=>d.rep).filter(Boolean))].sort();
+    let saved='';try{saved=localStorage.getItem('pi_rep')||''}catch(e){}
+    $('#drep').innerHTML=`<option value="">Choose your name…</option><option value="*">Everyone</option>`+reps.map(r=>`<option${r===saved?' selected':''}>${esc(r)}</option>`).join('');
+    if(saved==='*')$('#drep').value='*';
+    $('#drep').onchange=()=>{try{localStorage.setItem('pi_rep',$('#drep').value)}catch(e){}DEMO_SEL=null;renderDemoList()};
+    const last=DEMOS.map(d=>d.synced).sort().pop();$('#dstat').textContent=last?'Briefs synced '+new Date(last).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
+    renderDemoList()}
+  catch(e){console.error(e);$('#dlist').innerHTML='<div class="empty">'+(e.status===400?'Demo briefs aren’t set up yet.':'Couldn’t load demo briefs. Reload to try again.')+'</div>'}}
+const fmtWhen=d=>d?d.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Time not set';
+function renderDemoList(){const who=$('#drep').value;
+  if(!who){$('#dlist').innerHTML='<div class="empty">Choose your name above to see your demos.</div>';return}
+  const mine=DEMOS.filter(d=>who==='*'||d.rep===who);const now=new Date(),sod=new Date(now);sod.setHours(0,0,0,0);const eod=new Date(sod);eod.setDate(eod.getDate()+1);
+  const grp=[['Today',mine.filter(d=>d.at&&d.at>=sod&&d.at<eod)],['Coming up',mine.filter(d=>d.at&&d.at>=eod)],['Earlier',mine.filter(d=>!d.at||d.at<sod).reverse().slice(0,15)]];
+  const item=d=>`<div class="ditem${DEMO_SEL===d.ts?' on':''}" data-ts="${esc(d.ts)}"><span class="st${d.brief?'':' wait'}">${d.brief?'Brief ready':'Brief coming'}</span><b>${esc(d.name)}</b><span class="when">${fmtWhen(d.at)}, ${esc(d.m==='Other markets'?d.mraw:d.m)}${who==='*'&&d.rep?', '+esc(d.rep):''}</span></div>`;
+  const html=grp.filter(g=>g[1].length).map(g=>`<h4>${g[0]}</h4>`+g[1].map(item).join('')).join('');
+  $('#dlist').innerHTML=html||'<div class="empty">No demos in the last 30 days or coming up.</div>';
+  $$('#dlist .ditem').forEach(el=>el.onclick=()=>{DEMO_SEL=el.dataset.ts;renderDemoList();renderDemo()});
+  if(!DEMO_SEL){const first=(grp[0][1][0]||grp[1][1][0]);if(first){DEMO_SEL=first.ts;renderDemoList();renderDemo()}}}
+function demoProspect(d){const k=nkey(d.name);let x=null;
+  if(PROS){for(let i=0;i<PROS.length;i++){if(nkey(PROS[i].name)===k){if(!x||rollMkt(PROS[i].market)===d.m)x=PROS[i];if(rollMkt(PROS[i].market)===d.m)break}}}
+  return x}
+function renderDemo(){const d=DEMOS.find(x=>x.ts===DEMO_SEL);if(!d)return;
+  const B=lines(d.brief);const facts=[],warns=[];
+  B.slice(1).forEach(l=>{const ic=(l.match(/^:([a-z0-9_+\-]+):/)||[])[1];if(/^:mega:|^Reply in thread|^\d+\.\s/.test(l))return;
+    const row=`<div class="ic">${ic?(EMO[ic]||''):''}</div><div>${slackHtml(l.replace(/^(:[a-z0-9_+\-]+:\s*)+/,''))}</div>`;(ic==='warning'?warns:facts).push(row)});
+  const nds=ndFromText(d.brief+'\n'+d.mk).map(x=>Object.assign(x,{r:findPartner(x.name,d.m)}));
+  const card=x=>{const r=x.r;return `<div class="ndc${x.kind==='backup'?' backup':''}"${r?` onclick="openD('${r.id}')"`:''}><b>${esc(r?r.n:x.name)}</b>
+    <div style="margin-top:4px">${r&&r.nd?`<span class="chip nd">${esc(r.nd)}</span>`:''}${r&&r.c?`<span class="chip">${esc(r.c)}</span>`:''}${x.kind==='backup'?'<span class="chip" style="background:#F1F3F5;color:#46525E">Backup</span>':''}</div>
+    <div class="g">${r?money(r.gm):'—'}<small> /mo${r&&r.tr?', '+pct(r.tr)+' TR':''}</small></div><div class="hint">${esc([r&&r.h,x.mi?x.mi+' mi away':null].filter(Boolean).join(', '))}</div></div>`};
+  const px=demoProspect(d);const mk=R.filter(r=>r.m===d.m&&r.gm!=null);
+  const secs=sections(d.biz).concat(sections(d.mk));
+  $('#ddetail').innerHTML=`<div class="card">
+    <div class="dhead"><h2>${esc(d.name)}</h2>
+      <div class="meta">${fmtWhen(d.at)} · ${esc(d.deal||'Demo')} · ${esc(d.mraw)}${d.rep?' · '+esc(d.rep):''}${d.setter?' · set by '+esc(d.setter):''}</div>
+      <div class="dlinks">${px?`<button class="pri" id="dgo">Market intelligence</button>`:''}${d.deck?`<a href="${esc(d.deck)}" target="_blank" rel="noopener">📑 Demo deck</a>`:''}<a href="${esc(d.slack)}" target="_blank" rel="noopener">💬 Slack thread</a></div></div>
+    ${d.brief?`<div class="facts">${facts.join('')}</div>${warns.length?`<div class="facts warn">${warns.join('')}</div>`:''}`:`<div class="empty">The prep brief for this demo hasn’t been posted yet. It usually lands within an hour of the demo being booked.</div>`}
+  </div>
+  ${nds.length?`<div class="card"><div class="ch">Namedroppers for this demo <span>Live numbers, ${esc(D.window)}. Click one for details</span></div><div class="ndcards">${nds.map(card).join('')}</div></div>`:''}
+  ${mk.length&&d.m!=='Other markets'?`<div class="card"><div class="ch">${esc(d.m)} at a glance</div><div class="cb big">${mk.length} partners doing <b>${money(sum(mk.map(r=>r.gm)))}</b> a month through Seated at a <b>${pct(sum(mk.map(r=>r.rv))/sum(mk.map(r=>r.gm)))}</b> take rate. The typical partner does <b>${money(med(mk.map(r=>r.gm)))}</b> a month.</div></div>`:''}
+  ${secs.length?`<div class="card"><div class="ch">Research</div><div class="sec2">${secs.map(sc=>`${sc.title?`<h3>${sc.icon&&EMO[sc.icon]?EMO[sc.icon]:''} ${esc(tcase(sc.title))}</h3>`:''}<ul>${sc.items.map(i=>`<li>${slackHtml(i)}</li>`).join('')}</ul>`).join('')}</div></div>`:''}`;
+  const g=$('#dgo');if(g)g.onclick=()=>goProspect(Object.assign({kind:'prospect'},px))}
 
 // ---------- prospect lookup
 function fillLookup(){const m=$('#lm').value,rows=R.filter(r=>r.m===m);
@@ -482,10 +606,16 @@ function drawCmap(){const P=CM.P,ch=CM.ch;if(!P)return;
   const near=P.la!=null?pts.filter(x=>x.km<=3):pts;
   near.forEach(({r,g})=>{const on=g>0;L.circleMarker([r.la,r.lo],{radius:on?5+Math.min(14,Math.sqrt(g/250)):4,color:'#fff',weight:1,fillColor:on?col:'#C9CED4',fillOpacity:on?.85:.7})
     .bindTooltip(`<b>${esc(r.n)}</b><br>${on?money(g)+'/mo through '+ch:'Not doing '+ch+' volume yet'}${r[field]?'<br><span style="color:#7A8590">Near: '+esc(r[field])+'</span>':''}`).on('click',()=>openD(r.id)).addTo(clyr)});
+  let plc=[];if(P.la!=null){const src=D.places[ch==='Bilt'?'bilt':'dinova']||[];
+    plc=src.map(x=>({x,km:dist(P,{la:x[3],lo:x[4]})})).filter(o=>o.km<=8.05).sort((a,b)=>a.km-b.km);
+    plc.filter(o=>o.km<=3*1.609).forEach(({x,km})=>L.circleMarker([x[3],x[4]],{radius:4,color:col,weight:1.5,fillColor:'#fff',fillOpacity:1})
+      .bindTooltip(`<b>${esc(x[0])}</b>${x[1]?' <span style="color:#7A8590">'+esc(x[1])+'</span>':''}<br>${esc(x[2])}<br>${(km*0.621).toFixed(1)} mi away`).addTo(clyr))}
   if(P.la!=null)L.circleMarker([P.la,P.lo],{radius:10,color:'#fff',weight:2,fillColor:'#D6453D',fillOpacity:1}).bindTooltip(SEL?esc(SEL.name):'Prospect area').addTo(clyr);
+  const within=m=>plc.filter(o=>o.km<=m*1.609).length;
+  $('#cmplaces').innerHTML=P.la==null?'':plc.length?`<b>${within(1).toLocaleString()}</b> ${ch==='Bilt'?'Bilt buildings':'Dinova offices'} within 1 mi, ${within(3).toLocaleString()} within 3, ${within(5).toLocaleString()} within 5 <span class="hint">(Nov 25 list)</span>.<div class="hint" style="margin-top:3px">Closest: ${plc.slice(0,3).map(o=>`${esc(o.x[0])}${o.x[1]?' ('+esc(o.x[1])+')':''}, ${(o.km*0.621).toFixed(1)} mi`).join('; ')}</div>`:`No ${ch==='Bilt'?'Bilt buildings':'Dinova offices'} within 5 mi.`;
   const mile=pts.filter(x=>x.km!=null&&x.km<=1.609),tot=sum(mile.map(x=>x.g)),n=mile.filter(x=>x.g>0).length;
   $('#cmsum').innerHTML=P.la==null?'Pick a prospect, ZIP or neighborhood to see what’s around it.':n?`Partners within a mile do <b>${money(tot)}</b> a month through ${ch} (${n} of ${mile.length}).`:`No partner within a mile does ${ch} volume yet.`;
-  $('#cmleg').innerHTML=`<i class="dot" style="background:${col}"></i>Bigger dot, more ${ch} GMV&nbsp;&nbsp;<i class="dot" style="background:#C9CED4"></i>No ${ch} volume`;
+  $('#cmleg').innerHTML=`<i class="dot" style="background:${col}"></i>Partner (size = ${ch} GMV)&nbsp;&nbsp;<i class="dot" style="background:#fff;border:1.5px solid ${col};width:8px;height:8px"></i>${ch==='Bilt'?'Bilt building':'Dinova office'}&nbsp;&nbsp;<i class="dot" style="background:#C9CED4"></i>No ${ch} volume`;
   const view=P.la!=null?near.map(x=>[x.r.la,x.r.lo]).concat([[P.la,P.lo]]):pts.map(x=>[x.r.la,x.r.lo]);
   if(P.la!=null){const close=view.map(p=>[p,(p[0]-P.la)**2+(p[1]-P.lo)**2]).sort((a,b)=>a[1]-b[1]).slice(0,25).map(x=>x[0]);cmap.fitBounds(L.latLngBounds(close).pad(.15),{maxZoom:15})}
   else if(view.length)cmap.fitBounds(L.latLngBounds(view).pad(.1))}
