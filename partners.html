@@ -352,8 +352,11 @@ function searchHits(s,opt){s=s.trim().toLowerCase();const has=x=>String(x||'').t
     Object.entries(mk).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([m,n])=>H.push({k:'mkt',sec:'Markets',m,label:`<b>${esc(m)}</b> <span class="hint">${n} partners</span>`}));
     Object.entries(hd).sort((a,b)=>b[1]-a[1]).slice(0,4).forEach(([k,n])=>{const [m,h]=k.split('||');H.push({k:'hood',sec:'Neighborhoods',m,h,label:`<b>${esc(h)}</b> <span class="hint">${esc(m)} · ${n} partners</span>`})})}
   R.filter(r=>has(r.n)||has(r.a)).sort((a,b)=>(b.gm||0)-(a.gm||0)).slice(0,6).forEach(r=>H.push({k:'partner',sec:'Partners',id:r.id,label:`<b>${esc(r.n)}</b><br><span class="hint">${esc([r.a,r.h,r.m].filter(Boolean).join(' · '))} · ${money(r.gm)}/mo</span>`}));
-  if(PROS&&s.length>=3){let c=0;for(let i=0;i<PROS.length&&c<8;i++){if(PROS_LC[i].includes(s)){const x=PROS[i];if(x.status==='Live')continue;c++;
-      H.push({k:'pros',sec:'Prospects',i,label:`<b>${esc(x.name)}</b><br><span class="hint">${esc([x.address,x.neighborhood,rollMkt(x.market)].filter(Boolean).join(' · '))}${x.status?' · '+esc(x.status):''}</span>`})}}}
+  if(PROS&&s.length>=3){const here=$('#v-lookup').hidden?$('#mkt').value:$('#lm').value,M=[];
+    for(let i=0;i<PROS.length&&M.length<3000;i++){const nm=PROS_LC[i];if(!nm.includes(s))continue;const x=PROS[i];if(/^live/i.test(x.status||''))continue;
+      M.push([(nm===s?0:nm.startsWith(s)?1:nm.split(/\s+/).some(w=>w.startsWith(s))?2:3)+(rollMkt(x.market)===here?0:0.5),i])}
+    M.sort((a,b)=>a[0]-b[0]).slice(0,10).forEach(([_,i])=>{const x=PROS[i];
+      H.push({k:'pros',sec:'Prospects',i,label:`<b>${esc(x.name)}</b><br><span class="hint">${esc([x.address,x.neighborhood,rollMkt(x.market)].filter(Boolean).join(' · '))}${x.status?' · '+esc(x.status):''}</span>`})})}
   else if(!PROS&&s.length>=3)H.push({k:'none',sec:'Prospects',label:'<span class="hint">Loading prospects…</span>'});
   return H}
 function bindSearch(inp,dd,opt){
