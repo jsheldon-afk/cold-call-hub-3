@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My day · Cold Call Hub</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <p class="brand">My day</p>
+    <nav class="hub-links" aria-label="Cold Call Hub">
+      <a href="../home.html">← Hub home</a>
+      <a href="../how-it-works.html">How it works</a>
+    </nav>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <a href="#how-it-works" id="tab-how">1. How it works</a>
+      <a href="#my-day" id="tab-day">2. My day</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ===================== TAB 1 ===================== -->
+  <div class="tab-panel" id="panel-how" role="region" aria-labelledby="tab-how">
+    <p class="tab-intro">What happens to an account from the moment it's yours, how to log every call, and exactly what to do after each one.</p>
+
+    <div class="auto-box" id="auto-box"></div>
+
+    <section class="block" id="flow-section">
+      <h2>The flow</h2>
+      <p class="lede">Click any step to see what it means and how to log it.</p>
+      <div class="flow" id="flow"></div>
+      <div class="compare" id="compare"></div>
+    </section>
+
+    <section class="block" id="cheat-section">
+      <h2>How to log a call</h2>
+      <p class="lede">The disposition says <strong>who</strong> you reached. The sentiment says <strong>what happened</strong>. Pick them in that order.</p>
+      <div id="cheat"></div>
+    </section>
+
+    <section class="block" id="callback-section">
+      <h2>Callbacks</h2>
+      <div id="callbacks"></div>
+    </section>
+
+    <section class="block" id="reject-section">
+      <h2>Reject reasons</h2>
+      <p class="lede">Every Temporarily Reject needs one of these. The simulator below picks the right one for you.</p>
+      <details class="collapsible">
+        <summary>See every reason</summary>
+        <div id="reject-table"></div>
+      </details>
+    </section>
+
+    <section class="block" id="sim-section">
+      <h2>What do I do next?</h2>
+      <p class="lede">Just got off a call? Answer a few questions and get the exact steps.</p>
+      <div class="wizard" id="sim"></div>
+    </section>
+  </div>
+
+  <!-- ===================== TAB 2: MY DAY ===================== -->
+  <div class="tab-panel" id="panel-day" role="region" aria-label="My day" hidden>
+
+    <section class="connect-card" id="connect-card">
+      <h1>Plan your calling day</h1>
+      <p>Your plan is built from your Google Calendar: meetings, demos, callbacks and calling blocks. The site only adds the calling blocks you click + Calendar on. It never changes or deletes your other events.</p>
+      <div id="cal-box" aria-live="polite"></div>
+    </section>
+
+    <div id="planner" hidden>
+      <div class="planner-bar">
+        <div class="day-switch" id="day-switch" role="group" aria-label="Pick a day"></div>
+        <div class="cal-mini" id="cal-mini" aria-live="polite"></div>
+      </div>
+
+      <section class="card goal-card" aria-labelledby="goal-label">
+        <div class="goal-head">
+          <div>
+            <p class="eyebrow" id="goal-label">Today's goal</p>
+            <p class="goal-big" id="goal-big">120 + 10</p>
+            <p class="goal-sub">cold dials + callbacks</p>
+          </div>
+          <span class="status-pill" id="goal-pill"></span>
+        </div>
+
+        <div class="goal-body">
+          <div class="meters" id="meters"></div>
+          <div class="goal-inputs">
+            <div><span class="label-like">Mobile calls<span class="hint">from Meez</span></span><div class="auto" id="mobile-tasks">0</div></div>
+            <div><span class="label-like">Restaurant calls<span class="hint">from Meez</span></span><div class="auto" id="restaurant-tasks">0</div></div>
+            <div><span class="label-like">Callbacks<span class="hint">from your calendar</span></span><div class="auto" id="cb-count">0</div></div>
+          </div>
+        </div>
+
+        <div class="next">
+          <p class="eyebrow">Next steps</p>
+          <ol class="next-steps" id="next-steps"></ol>
+          <p class="payoff" id="goal-payoff"></p>
+        </div>
+
+        <div class="goal-stats" id="goal-stats"></div>
+
+        <details class="details">
+          <summary>See the breakdown</summary>
+          <div id="goal-details"></div>
+        </details>
+      </section>
+
+      <section class="card plan-card" aria-labelledby="plan-title">
+        <div class="plan-head">
+          <div>
+            <h2 id="plan-title">Today's plan</h2>
+            <p class="hint">Click any block for what to do. Click a meeting or callback to change how it's treated.</p>
+            <p class="hint" id="zone-note" hidden></p>
+            <p class="legend-line"><i class="t-cbpill" aria-hidden="true"></i><span>Callbacks</span><i class="t-cfpill" aria-hidden="true"></i><span>Demo confirm calls</span><span>Dial them during your blocks. They don't take up time.</span></p>
+          </div>
+          <div class="rga" id="rga"></div>
+        </div>
+        <ul class="plan-notes" id="plan-notes" hidden></ul>
+        <div class="calendar" id="calendar"></div>
+        <div class="submit-box" id="submit-box" hidden>
+          <button class="btn btn-primary" id="submit-plan" type="button">Submit Gameplan!</button>
+          <p class="hint submit-status" id="submit-status" aria-live="polite"></p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <p class="footer-note">Rates come from Seated's calls, Jul 31 to Oct 28, 2026. Your daily call counts come from Meez.</p>
+</main>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

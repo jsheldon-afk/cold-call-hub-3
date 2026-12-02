@@ -1,0 +1,47 @@
+/* Shared look for the hub's own pages (home, how it works). Matches the Cold Call Hub's blue bar. */
+:root {
+  --blue: #185FA5; --blue-lt: #EBF4FF; --blue-dk: #0C447C;
+  --green: #0F6E56; --green-lt: #E1F5EE;
+  --orange: #854F0B; --orange-lt: #FFF4E5;
+  --red: #A3321E; --red-lt: #FBE9E5;
+  --purple: #3C3489; --purple-lt: #EEEDFE;
+  --border: #E0DDD6; --bg: #F5F4F0; --white: #FFFFFF;
+  --text: #1A1A1A; --muted: #6B6B6B;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.55; }
+a { color: var(--blue); }
+html:not(.signed-in) main, html:not(.signed-in) .topbar nav { visibility: hidden; }
+
+.topbar { background: var(--blue); color: #fff; padding: 0 24px; min-height: 52px; display: flex; align-items: center; gap: 18px; position: sticky; top: 0; z-index: 50; flex-wrap: wrap; }
+.topbar .title { font-size: 16px; font-weight: 600; color: #fff; text-decoration: none; }
+.topbar nav { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+.topbar nav a, .topbar nav button { color: #fff; opacity: .85; text-decoration: none; font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 6px; background: none; border: 0; cursor: pointer; }
+.topbar nav a:hover, .topbar nav button:hover { opacity: 1; background: rgba(255,255,255,.14); }
+.topbar nav a[aria-current="page"] { opacity: 1; background: rgba(255,255,255,.2); }
+.topbar .who { font-size: 12px; opacity: .7; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.01em; }
+h2 { font-size: 22px; margin: 0 0 10px; }
+h3 { font-size: 16px; margin: 0 0 6px; }
+p { margin: 0 0 10px; max-width: 72ch; }
+.lede { font-size: 17px; color: var(--muted); max-width: 70ch; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); margin: 0 0 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+.card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+
+/* sign-in gate */
+#hub-gate { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; }
+#hub-gate[hidden] { display: none; }
+#hub-gate .card { max-width: 380px; text-align: center; padding: 32px; }
+#hub-gate h1 { font-size: 19px; color: var(--blue); }
+#hub-gate p { color: var(--muted); font-size: 14px; margin: 0 auto 18px; }
+#hub-gate-btn { display: flex; justify-content: center; min-height: 44px; }
+#hub-gate-msg { color: var(--red); font-size: 13px; margin-top: 12px; }
+
+@media (max-width: 640px) { main { padding: 20px 16px 48px; } h1 { font-size: 25px; } .topbar { padding: 8px 16px; } }
+@media print { .topbar, #hub-gate { display: none; } html:not(.signed-in) main { visibility: visible; } }

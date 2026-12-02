@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rep Playbook: Team dashboard</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <p class="brand">Rep Playbook <small>Team dashboard for managers</small></p>
+    <nav class="hub-links" aria-label="Cold Call Hub">
+      <a href="../home.html">← Hub home</a>
+      <a href="../how-it-works.html">How it works</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="tab-intro">Each rep's submitted gameplan: what they're set up to do and how their day is laid out. These are plans, not actual dials.</p>
+  <div class="panel" id="d-auth"></div>
+  <div id="d-main" hidden>
+    <div class="day-toggle" id="d-dates" role="group" aria-label="Pick a date"></div>
+    <div class="dash-summary" id="d-summary"></div>
+    <section class="block">
+      <h2 id="d-day-title">Today</h2>
+      <div class="table-scroll"><table class="check-table" id="d-day"></table></div>
+      <p class="hint" id="d-missing"></p>
+    </section>
+    <section class="block">
+      <h2>Gameplans</h2>
+      <p class="lede">Each rep's day as they submitted it, in ET (East coast 9:00 AM to 6:00 PM, West coast 11:00 AM to 8:00 PM). &#10003; = already on their Google Calendar. Green dots = callbacks. Hover a block for its time.</p>
+      <div class="gp-scroll"><div class="gp" id="d-plans"></div></div>
+    </section>
+    <section class="block">
+      <h2>Last 2 weeks</h2>
+      <p class="lede">Averages over the days each rep submitted a gameplan.</p>
+      <div class="table-scroll"><table class="check-table" id="d-week"></table></div>
+    </section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
