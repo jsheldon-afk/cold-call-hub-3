@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seated · Partner Intelligence</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<style>
+  :root{--blue:#185FA5;--blue-lt:#EBF4FF;--blue-mid:#378ADD;--green:#0F6E56;--green-lt:#E1F5EE;--orange:#B4610E;--orange-lt:#FFF4E6;
+    --gold:#C9A227;--border:#E0DDD6;--bg:#F5F4F0;--white:#fff;--text:#1A1A1A;--muted:#777}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+  a{color:var(--blue)}
+  .topbar{background:var(--blue);color:#fff;padding:0 20px;height:50px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:1000}
+  .topbar h1{font-size:15px;font-weight:600;white-space:nowrap}
+  .topbar a{color:#fff;opacity:.8;text-decoration:none;font-size:12px}
+  .topbar a:hover{opacity:1}
+  .tabs{display:flex;gap:4px;margin-left:8px}
+  .tabs button{background:transparent;border:0;color:#fff;opacity:.75;padding:8px 12px;border-radius:6px;font-size:13px;cursor:pointer}
+  .tabs button.on{opacity:1;background:rgba(255,255,255,.18);font-weight:600}
+  .sp{flex:1}
+  .asof{font-size:11px;opacity:.75;white-space:nowrap}
+  select,input{font:inherit;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;background:#fff}
+  .wrap{max-width:1500px;margin:0 auto;padding:16px 20px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px}
+  .ch{padding:9px 14px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:#fff;background:var(--blue-mid);display:flex;justify-content:space-between;align-items:center}
+  .ch span{text-transform:none;letter-spacing:0;font-weight:400;opacity:.9}
+  .cb{padding:12px 14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .kpi{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .kpi .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .kpi .v{font-size:20px;font-weight:600;margin-top:3px}
+  .kpi .s{font-size:11px;color:var(--muted);margin-top:2px}
+  #map{height:480px}
+  .maptools{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center}
+  .maptools button{border:1.5px solid var(--border);background:#fff;border-radius:16px;padding:4px 11px;font-size:12px;cursor:pointer}
+  .maptools button.on{border-color:var(--blue);background:var(--blue-lt);color:var(--blue);font-weight:600}
+  .legend{font-size:11px;color:var(--muted);display:flex;gap:10px;align-items:center;margin-left:auto}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:right;padding:6px 6px;border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;position:sticky;top:0;background:#fff}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:6px 6px;border-bottom:.5px solid var(--border);text-align:right;white-space:nowrap;font-size:12px}
+  td:first-child{white-space:normal}
+  tr.click{cursor:pointer}
+  tr.click:hover td{background:var(--blue-lt)}
+  .scroll{max-height:360px;overflow:auto}
+  .chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:var(--blue-lt);color:var(--blue);margin:2px 4px 2px 0}
+  .chip.nd{background:#FBF3D9;color:#7A5C00}
+  .chip.g{background:var(--green-lt);color:var(--green)}
+  .muted{color:var(--muted)}
+  .hint{font-size:11px;color:var(--muted)}
+  .pen{display:inline-block;height:6px;border-radius:3px;background:var(--blue-mid);vertical-align:middle;margin-right:5px}
+  .pen-bg{display:inline-block;width:40px;height:6px;border-radius:3px;background:#ECEAE4;vertical-align:middle;position:relative}
+  .pen-bg .pen{position:absolute;left:0;top:0}
+  /* partner drawer */
+  #drawer{position:fixed;right:0;top:50px;bottom:0;width:min(520px,100%);background:#fff;border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(0,0,0,.08);z-index:1100;overflow:auto;transform:translateX(105%);transition:transform .18s}
+  #drawer.open{transform:none}
+  #drawer .x{position:absolute;right:12px;top:10px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--muted)}
+  .dh{padding:16px 18px;border-bottom:1px solid var(--border)}
+  .dh h2{font-size:18px;margin-bottom:6px;padding-right:30px}
+  .ds{padding:12px 18px;border-bottom:1px solid var(--border)}
+  .ds h3{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:12px}
+  .kv div:nth-child(odd){color:var(--muted)}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .days div{border:1px solid var(--border);border-radius:6px;padding:5px 0;font-size:12px}
+  .days div b{display:block;font-size:10px;color:var(--muted);font-weight:500}
+  /* lookup */
+  .lk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+  .lk label{font-size:11px;color:var(--muted);display:block;margin-bottom:3px}
+  .lk select,.lk input{width:100%}
+  .big{font-size:15px;line-height:1.5}
+  .big b{font-size:18px}
+  /* gate */
+  #gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:2000}
+  .gc{background:#fff;border:1px solid var(--border);border-radius:14px;padding:28px 30px;max-width:420px;text-align:center}
+  .gc h1{font-size:18px;margin-bottom:8px}
+  .gc p{color:var(--muted);margin-bottom:16px;line-height:1.5}
+  .btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer}
+  #gmsg{margin-top:12px;font-size:12px;color:var(--orange)}
+  .search{position:relative}
+  .search input{width:260px}
+  .dd{position:absolute;top:calc(100% + 4px);left:0;width:360px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow:auto;z-index:1200;color:var(--text)}
+  .dd div{padding:8px 12px;cursor:pointer;border-bottom:.5px solid var(--border)}
+  .dd div:hover{background:var(--blue-lt)}
+</style>
+</head>
+<body>
+
+<div id="gate"><div class="gc">
+  <h1>Seated · Partner Intelligence</h1>
+  <p>Sign in with your <b>@seatedapp.io</b> Google account to load partner revenue, rates and markets.</p>
+  <button class="btn" id="gbtn">Sign in with Google</button>
+  <div id="gmsg"></div>
+</div></div>
+
+<div class="topbar">
+  <h1>Partner Intelligence</h1>
+  <div class="tabs"><button data-v="market" class="on">Market</button><button data-v="lookup">Prospect lookup</button></div>
+  <div class="search"><input id="q" placeholder="Find a partner…" autocomplete="off"><div class="dd" id="dd" hidden></div></div>
+  <div class="sp"></div>
+  <span class="asof" id="asof"></span>
+  <a href="index.html">← Cold Call Hub</a>
+</div>
+
+<div class="wrap" id="v-market">
+  <div class="row">
+    <select id="mkt"></select>
+    <span class="hint" id="mktnote"></span>
+  </div>
+  <div class="kpis" id="kpis" style="margin-bottom:14px"></div>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="maptools">
+          <button data-l="pins" class="on">Partners</button>
+          <button data-l="gmv">GMV heat map</button>
+          <button data-l="tr">Take rate</button>
+          <button data-l="nd">Namedroppers only</button>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div id="map"></div>
+      </div>
+      <div class="card"><div class="ch">Top partners by monthly GMV <span id="topnote"></span></div><div class="scroll"><table id="t-top"></table></div></div>
+    </div>
+    <div>
+      <div class="card"><div class="ch">Neighborhoods <span>click a row to zoom</span></div><div class="scroll"><table id="t-hood"></table></div></div>
+      <div class="card"><div class="ch">Cuisines <span>penetration = partners ÷ all restaurants we know</span></div><div class="scroll"><table id="t-cuis"></table></div></div>
+      <div class="card"><div class="ch">Restaurant type</div><table id="t-type"></table></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="v-lookup" hidden>
+  <div class="card"><div class="ch">Describe the prospect <span>everything except market is optional</span></div><div class="cb">
+    <div class="lk">
+      <div><label>Market</label><select id="lm"></select></div>
+      <div><label>Neighborhood</label><select id="lh"></select></div>
+      <div><label>Cuisine</label><select id="lc"></select></div>
+      <div><label>Type</label><select id="lt"></select></div>
+      <div><label>Price ($–$$$$)</label><select id="lp"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+    </div>
+    <div class="hint">Tip: on a call, pick the market and neighborhood first. That gives you the namedroppers to drop.</div>
+  </div></div>
+  <div class="grid">
+    <div>
+      <div class="card"><div class="ch">What restaurants like this do with Seated</div><div class="cb big" id="l-sum"></div></div>
+      <div class="card"><div class="ch">Most similar partners <span>click for details</span></div><div class="scroll"><table id="l-sim"></table></div></div>
+    </div>
+    <div>
+      <div class="card"><div class="ch">Namedroppers to mention</div><div class="scroll"><table id="l-nd"></table></div></div>
+      <div class="card"><div class="ch">Nearby Bilt buildings &amp; Dinova companies</div><div class="cb" id="l-hooks"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="drawer"><button class="x" onclick="closeD()">×</button><div id="dbody"></div></div>
+
+<script>
+const SHEET={id:'1y9Bl1FyVl7pLYcG4SfZWd2705iP6M0rO_efAzvp1uGs',client:'352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com',scope:'https://www.googleapis.com/auth/spreadsheets.readonly',token:null,tc:null};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>v==null?'—':'$'+(Math.abs(v)>=1e6?(v/1e6).toFixed(2)+'M':Math.abs(v)>=1e4?Math.round(v/1e3)+'K':Math.abs(v)>=1e3?(v/1e3).toFixed(1)+'K':Math.round(v));
+const pct=v=>v==null||isNaN(v)?'—':(v*100).toFixed(1)+'%';
+const med=a=>{a=a.filter(x=>x!=null&&!isNaN(x)).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+const avg=a=>{a=a.filter(x=>x!=null&&!isNaN(x));return a.length?a.reduce((s,x)=>s+x,0)/a.length:null};
+const sum=a=>a.reduce((s,x)=>s+(x||0),0);
+const PRICE=p=>p?'$'.repeat(p):'—';
+const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+let D=null,R=[],byId={};
+
+// ---------- sign-in (same Google client + Sheet as the Cold Call Hub)
+function storedToken(){for(const k of ['seated_cch_auth','seated_ccb_auth','seated_pi_auth']){try{const a=JSON.parse(localStorage.getItem(k)||'null');if(a&&a.accessToken&&a.expiresAt>Date.now())return a.accessToken}catch(e){}}return null}
+function gsi(){return new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>no();document.head.appendChild(sc)})}
+async function signIn(){try{await gsi()}catch(e){return gmsg('Could not load Google sign-in. Check your connection and reload.')}
+  SHEET.tc=SHEET.tc||google.accounts.oauth2.initTokenClient({client_id:SHEET.client,scope:SHEET.scope,hd:'seatedapp.io',callback:()=>{}});
+  SHEET.tc.callback=r=>{if(r&&r.access_token){SHEET.token=r.access_token;try{localStorage.setItem('seated_pi_auth',JSON.stringify({accessToken:r.access_token,expiresAt:Date.now()+((+r.expires_in||3600)-120)*1000}))}catch(e){}load()}else gmsg('Sign-in didn’t finish. Try again.')};
+  SHEET.tc.requestAccessToken({prompt:''})}
+const gmsg=t=>{$('#gmsg').textContent=t};
+async function vals(range){const r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET.id+'/values/'+encodeURIComponent(range),{headers:{Authorization:'Bearer '+SHEET.token}});if(!r.ok){const e=new Error('sheets '+r.status);e.status=r.status;throw e}return (await r.json()).values||[]}
+async function load(){gmsg('Loading partner data…');
+  try{const res=await vals('Resources!A2:B');const kv=(res.find(r=>String(r[0]||'').trim()==='partners_key')||[])[1];
+    if(!kv){gmsg('Partner data isn’t switched on yet. Ask James.');return}
+    const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(String(kv).trim()),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+    const r=await fetch('partners.enc',{cache:'no-cache'});if(!r.ok)throw new Error('nofile');const buf=new Uint8Array(await r.arrayBuffer());
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+    D=JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    start()}
+  catch(e){console.error('partner load failed',e);if(e.status===401){SHEET.token=null;['seated_cch_auth','seated_ccb_auth','seated_pi_auth'].forEach(k=>{try{localStorage.removeItem(k)}catch(_){}});gmsg('Your Google sign-in expired. Sign in again.')}
+    else if(e.status===403||e.status===404)gmsg('Your account can’t open the Cold Call Hub sheet. Ask James to share it with you.');
+    else gmsg('Couldn’t load the partner data. Reload to try again.')}}
+$('#gbtn').onclick=signIn;
+SHEET.token=storedToken();if(SHEET.token)load();
+
+// ---------- app
+function start(){
+  $('#gate').remove();R=D.restaurants;R.forEach(r=>byId[r.id]=r);
+  $('#asof').textContent='Revenue & GMV: '+D.window+' run-rate · refreshed '+D.asof;
+  const mk={};R.forEach(r=>mk[r.m]=(mk[r.m]||0)+1);
+  const opts=Object.entries(mk).sort((a,b)=>b[1]-a[1]).map(([m,n])=>`<option value="${esc(m)}">${esc(m)} (${n})</option>`).join('');
+  $('#mkt').innerHTML=opts;$('#lm').innerHTML=opts;
+  let saved=null;try{saved=localStorage.getItem('pi_mkt')}catch(e){}
+  if(saved&&mk[saved]){$('#mkt').value=saved;$('#lm').value=saved}
+  $('#mkt').onchange=()=>{try{localStorage.setItem('pi_mkt',$('#mkt').value)}catch(e){}renderMarket()};
+  $('#lm').onchange=()=>{fillLookup();renderLookup()};['#lh','#lc','#lt','#lp'].forEach(s=>$(s).onchange=renderLookup);
+  $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('#v-market').hidden=b.dataset.v!=='market';$('#v-lookup').hidden=b.dataset.v!=='lookup';if(b.dataset.v==='market')setTimeout(()=>map.invalidateSize(),0);else{$('#lm').value=$('#mkt').value;fillLookup();renderLookup()}});
+  $$('.maptools button').forEach(b=>b.onclick=()=>{layer=b.dataset.l;$$('.maptools button').forEach(x=>x.classList.toggle('on',x===b));drawMap()});
+  initSearch();initMap();renderMarket();
+}
+
+// ---------- market view
+let map,lyr,layer='pins',cur=[];
+function initMap(){map=L.map('map',{preferCanvas:true});L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',maxZoom:19}).addTo(map)}
+const TRC=t=>t==null?'#999':t<0.13?'#D9822B':t<0.17?'#378ADD':'#0F6E56';
+function drawMap(fit){if(lyr)map.removeLayer(lyr);const pts=cur.filter(r=>r.la!=null);
+  if(layer==='gmv'){const mx=Math.max(...pts.map(r=>r.gm||0),1);lyr=L.heatLayer(pts.filter(r=>r.gm>0).map(r=>[r.la,r.lo,Math.sqrt(r.gm/mx)]),{radius:22,blur:18,minOpacity:.35})}
+  else{lyr=L.layerGroup();const show=layer==='nd'?pts.filter(r=>r.nd):pts;
+    show.forEach(r=>{const sz=4+Math.min(10,Math.sqrt((r.gm||0)/1500));
+      const col=layer==='tr'?TRC(r.tr):(r.nd?'#C9A227':'#185FA5');
+      L.circleMarker([r.la,r.lo],{radius:sz,color:'#fff',weight:1,fillColor:col,fillOpacity:.85}).bindTooltip(`<b>${esc(r.n)}</b><br>${money(r.gm)}/mo GMV · ${pct(r.tr)} take rate${r.nd?'<br>⭐ '+esc(r.nd)+' namedropper':''}`).on('click',()=>openD(r.id)).addTo(lyr)})}
+  lyr.addTo(map);
+  $('#legend').innerHTML=layer==='tr'?`<span><i class="dot" style="background:#D9822B"></i>&lt;13%</span><span><i class="dot" style="background:#378ADD"></i>13–17%</span><span><i class="dot" style="background:#0F6E56"></i>17%+</span>`
+    :layer==='gmv'?'Brighter = more monthly GMV':`<span><i class="dot" style="background:#185FA5"></i>Partner</span><span><i class="dot" style="background:#C9A227"></i>Namedropper</span><span>size = GMV</span>`;
+  if(fit&&pts.length){const ll=pts.map(r=>[r.la,r.lo]).sort((a,b)=>a[0]-b[0]);const k=Math.floor(ll.length*.03);const core=ll.length>30?ll.slice(k,ll.length-k):ll;map.fitBounds(L.latLngBounds(core).pad(.05))}}
+
+function groupStats(rows,key,uni){const g={};rows.forEach(r=>{const k=r[key]||'Unknown';(g[k]=g[k]||[]).push(r)});
+  return Object.entries(g).map(([k,a])=>{const prospects=uni&&uni[k]?uni[k]:null;return {k,n:a.length,gm:med(a.map(r=>r.gm)),avg:avg(a.map(r=>r.gm)),tr:med(a.map(r=>r.tr)),nd:a.filter(r=>r.nd).length,pr:prospects,pen:prospects&&k!=='Unknown'?a.length/(a.length+prospects):null,rows:a}}).sort((a,b)=>(a.k==='Unknown')-(b.k==='Unknown')||b.n-a.n)}
+function penCell(p){return p==null?'—':`<span class="pen-bg"><span class="pen" style="width:${Math.max(2,Math.round(p*40))}px"></span></span>${pct(p)}`}
+function sortable(id,cols,data,onRow){const t=$(id);let sk=null,dir=-1;
+  const draw=()=>{const rows=[...data];if(sk!=null)rows.sort((a,b)=>((a[sk]??-1e18)>(b[sk]??-1e18)?1:-1)*dir);
+    t.innerHTML='<tr>'+cols.map((c,i)=>`<th data-i="${i}">${c[0]}</th>`).join('')+'</tr>'+rows.map((r,i)=>`<tr class="${onRow?'click':''}" data-i="${data.indexOf(r)}">`+cols.map(c=>`<td>${c[2](r)}</td>`).join('')+'</tr>').join('');
+    $$(id+' th').forEach(th=>th.onclick=()=>{const k=cols[+th.dataset.i][1];if(sk===k)dir=-dir;else{sk=k;dir=k==='k'?1:-1}draw()});
+    if(onRow)$$(id+' tr.click').forEach(tr=>tr.onclick=()=>onRow(data[+tr.dataset.i]))};draw()}
+
+function renderMarket(){const m=$('#mkt').value;cur=R.filter(r=>r.m===m);const U=D.universe;
+  const withRev=cur.filter(r=>r.gm!=null);const tot=U.total[m];
+  $('#kpis').innerHTML=[
+    ['Live partners',cur.length,(cur.filter(r=>r.gm>0).length)+' with GMV in the window'],
+    ['Median GMV / mo',money(med(withRev.map(r=>r.gm))),'Average '+money(avg(withRev.map(r=>r.gm)))],
+    ['Median take rate',pct(med(withRev.map(r=>r.tr))),'Market overall '+pct(sum(withRev.map(r=>r.rv))/sum(withRev.map(r=>r.gm)))],
+    ['Seated revenue / mo',money(sum(withRev.map(r=>r.rv))),money(sum(withRev.map(r=>r.rv))*12)+' / yr run-rate'],
+    ['GMV / mo',money(sum(withRev.map(r=>r.gm))),money(sum(withRev.map(r=>r.gm))*12)+' / yr run-rate'],
+    ['Namedroppers',cur.filter(r=>r.nd).length,['National','City','Neighborhood'].map(t=>cur.filter(r=>r.nd===t).length+' '+t.toLowerCase()).join(' · ')],
+    ['Market penetration',tot?pct(cur.length/(cur.length+tot)):'—',tot?tot.toLocaleString()+' non-partner restaurants in Salesforce':'No universe for this market']
+  ].map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+  $('#mktnote').textContent='Revenue and GMV are what each restaurant does through Seated (all partners), at monthly run-rate.';
+  drawMap(true);
+  const top=[...withRev].sort((a,b)=>b.gm-a.gm).slice(0,25);
+  sortable('#t-top',[['Partner','n',r=>esc(r.n)+(r.nd?' <span class="chip nd">'+esc(r.nd)+'</span>':'')],['Neighborhood','h',r=>esc(r.h||'—')],['Cuisine','c',r=>esc(r.c||'—')],['GMV / mo','gm',r=>money(r.gm)],['Take rate','tr',r=>pct(r.tr)]],top,r=>openD(r.id));
+  const cols=[['Name','k',x=>esc(x.k)],['Partners','n',x=>x.n],['Med. GMV','gm',x=>money(x.gm)],['Med. TR','tr',x=>pct(x.tr)],['⭐','nd',x=>x.nd||''],['Penetration','pen',x=>penCell(x.pen)]];
+  sortable('#t-hood',cols,groupStats(cur,'h',U.hood[m]),g=>{const p=g.rows.filter(r=>r.la!=null);if(p.length)map.fitBounds(L.latLngBounds(p.map(r=>[r.la,r.lo])).pad(.3));$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
+  sortable('#t-cuis',cols,groupStats(cur,'c',U.cuisine[m]),null);
+  sortable('#t-type',cols.slice(0,5),groupStats(cur,'t',null),null);
+  $('#topnote').textContent='top 25 of '+withRev.length;
+}
+
+// ---------- similarity
+function simScore(a,b){let s=0,why=[];
+  if(a.c&&b.c&&a.c===b.c){s+=3;why.push(b.c)}
+  if(a.t&&b.t&&a.t===b.t){s+=2;why.push('same type')}
+  if(a.h&&b.h&&a.h===b.h){s+=2;why.push(b.h)}
+  if(a.p&&b.p){const d=Math.abs(a.p-b.p);s+=d===0?1.5:d===1?.5:0;if(d===0)why.push(PRICE(b.p))}
+  if(a.st&&b.st){const r=Math.min(a.st,b.st)/Math.max(a.st,b.st);if(r>.66){s+=1;why.push('similar size')}}
+  if(a.la!=null&&b.la!=null){const km=dist(a,b);if(km<1.5){s+=1;if(!why.includes(b.h))why.push('nearby')}}
+  return [s,why]}
+function dist(a,b){const R=6371,t=Math.PI/180,dLa=(b.la-a.la)*t,dLo=(b.lo-a.lo)*t;const x=Math.sin(dLa/2)**2+Math.cos(a.la*t)*Math.cos(b.la*t)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function similar(a,pool,n){return pool.filter(b=>b.id!==a.id&&b.gm!=null).map(b=>{const [s,w]=simScore(a,b);return {b,s,w}}).filter(x=>x.s>=2).sort((x,y)=>y.s-x.s||y.b.gm-x.b.gm).slice(0,n)}
+
+// ---------- partner drawer
+function openD(id){const r=byId[id];if(!r)return;
+  const sib=r.grp?R.filter(x=>x.grp===r.grp&&x.id!==r.id):[];
+  const sims=similar(r,R.filter(x=>x.m===r.m),6);
+  const ps=r.ps||[];
+  $('#dbody').innerHTML=`
+  <div class="dh"><h2>${esc(r.n)}</h2>
+    <div>${r.nd?`<span class="chip nd">⭐ ${esc(r.nd)} namedropper</span>`:''}${r.c?`<span class="chip">${esc(r.c)}</span>`:''}${r.t?`<span class="chip">${esc(r.t)}</span>`:''}${r.p?`<span class="chip">${PRICE(r.p)}</span>`:''}${r.d?`<span class="chip g">Decile ${r.d} of 10</span>`:''}</div>
+    <div class="hint" style="margin-top:6px">${esc([r.a,r.h,r.m].filter(Boolean).join(' · '))}</div></div>
+  <div class="ds"><h3>With Seated (${esc(D.window)} run-rate)</h3>
+    <div class="kpis"><div class="kpi"><div class="l">GMV / mo</div><div class="v">${money(r.gm)}</div><div class="s">${money(r.gm!=null?r.gm*12:null)} / yr</div></div>
+    <div class="kpi"><div class="l">Revenue / mo</div><div class="v">${money(r.rv)}</div><div class="s">${money(r.rv!=null?r.rv*12:null)} / yr</div></div>
+    <div class="kpi"><div class="l">Take rate</div><div class="v">${pct(r.tr)}</div><div class="s">revenue ÷ GMV</div></div></div></div>
+  ${r.rc?`<div class="ds"><h3>Rate card by day (most common across their partners)</h3><div class="days">${r.rc.map((v,i)=>`<div><b>${DOW[i]}</b>${v==null?'—':v+'%'}</div>`).join('')}</div></div>`:''}
+  ${ps.length?`<div class="ds"><h3>By partner</h3><table><tr><th>Partner</th><th>GMV / mo</th><th>Revenue / mo</th><th>Take rate</th></tr>${ps.filter(p=>p[1]>0).map(p=>`<tr><td>${esc(p[0])}</td><td>${money(p[1])}</td><td>${money(p[2])}</td><td>${pct(p[3])}</td></tr>`).join('')}</table>${ps.some(p=>!(p[1]>0))?`<div class="hint" style="margin-top:6px">Also enabled on, with no GMV in the window: ${esc(ps.filter(p=>!(p[1]>0)).map(p=>p[0]).join(', '))}</div>`:''}</div>`:''}
+  <div class="ds"><h3>Profile</h3><div class="kv">
+    <div>Live since</div><div>${esc(r.ld||'—')}</div>
+    <div>Google</div><div>${r.g?r.g+'★':'—'}${r.gr?' · '+r.gr.toLocaleString()+' reviews':''}</div>
+    <div>Seats</div><div>${r.st||'—'}</div>
+    <div>Group</div><div>${r.grp?esc(r.grp)+(r.gl?' · '+r.gl+' locations':''):'Single location'}</div>
+    <div>Nearby Bilt</div><div>${esc(r.bilt||'—')}</div>
+    <div>Nearby Dinova</div><div>${esc(r.din||'—')}</div></div></div>
+  ${sib.length?`<div class="ds"><h3>Other ${esc(r.grp)} locations</h3><table>${sib.map(x=>`<tr class="click" onclick="openD('${x.id}')"><td>${esc(x.n)}</td><td>${esc(x.m)}</td><td>${money(x.gm)}</td><td>${pct(x.tr)}</td></tr>`).join('')}</table></div>`:''}
+  <div class="ds"><h3>Most similar partners in ${esc(r.m)}</h3>${sims.length?`<table><tr><th>Partner</th><th>Why</th><th>GMV / mo</th><th>TR</th></tr>${sims.map(x=>`<tr class="click" onclick="openD('${x.b.id}')"><td>${esc(x.b.n)}</td><td style="text-align:left;white-space:normal" class="muted">${esc(x.w.join(', '))}</td><td>${money(x.b.gm)}</td><td>${pct(x.b.tr)}</td></tr>`).join('')}</table>`:'<div class="hint">No close matches in this market.</div>'}</div>
+  <div class="ds hint">Salesforce Account ID: ${esc(r.id)}</div>`;
+  $('#drawer').classList.add('open');$('#drawer').scrollTop=0}
+function closeD(){$('#drawer').classList.remove('open')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
+
+// ---------- search
+function initSearch(){const q=$('#q'),dd=$('#dd');
+  q.oninput=()=>{const s=q.value.trim().toLowerCase();if(s.length<2){dd.hidden=true;return}
+    const hits=R.filter(r=>r.n.toLowerCase().includes(s)).slice(0,12);
+    dd.innerHTML=hits.length?hits.map(r=>`<div data-id="${r.id}"><b>${esc(r.n)}</b><br><span class="hint">${esc([r.h,r.m].filter(Boolean).join(' · '))} · ${money(r.gm)}/mo</span></div>`).join(''):'<div class="muted">No partner matches</div>';
+    dd.hidden=false;$$('#dd div[data-id]').forEach(d=>d.onclick=()=>{dd.hidden=true;q.value='';openD(d.dataset.id)})};
+  document.addEventListener('click',e=>{if(!e.target.closest('.search'))dd.hidden=true})}
+
+// ---------- prospect lookup
+function fillLookup(){const m=$('#lm').value,rows=R.filter(r=>r.m===m);
+  const opt=(arr,lab)=>`<option value="">${lab}</option>`+[...new Set(arr.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('');
+  $('#lh').innerHTML=opt(rows.map(r=>r.h),'Any neighborhood');$('#lc').innerHTML=opt(rows.map(r=>r.c),'Any cuisine');$('#lt').innerHTML=opt(rows.map(r=>r.t),'Any type')}
+function renderLookup(){const m=$('#lm').value,pool=R.filter(r=>r.m===m);
+  const P={c:$('#lc').value||null,t:$('#lt').value||null,h:$('#lh').value||null,p:+$('#lp').value||null};
+  const hoodPts=P.h?pool.filter(r=>r.h===P.h&&r.la!=null):[];
+  if(hoodPts.length){P.la=avg(hoodPts.map(r=>r.la));P.lo=avg(hoodPts.map(r=>r.lo))}
+  P.id='__prospect';
+  const anyF=P.c||P.t||P.h||P.p;
+  const sims=anyF?similar(P,pool,12):[...pool].filter(r=>r.gm!=null).sort((a,b)=>b.gm-a.gm).slice(0,12).map(b=>({b,w:['top in market']}));
+  const set=sims.map(x=>x.b);
+  const desc=[P.c,P.t,P.p?PRICE(P.p):null,P.h?'in '+P.h:null].filter(Boolean).join(' · ')||'restaurants in '+m;
+  $('#l-sum').innerHTML=set.length?`The ${set.length} partners most like this (${esc(desc)}) do a median of <b>${money(med(set.map(r=>r.gm)))}</b> a month in GMV through Seated (${money(med(set.map(r=>r.gm))*12)} a year), at a median take rate of <b>${pct(med(set.map(r=>r.tr)))}</b>.<div class="hint" style="margin-top:6px">Range ${money(Math.min(...set.map(r=>r.gm)))}–${money(Math.max(...set.map(r=>r.gm)))} a month. ${esc(m)} overall: median ${money(med(pool.map(r=>r.gm)))}.</div>`:'<span class="muted">No partners in this market match yet. Try fewer filters.</span>';
+  sortable('#l-sim',[['Partner','n',x=>esc(x.b.n)+(x.b.nd?' <span class="chip nd">⭐</span>':'')],['Why','w',x=>`<span class="muted">${esc(x.w.join(', '))}</span>`],['GMV / mo','gm',x=>money(x.b.gm)],['TR','tr',x=>pct(x.b.tr)]],sims.map(x=>Object.assign({},x,{n:x.b.n,gm:x.b.gm,tr:x.b.tr})),x=>openD(x.b.id));
+  // namedroppers: in the neighborhood first, then nearest, then city/national
+  let nd=pool.filter(r=>r.nd);
+  nd=nd.map(r=>({r,km:P.la!=null&&r.la!=null?dist(P,r):null,same:P.h&&r.h===P.h})).sort((a,b)=>(b.same-a.same)||((a.km??99)-(b.km??99))||({National:0,City:1,Neighborhood:2}[a.r.nd]-{National:0,City:1,Neighborhood:2}[b.r.nd])).slice(0,15);
+  $('#l-nd').innerHTML='<tr><th>Partner</th><th>Where</th><th>GMV / mo</th></tr>'+nd.map(x=>`<tr class="click" onclick="openD('${x.r.id}')"><td>${esc(x.r.n)} <span class="chip nd">${esc(x.r.nd)}</span></td><td>${esc(x.r.h||'—')}${x.km!=null?` <span class="hint">${(x.km*0.621).toFixed(1)} mi</span>`:''}</td><td>${money(x.r.gm)}</td></tr>`).join('');
+  const src=(hoodPts.length?pool.filter(r=>r.h===P.h):set).slice(0,40);
+  const tally=f=>{const c={};src.forEach(r=>String(r[f]||'').split(/,\s*(?:and\s+)?|\s+and\s+/).map(s=>s.trim()).filter(Boolean).forEach(s=>c[s]=(c[s]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0])};
+  const b=tally('bilt'),d=tally('din');
+  $('#l-hooks').innerHTML=`<div style="margin-bottom:8px"><b>Bilt buildings</b><br>${b.length?b.map(x=>`<span class="chip">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div><b>Dinova companies</b><br>${d.length?d.map(x=>`<span class="chip g">${esc(x)}</span>`).join(''):'<span class="hint">None listed</span>'}</div><div class="hint" style="margin-top:8px">From the partners ${hoodPts.length?'in '+esc(P.h):'most like this prospect'}.</div>`}
+</script>
+</body>
+</html>
