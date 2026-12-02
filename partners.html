@@ -82,6 +82,10 @@
   tr.click{cursor:pointer}
   tr.click:hover td{background:#F7FAFD}
   .scroll{max-height:380px;overflow:auto}
+  .tf{padding:10px 16px;border-bottom:1px solid var(--line)}
+  .tf input{width:100%}
+  .mf{display:inline-flex;align-items:center;gap:6px;background:var(--blue-lt);color:var(--blue);border-radius:999px;padding:4px 6px 4px 11px;font-size:12.5px;font-weight:500}
+  .mf button{border:0;background:#fff;color:var(--blue);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:13px;line-height:20px;padding:0}
   td.why{text-align:left;white-space:normal;font-weight:400}
 
   .chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:500;background:var(--blue-lt);color:var(--blue);margin:2px 4px 2px 0;white-space:nowrap}
@@ -214,6 +218,7 @@
           <button data-l="gmv">GMV heat map</button>
           <button data-l="tr">Take rate</button>
           <button data-l="nd">Namedroppers only</button>
+          <span id="mfil"></span>
           <div class="legend" id="legend"></div>
         </div>
         <div id="map"></div>
@@ -221,8 +226,8 @@
       <div class="card"><div class="ch">Top partners by monthly GMV <span id="topnote"></span></div><div class="scroll"><table id="t-top"></table></div></div>
     </div>
     <div>
-      <div class="card"><div class="ch">Neighborhoods <span>Click a row to zoom the map</span></div><div class="scroll"><table id="t-hood"></table></div></div>
-      <div class="card"><div class="ch">Cuisines <span>Penetration is partners out of every restaurant in Salesforce</span></div><div class="scroll"><table id="t-cuis"></table></div></div>
+      <div class="card"><div class="ch">Neighborhoods <span>Click one to filter the map</span></div><div class="tf"><input data-t="#t-hood" placeholder="Find a neighborhood…" aria-label="Find a neighborhood"></div><div class="scroll"><table id="t-hood"></table></div></div>
+      <div class="card"><div class="ch">Cuisines <span>Click one to filter the map. Penetration is partners out of every restaurant in Salesforce</span></div><div class="tf"><input data-t="#t-cuis" placeholder="Find a cuisine…" aria-label="Find a cuisine"></div><div class="scroll"><table id="t-cuis"></table></div></div>
       <div class="card"><div class="ch">Restaurant type</div><table id="t-type"></table></div>
     </div>
   </div>
@@ -332,10 +337,11 @@ function start(){
 function fromHash(){const hp=location.hash.match(/^#p=(.+)$/);if(!hp)return;try{const p=JSON.parse(decodeURIComponent(hp[1]));history.replaceState(null,'',location.pathname);goProspect(Object.assign({kind:'prospect'},p))}catch(e){}}
 
 // ---------- market view
-let map,lyr,layer='pins',cur=[];
+let map,lyr,layer='pins',cur=[],MF=null;
 function initMap(){map=L.map('map',{preferCanvas:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map)}
 const TRC=t=>t==null?'#C9CED4':t<0.13?'#C26A12':t<0.17?'#2F78C2':'#0F6E56';
-function drawMap(fit){if(lyr)map.removeLayer(lyr);const pts=cur.filter(r=>r.la!=null);
+function drawMap(fit){if(lyr)map.removeLayer(lyr);const pts=cur.filter(r=>r.la!=null&&(!MF||(r[MF.f]||'Unknown')===MF.v));
+  $('#mfil').innerHTML=MF?`<span class="mf">${esc(MF.label)}: ${esc(MF.v)} (${pts.length})<button aria-label="Clear filter" onclick="MF=null;drawMap(true)">×</button></span>`:'';
   if(layer==='gmv'){const mx=Math.max(...pts.map(r=>r.gm||0),1);lyr=L.heatLayer(pts.filter(r=>r.gm>0).map(r=>[r.la,r.lo,Math.sqrt(r.gm/mx)]),{radius:22,blur:18,minOpacity:.35})}
   else{lyr=L.layerGroup();const show=layer==='nd'?pts.filter(r=>r.nd):pts;
     show.forEach(r=>{const sz=4+Math.min(10,Math.sqrt((r.gm||0)/1500));
@@ -353,10 +359,10 @@ function sortable(id,cols,data,onRow){const t=$(id);let sk=null,dir=-1;
   const draw=()=>{const rows=[...data];if(sk!=null)rows.sort((a,b)=>((a[sk]??-1e18)>(b[sk]??-1e18)?1:-1)*dir);
     t.innerHTML='<tr>'+cols.map((c,i)=>`<th data-i="${i}"${c[1]==='w'?' style="text-align:left"':''}>${c[0]}</th>`).join('')+'</tr>'+rows.map((r,i)=>`<tr class="${onRow?'click':''}" data-i="${data.indexOf(r)}">`+cols.map(c=>`<td${c[1]==='w'?' class="why"':''}>${c[2](r)}</td>`).join('')+'</tr>').join('');
     $$(id+' th').forEach(th=>th.onclick=()=>{const k=cols[+th.dataset.i][1];if(sk===k)dir=-dir;else{sk=k;dir=k==='k'?1:-1}draw()});
-    if(onRow)$$(id+' tr.click').forEach(tr=>tr.onclick=()=>onRow(data[+tr.dataset.i]))};draw()}
+    if(onRow)$$(id+' tr.click').forEach(tr=>tr.onclick=()=>onRow(data[+tr.dataset.i]));const fi=document.querySelector(`.tf input[data-t="${id}"]`);if(fi&&fi.value)fi.oninput()};draw()}
 
 function fitMkt(){const el=$('#mkt'),c=fitMkt.c||(fitMkt.c=document.createElement('canvas').getContext('2d'));const cs=getComputedStyle(el);c.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;el.style.width=Math.ceil(c.measureText(el.value).width+46)+'px'}
-function renderMarket(){const m=$('#mkt').value;fitMkt();cur=R.filter(r=>r.m===m);const U=D.universe;
+function renderMarket(){const m=$('#mkt').value;fitMkt();MF=null;cur=R.filter(r=>r.m===m);const U=D.universe;
   const withRev=cur.filter(r=>r.gm!=null);const tot=U.total[m];
   const gmT=sum(withRev.map(r=>r.gm)),rvT=sum(withRev.map(r=>r.rv)),ndN=cur.filter(r=>r.nd).length;
   $('#kpis').innerHTML=[
@@ -373,8 +379,9 @@ function renderMarket(){const m=$('#mkt').value;fitMkt();cur=R.filter(r=>r.m===m
   const top=[...withRev].sort((a,b)=>b.gm-a.gm).slice(0,25);
   sortable('#t-top',[['Partner','n',r=>esc(r.n)+(r.nd?' <span class="chip nd">'+esc(r.nd)+'</span>':'')],['Neighborhood','h',r=>esc(r.h||'—')],['Cuisine','c',r=>esc(r.c||'—')],['GMV / mo','gm',r=>money(r.gm)],['Take rate','tr',r=>pct(r.tr)]],top,r=>openD(r.id));
   const cols=[['Name','k',x=>esc(x.k)],['Partners','n',x=>x.n],['Med. GMV','gm',x=>money(x.gm)],['Med. TR','tr',x=>pct(x.tr)],['⭐','nd',x=>x.nd||''],['Penetration','pen',x=>penCell(x.pen)]];
-  sortable('#t-hood',cols,groupStats(cur,'h',U.hood[m]),g=>{const p=g.rows.filter(r=>r.la!=null);if(p.length)map.fitBounds(L.latLngBounds(p.map(r=>[r.la,r.lo])).pad(.3));$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
-  sortable('#t-cuis',cols,groupStats(cur,'c',U.cuisine[m]),null);
+  sortable('#t-hood',cols,groupStats(cur,'h',U.hood[m]),g=>{MF={f:'h',v:g.k,label:'Neighborhood'};drawMap(true);$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
+  sortable('#t-cuis',cols,groupStats(cur,'c',U.cuisine[m]),g=>{MF={f:'c',v:g.k,label:'Cuisine'};drawMap(true);$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
+  $$('.tf input').forEach(i=>{i.value='';i.oninput=()=>{const q=i.value.trim().toLowerCase();$$(i.dataset.t+' tr').forEach((tr,k)=>{if(k===0)return;tr.hidden=q&&!tr.cells[0].textContent.toLowerCase().includes(q)})}});
   sortable('#t-type',cols.slice(0,5),groupStats(cur,'t',null).map(g=>Object.assign(g,{k:tname(g.k)||g.k})),null);
   $('#topnote').textContent='top 25 of '+withRev.length;
 }
@@ -500,7 +507,7 @@ let DEMOS=null,DEMO_SEL=null;
 const EMO={robot_face:'🤖',star:'⭐',moneybag:'💰',bust_in_silhouette:'👤',knife_fork_plate:'🍽️',round_pushpin:'📍',office:'🏢',warning:'⚠️',white_check_mark:'✅',house:'🏠',vertical_traffic_light:'🚦',bar_chart:'📊',date:'📅',chart_with_upwards_trend:'📈',closed_lock_with_key:'🔐',mega:'📣',bookmark_tabs:'📑',x:'❌',calendar:'📆',telephone_receiver:'📞',fire:'🔥',rotating_light:'🚨'};
 function slackHtml(t){const keep=[];const hold=h=>'\u0000'+(keep.push(h)-1)+'\u0000';
   t=String(t||'').replace(/<@[A-Z0-9]+\|([^>]+)>/g,(_,n)=>hold('<b>'+esc(n)+'</b>')).replace(/<@[A-Z0-9]+>/g,'')
-   .replace(/<(https?:[^>|]+)\|([^>]+)>/g,(_,u,l)=>hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`))
+   .replace(/<((?:https?|mailto):[^>|]+)\|([^>]+)>/g,(_,u,l)=>hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`))
    .replace(/<(https?:[^>]+)>/g,(_,u)=>hold(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//,'').slice(0,40))}</a>`));
   t=esc(t).replace(/:([a-z0-9_+\-]+):/g,(m,k)=>EMO[k]||'').replace(/`([^`]+)`/g,'<code>$1</code>')
    .replace(/(^|[\s(])\*([^*\n]+)\*/g,'$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_/g,'$1<i>$2</i>');
@@ -550,7 +557,7 @@ function renderDemo(){const d=DEMOS.find(x=>x.ts===DEMO_SEL);if(!d)return;
   const B=lines(d.brief);const facts=[],warns=[];
   B.slice(1).forEach(l=>{const ic=(l.match(/^:([a-z0-9_+\-]+):/)||[])[1];if(/^:mega:|^Reply in thread|^\d+\.\s/.test(l))return;
     const row=`<div class="ic">${ic?(EMO[ic]||''):''}</div><div>${slackHtml(l.replace(/^(:[a-z0-9_+\-]+:\s*)+/,''))}</div>`;(ic==='warning'?warns:facts).push(row)});
-  const nds=ndFromText(d.brief+'\n'+d.mk).map(x=>Object.assign(x,{r:findPartner(x.name,d.m)}));
+  const nds=ndFromText(d.brief+'\n'+d.biz+'\n'+d.mk).map(x=>Object.assign(x,{r:findPartner(x.name,d.m)}));
   const card=x=>{const r=x.r;return `<div class="ndc${x.kind==='backup'?' backup':''}"${r?` onclick="openD('${r.id}')"`:''}><b>${esc(r?r.n:x.name)}</b>
     <div style="margin-top:4px">${r&&r.nd?`<span class="chip nd">${esc(r.nd)}</span>`:''}${r&&r.c?`<span class="chip">${esc(r.c)}</span>`:''}${x.kind==='backup'?'<span class="chip" style="background:#F1F3F5;color:#46525E">Backup</span>':''}</div>
     <div class="g">${r?money(r.gm):'—'}<small> /mo${r&&r.tr?', '+pct(r.tr)+' TR':''}</small></div><div class="hint">${esc([r&&r.h,x.mi?x.mi+' mi away':null].filter(Boolean).join(', '))}</div></div>`};
