@@ -89,11 +89,14 @@
   .lsearch{display:flex;gap:8px;align-items:center;margin-bottom:12px}
   .lsearch .search input{width:420px}
   #lmap{height:340px}
+  #map,#lmap{position:relative;z-index:0;isolation:isolate}
   .phead{background:var(--blue-lt);border:1px solid #CFE2F7;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:none}
   .phead b{font-size:15px}
   .ghost{background:#fff;border:1.5px solid var(--border);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
   .dd .sec{padding:6px 12px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);cursor:default}
-  .dd{position:absolute;top:calc(100% + 4px);left:0;width:360px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow:auto;z-index:1200;color:var(--text)}
+  .dd{position:absolute;top:calc(100% + 4px);left:0;width:440px;max-width:90vw;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:min(460px,70vh);overflow:auto;overscroll-behavior:contain;z-index:1200;color:var(--text)}
+  .dd div.act{background:var(--blue-lt)}
+  .dd .sec{position:sticky;top:0;z-index:1}
   .dd div{padding:8px 12px;cursor:pointer;border-bottom:.5px solid var(--border)}
   .dd div:hover{background:var(--blue-lt)}
 </style>
@@ -145,7 +148,7 @@
 </div>
 
 <div class="wrap" id="v-lookup" hidden>
-  <div class="card"><div class="ch">Prospect <span id="pstatus">search a real prospect, or describe one below</span></div><div class="cb">
+  <div class="card" style="overflow:visible;position:relative;z-index:5"><div class="ch" style="border-radius:12px 12px 0 0">Prospect <span id="pstatus">search a real prospect, or describe one below</span></div><div class="cb">
     <div class="lsearch"><div class="search"><input id="lq" placeholder="Search a prospect, partner or ZIP…" autocomplete="off"><div class="dd" id="ldd" hidden></div></div><button class="ghost" id="lclear">Clear</button></div>
     <div class="phead" id="phead"></div>
     <div class="lk">
@@ -359,7 +362,9 @@ function bindSearch(inp,dd,opt){
     H.forEach((h,i)=>{if(h.sec!==sec){sec=h.sec;html+=`<div class="sec">${sec}</div>`}html+=`<div data-i="${i}">${h.label}</div>`});
     dd.innerHTML=html||'<div class="muted">No matches</div>';dd.hidden=false;
     $$('#'+dd.id+' div[data-i]').forEach(d=>d.onclick=()=>{dd.hidden=true;inp.value='';pick(H[+d.dataset.i],opt)})};
-  inp.onkeydown=e=>{if(e.key==='Enter'){const f=dd.querySelector('div[data-i]');if(f&&!dd.hidden)f.click()}};
+  inp.onkeydown=e=>{if(dd.hidden)return;const items=[...dd.querySelectorAll('div[data-i]')];if(!items.length)return;let k=items.findIndex(x=>x.classList.contains('act'));
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();k=e.key==='ArrowDown'?Math.min(items.length-1,k+1):Math.max(0,k-1);items.forEach(x=>x.classList.remove('act'));items[k].classList.add('act');items[k].scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){e.preventDefault();(items[k]||items[0]).click()}else if(e.key==='Escape'){dd.hidden=true}};
   inp.onfocus=()=>loadProspects()}
 function pick(h,opt){if(h.k==='mkt')goMarket(h.m);else if(h.k==='hood')goMarket(h.m,h.h);
   else if(h.k==='partner'){const r=byId[h.id];if(opt.subjectPartner)goProspect({kind:'partner',name:r.n,address:r.a,lat:r.la,lon:r.lo,zip:r.z,market:r.m,neighborhood:r.h,cuisine:r.c,rtype:r.t,price:r.p,id:r.id,status:'Live partner'});
