@@ -353,7 +353,7 @@ function drawMap(fit){if(lyr)map.removeLayer(lyr);const pts=cur.filter(r=>r.la!=
   if(fit&&pts.length){const ll=pts.map(r=>[r.la,r.lo]).sort((a,b)=>a[0]-b[0]);const k=Math.floor(ll.length*.03);const core=ll.length>30?ll.slice(k,ll.length-k):ll;map.fitBounds(L.latLngBounds(core).pad(.05))}}
 
 function groupStats(rows,key,uni){const g={};rows.forEach(r=>{const k=r[key]||'Unknown';(g[k]=g[k]||[]).push(r)});
-  return Object.entries(g).map(([k,a])=>{const prospects=uni&&uni[k]?uni[k]:null;return {k,n:a.length,gm:med(a.map(r=>r.gm)),avg:avg(a.map(r=>r.gm)),tr:med(a.map(r=>r.tr)),nd:a.filter(r=>r.nd).length,pr:prospects,pen:prospects&&k!=='Unknown'?a.length/(a.length+prospects):null,rows:a}}).sort((a,b)=>(a.k==='Unknown')-(b.k==='Unknown')||b.n-a.n)}
+  return Object.entries(g).map(([k,a])=>{const prospects=uni&&uni[k]?uni[k]:null;return {k,n:a.length,gm:avg(a.map(r=>r.gm)),avg:avg(a.map(r=>r.gm)),tr:avg(a.map(r=>r.tr)),nd:a.filter(r=>r.nd).length,pr:prospects,pen:prospects&&k!=='Unknown'?a.length/(a.length+prospects):null,rows:a}}).sort((a,b)=>(a.k==='Unknown')-(b.k==='Unknown')||b.n-a.n)}
 function penCell(p){return p==null?'—':`<span class="pen-bg"><span class="pen" style="width:${Math.max(2,Math.round(p*40))}px"></span></span>${pct(p)}`}
 function sortable(id,cols,data,onRow){const t=$(id);let sk=null,dir=-1;
   const draw=()=>{const rows=[...data];if(sk!=null)rows.sort((a,b)=>((a[sk]??-1e18)>(b[sk]??-1e18)?1:-1)*dir);
@@ -366,19 +366,19 @@ function renderMarket(){const m=$('#mkt').value;fitMkt();MF=null;cur=R.filter(r=
   const withRev=cur.filter(r=>r.gm!=null);const tot=U.total[m];
   const gmT=sum(withRev.map(r=>r.gm)),rvT=sum(withRev.map(r=>r.rv)),ndN=cur.filter(r=>r.nd).length;
   $('#kpis').innerHTML=[
-    ['Median GMV per partner',money(med(withRev.map(r=>r.gm)))+'/mo','Average '+money(avg(withRev.map(r=>r.gm)))],
-    ['Median take rate',pct(med(withRev.map(r=>r.tr))),'Market overall '+pct(rvT/gmT)],
+    ['Average GMV per partner',money(avg(withRev.map(r=>r.gm)))+'/mo','Median '+money(med(withRev.map(r=>r.gm)))],
+    ['Average take rate',pct(avg(withRev.map(r=>r.tr))),'Revenue ÷ GMV for the market: '+pct(rvT/gmT)],
     ['Seated revenue',money(rvT)+'/mo',money(rvT*12)+' a year'],
     ['GMV through Seated',money(gmT)+'/mo',money(gmT*12)+' a year'],
     ['Namedroppers',ndN,['National','City','Neighborhood'].map(t=>cur.filter(r=>r.nd===t).length+' '+t.toLowerCase()).join(', ')],
     ['Penetration',tot?pct(cur.length/(cur.length+tot)):'—',tot?'of '+(cur.length+tot).toLocaleString()+' restaurants':'No count for this market']
   ].map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
   $('#hsum').innerHTML=m==='Other markets'?`Partners in smaller markets, together doing <b>${money(gmT)}</b> a month through Seated.`
-    :`<b>${cur.length} partners</b> doing <b>${money(gmT)}</b> a month through Seated at a <b>${pct(rvT/gmT)}</b> take rate. The typical partner does <b>${money(med(withRev.map(r=>r.gm)))}</b> a month, and <b>${ndN}</b> are namedroppers you can mention.`;
+    :`<b>${cur.length} partners</b> doing <b>${money(gmT)}</b> a month through Seated at a <b>${pct(rvT/gmT)}</b> take rate. The average partner does <b>${money(avg(withRev.map(r=>r.gm)))}</b> a month, and <b>${ndN}</b> are namedroppers you can mention.`;
   drawMap(true);
   const top=[...withRev].sort((a,b)=>b.gm-a.gm).slice(0,25);
   sortable('#t-top',[['Partner','n',r=>esc(r.n)+(r.nd?' <span class="chip nd">'+esc(r.nd)+'</span>':'')],['Neighborhood','h',r=>esc(r.h||'—')],['Cuisine','c',r=>esc(r.c||'—')],['GMV / mo','gm',r=>money(r.gm)],['Take rate','tr',r=>pct(r.tr)]],top,r=>openD(r.id));
-  const cols=[['Name','k',x=>esc(x.k)],['Partners','n',x=>x.n],['Med. GMV','gm',x=>money(x.gm)],['Med. TR','tr',x=>pct(x.tr)],['⭐','nd',x=>x.nd||''],['Penetration','pen',x=>penCell(x.pen)]];
+  const cols=[['Name','k',x=>esc(x.k)],['Partners','n',x=>x.n],['Avg. GMV','gm',x=>money(x.gm)],['Avg. TR','tr',x=>pct(x.tr)],['⭐','nd',x=>x.nd||''],['Penetration','pen',x=>penCell(x.pen)]];
   sortable('#t-hood',cols,groupStats(cur,'h',U.hood[m]),g=>{MF={f:'h',v:g.k,label:'Neighborhood'};drawMap(true);$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
   sortable('#t-cuis',cols,groupStats(cur,'c',U.cuisine[m]),g=>{MF={f:'c',v:g.k,label:'Cuisine'};drawMap(true);$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
   $$('.tf input').forEach(i=>{i.value='';i.oninput=()=>{const q=i.value.trim().toLowerCase();$$(i.dataset.t+' tr').forEach((tr,k)=>{if(k===0)return;tr.hidden=q&&!tr.cells[0].textContent.toLowerCase().includes(q)})}});
@@ -570,7 +570,7 @@ function renderDemo(){const d=DEMOS.find(x=>x.ts===DEMO_SEL);if(!d)return;
     ${d.brief?`<div class="facts">${facts.join('')}</div>${warns.length?`<div class="facts warn">${warns.join('')}</div>`:''}`:`<div class="empty">The prep brief for this demo hasn’t been posted yet. It usually lands within an hour of the demo being booked.</div>`}
   </div>
   ${nds.length?`<div class="card"><div class="ch">Namedroppers for this demo <span>Live numbers, ${esc(D.window)}. Click one for details</span></div><div class="ndcards">${nds.map(card).join('')}</div></div>`:''}
-  ${mk.length&&d.m!=='Other markets'?`<div class="card"><div class="ch">${esc(d.m)} at a glance</div><div class="cb big">${mk.length} partners doing <b>${money(sum(mk.map(r=>r.gm)))}</b> a month through Seated at a <b>${pct(sum(mk.map(r=>r.rv))/sum(mk.map(r=>r.gm)))}</b> take rate. The typical partner does <b>${money(med(mk.map(r=>r.gm)))}</b> a month.</div></div>`:''}
+  ${mk.length&&d.m!=='Other markets'?`<div class="card"><div class="ch">${esc(d.m)} at a glance</div><div class="cb big">${mk.length} partners doing <b>${money(sum(mk.map(r=>r.gm)))}</b> a month through Seated at a <b>${pct(sum(mk.map(r=>r.rv))/sum(mk.map(r=>r.gm)))}</b> take rate. The average partner does <b>${money(avg(mk.map(r=>r.gm)))}</b> a month.</div></div>`:''}
   ${secs.length?`<div class="card"><div class="ch">Research</div><div class="sec2">${secs.map(sc=>`${sc.title?`<h3>${sc.icon&&EMO[sc.icon]?EMO[sc.icon]:''} ${esc(tcase(sc.title))}</h3>`:''}<ul>${sc.items.map(i=>`<li>${slackHtml(i)}</li>`).join('')}</ul>`).join('')}</div></div>`:''}`;
   const g=$('#dgo');if(g)g.onclick=()=>goProspect(Object.assign({kind:'prospect'},px))}
 
@@ -589,7 +589,7 @@ function renderLookup(){const m=$('#lm').value,pool=R.filter(r=>r.m===m);
   const sims=(!attrs&&P.la!=null)?pool.filter(r=>r.gm!=null&&r.la!=null).map(b=>({b,km:dist(P,b)})).sort((x,y)=>x.km-y.km).slice(0,12).map(x=>({b:x.b,w:[[(x.km*0.621).toFixed(1)+' mi away',0]]})):anyF?similar(P,pool,12):[...pool].filter(r=>r.gm!=null).sort((a,b)=>b.gm-a.gm).slice(0,12).map(b=>({b,w:[['Top in market',0]]}));
   const set=sims.map(x=>x.b);
   const desc=SEL?esc(SEL.name):([P.c,P.t,P.p?PRICE(P.p):null,P.h?'in '+P.h:null].filter(Boolean).join(' · ')||'restaurants in '+m);
-  $('#l-sum').innerHTML=set.length?`The ${set.length} partners most like this (${desc}) do a median of <b>${money(med(set.map(r=>r.gm)))}</b> a month in GMV through Seated (${money(med(set.map(r=>r.gm))*12)} a year), at a median take rate of <b>${pct(med(set.map(r=>r.tr)))}</b>.<div class="hint" style="margin-top:6px">Range ${money(Math.min(...set.map(r=>r.gm)))}–${money(Math.max(...set.map(r=>r.gm)))} a month. ${esc(m)} overall: median ${money(med(pool.map(r=>r.gm)))}.</div>`:'<span class="muted">No partners in this market match yet. Try fewer filters.</span>';
+  $('#l-sum').innerHTML=set.length?`The ${set.length} partners most like this (${desc}) do an average of <b>${money(avg(set.map(r=>r.gm)))}</b> a month in GMV through Seated (${money(avg(set.map(r=>r.gm))*12)} a year), at an average take rate of <b>${pct(avg(set.map(r=>r.tr)))}</b>.<div class="hint" style="margin-top:6px">Range ${money(Math.min(...set.map(r=>r.gm)))}–${money(Math.max(...set.map(r=>r.gm)))} a month. ${esc(m)} overall: average ${money(avg(pool.map(r=>r.gm)))}.</div>`:'<span class="muted">No partners in this market match yet. Try fewer filters.</span>';
   sortable('#l-sim',[['Partner','n',x=>esc(x.b.n)+(x.b.nd?' <span class="chip nd">⭐</span>':'')],['Why it matches','w',x=>whyHtml(x.w)],['GMV / mo','gm',x=>money(x.b.gm)],['TR','tr',x=>pct(x.b.tr)]],sims.map(x=>Object.assign({},x,{n:x.b.n,gm:x.b.gm,tr:x.b.tr})),x=>openD(x.b.id));
   // namedroppers: in the neighborhood first, then nearest, then city/national
   let nd=pool.filter(r=>r.nd);
