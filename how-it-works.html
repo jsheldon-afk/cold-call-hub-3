@@ -203,7 +203,7 @@
 <section id="leave">
   <p class="eyebrow">When an account leaves</p>
   <h2>How an account leaves your book</h2>
-  <p>Meez closes accounts out for you each morning, based on what you logged. You only close one out yourself when you log an End Cadence disposition.</p>
+  <p>Meez closes out accounts where you never reached the owner, and any account where the owner gave a straight no. <b>Once you've had a DM conversation, closing the account out is on you:</b> if it ends without a demo, temp reject it yourself with the reason that fits.</p>
   <div class="tbl"><table>
     <thead><tr><th>What happened</th><th>What Meez does</th><th>Temp reject reason</th></tr></thead>
     <tbody>
@@ -212,7 +212,20 @@
       <tr><td>Every contact finished its tries and nobody answered</td><td><span class="chip out">Chilling Pool</span> back to the pool</td><td>Unable to connect to a human</td></tr>
       <tr><td>Closed for good (<code>PR – Business Closed</code>)</td><td><span class="chip out">Does Not Qualify</span> Business Closed</td><td>—</td></tr>
       <tr><td>Meeting booked, or an open opportunity</td><td><span class="chip opp">Stays yours</span> leaves prospecting; you run it with Next Call Date</td><td>—</td></tr>
+      <tr><td>You reached the owner, but it ended without a demo (not now, never got them back, fully booked…)</td><td><span class="chip you">You temp reject it</span> callbacks hold the account until you do</td><td>Pick from the reasons below</td></tr>
       <tr><td>Not a fit or another reason (<code>End Cadence – …</code>)</td><td><span class="chip you">You close it</span> Meez stops calling it</td><td>You choose the reason</td></tr>
+    </tbody>
+  </table></div>
+  <h3 style="margin-top:18px;">Which reason to use when you temp reject</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Reason</th><th>Use it when</th></tr></thead>
+    <tbody>
+      <tr><td>DM Connect, Not Interested</td><td>The owner said no to Seated, including when they're using a competitor and won't switch.</td></tr>
+      <tr><td>DM Connect, Timing Not Right</td><td>The owner is open, just not now (busy season, opening, renovating).</td></tr>
+      <tr><td>DM Connect, Failed to Reconnect</td><td>You talked to the owner once, then couldn't get them back on your callbacks.</td></tr>
+      <tr><td>Fully Booked (Lilia, 4 Charles, etc.)</td><td>They're always full, so more diners isn't a fit right now.</td></tr>
+      <tr><td>Language Barrier</td><td>You couldn't have the conversation, and there's no other contact to try.</td></tr>
+      <tr><td>Temp Closed</td><td>Closed for now (renovation, seasonal) and planning to reopen. Closed for good is <code>PR – Business Closed</code>.</td></tr>
     </tbody>
   </table></div>
   <p class="small muted" style="margin-top:10px;">Temp rejected accounts sit in the Chilling Pool for 90 days before anyone can be assigned them again (180 days after a second closed-lost opp, 250 days for a churned partner). An account that goes 2 rounds without reaching the owner is flagged for review.</p>
@@ -236,7 +249,7 @@
     <li><b>Log every call</b> with the disposition that matches what happened.</li>
     <li><b>Set a Nooks reminder for every callback</b>, with the time you agreed.</li>
     <li><b>Got the owner's mobile?</b> Add it to the account in Salesforce as a contact with Contact Role = Decisionmaker, then log <code>PR – GK Got DM Mobile</code>.</li>
-    <li><b>Don't temp reject by hand.</b> Log the disposition and Meez does it. The only exception is End Cadence.</li>
+    <li><b>Temp reject after a DM conversation that doesn't book.</b> When an account where you reached the owner ends without a demo, temp reject it yourself with the right reason. Accounts where you never reached the owner, Meez closes out for you.</li>
     <li><b>Bad number or asked not to be called?</b> Check <b>Bad Mobile</b> or <b>Do Not Call</b> on the contact. That contact is off every list from tomorrow.</li>
     <li><b>EO dispositions only on accounts with an open opportunity.</b> Everything else is PR.</li>
   </ol>
@@ -282,8 +295,8 @@
     ]},
     owner: { label: "Owner / decision maker", items: [
       { q: "Booked a meeting", d: "PR – DM Booked Meeting", meez: ["The whole account leaves prospecting and stays yours.", "DM Connect is checked on the contact and the account."], you: ["Book the demo in Salesforce.", "From here you run the account with Next Call Date."] },
-      { q: "Asked you to call back or send info", d: "PR – DM Callback / Send Info", meez: ["This contact becomes a callback on your reminder date.", "DM Connect is checked. The account's other contacts keep their cadence."], you: ["Set a Nooks reminder for the time you agreed.", "Send the info if they asked for it."] },
-      { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["This contact becomes a callback. The account is not temp rejected.", "DM Connect is checked."], you: ["Set a Nooks reminder for a better time to try them again."] },
+      { q: "Asked you to call back or send info", d: "PR – DM Callback / Send Info", meez: ["This contact becomes a callback on your reminder date.", "DM Connect is checked. The account's other contacts keep their cadence.", "The account stays in your book while the callback is open."], you: ["Set a Nooks reminder for the time you agreed.", "Send the info if they asked for it.", "If it ends without a demo, temp reject the account yourself with the reason that fits."] },
+      { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["This contact becomes a callback. The account is not temp rejected.", "DM Connect is checked."], you: ["Set a Nooks reminder for a better time to try them again.", "If it ends without a demo, temp reject the account yourself with the reason that fits."] },
       { q: "Said no", d: "PR – DM Not Interested", meez: ["Next morning the account is temp rejected: DM Connect, Not Interested.", "It goes to the Chilling Pool for 90 days."], you: ["Don't temp reject it yourself. Meez does it."] },
       { q: "Too big for us (mid-market, enterprise)", d: "End Cadence – Not a Fit", meez: ["Every contact on the account stops. Meez doesn't temp reject or release it."], you: ["Temp reject or disqualify the account yourself."] },
       { q: "Shouldn't be called for another reason", d: "End Cadence – Other", meez: ["Every contact on the account stops, and the account is flagged for James."], you: ["Leave a Salesforce note saying why.", "Temp reject or disqualify the account yourself."] }
