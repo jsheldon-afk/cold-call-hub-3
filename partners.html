@@ -307,13 +307,13 @@ async function load(){gmsg('Loading partner data…');
   try{const res=await vals('Resources!A2:B');const kv=(res.find(r=>String(r[0]||'').trim()==='partners_key')||[])[1];
     if(!kv){gmsg('Partner data isn’t switched on yet. Ask James.');return}
     const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(String(kv).trim()),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
-    const r=await fetch('partners.enc',{cache:'no-cache'});if(!r.ok)throw new Error('nofile');const buf=new Uint8Array(await r.arrayBuffer());
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
-    D=JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-    start()}
+    const r=await fetch('partners.enc',{cache:'no-cache'});if(!r.ok)throw Object.assign(new Error('file'),{step:'download the data file ('+r.status+')'});const buf=new Uint8Array(await r.arrayBuffer());
+    let plain;try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12))}catch(e){throw Object.assign(e,{step:'unlock the data (the key in the sheet doesn’t match the data file)'})}
+    try{D=JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}catch(e){throw Object.assign(e,{step:'read the data file'})}
+    try{start()}catch(e){throw Object.assign(e,{step:'draw the page'})}}
   catch(e){console.error('partner load failed',e);if(e.status===401){SHEET.token=null;['seated_cch_auth','seated_ccb_auth','seated_pi_auth'].forEach(k=>{try{localStorage.removeItem(k)}catch(_){}});gmsg('Your Google sign-in expired. Sign in again.')}
     else if(e.status===403||e.status===404)gmsg('Your account can’t open the Cold Call Hub sheet. Ask James to share it with you.');
-    else gmsg('Couldn’t load the partner data. Reload to try again.')}}
+    else gmsg('Couldn’t '+(e.step||'load the partner data')+'. Wait a minute and hard-refresh (Cmd+Shift+R). If it keeps happening, send James this: '+String(e.message||e).slice(0,80))}}
 $('#gbtn').onclick=signIn;
 SHEET.token=storedToken();if(SHEET.token)load();
 document.fonts&&document.fonts.ready.then(()=>{if(D)fitMkt()});
