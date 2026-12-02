@@ -314,7 +314,7 @@
   <div class="search-actions">
     <span id="mkt-label" style="font-size:11px; color:var(--muted);"></span>
     <span id="user-email" style="font-size:11px; color:var(--muted);"></span>
-    <a href="partners.html" class="signout-btn" style="text-decoration:none;" title="Partner revenue, take rates, demo briefs and market intelligence">📊 Market Intelligence</a>
+    <a href="partners.html" id="pi-top" target="_blank" rel="noopener" class="signout-btn" style="text-decoration:none;" title="Partner revenue, take rates, demo briefs and market intelligence">📊 Market Intelligence</a>
     <button id="manual-btn" class="signout-btn" style="display:none;" onclick="openManual()">✏️ Not in list?</button>
     <button id="export-csv-btn" class="signout-btn" style="display:none;" onclick="exportUrlsCsv()">⬇ Export URLs CSV</button>
     <button id="signout-btn" class="signout-btn" style="display:none;" onclick="signOut()">Sign out</button>
@@ -1675,6 +1675,8 @@ function render() {
     id: p.id || '', name: p.name || '', address: p.address || '', lat: p.lat, lon: p.lon, zip: p.zip || '', market: p.market || '',
     neighborhood: p.neighborhood || '', cuisine: p.cuisine || '', rtype: p.rtype || '', price: p.price, status: p.status || ''
   }));
+  var piTop = document.getElementById('pi-top');
+  if (piTop) { piTop.href = piHref; piTop.title = 'Open Market Intelligence for ' + (p.name || 'this prospect'); }
 
   // Awards callout — accolades the prospect has earned (credibility / opener fuel)
   var awardsHtml = '';

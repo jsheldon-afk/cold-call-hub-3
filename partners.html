@@ -334,7 +334,7 @@ function start(){
   initSearch();initMap();renderMarket();
   fromHash();window.addEventListener('hashchange',fromHash);
 }
-function fromHash(){const hp=location.hash.match(/^#p=(.+)$/);if(!hp)return;try{const p=JSON.parse(decodeURIComponent(hp[1]));history.replaceState(null,'',location.pathname);goProspect(Object.assign({kind:'prospect'},p))}catch(e){}}
+function fromHash(){const hp=location.hash.match(/^#p=(.+)$/);if(!hp)return;try{const p=JSON.parse(decodeURIComponent(hp[1]));history.replaceState(null,'',location.pathname);goProspect(Object.assign({kind:'prospect',status:(p.status?p.status+', ':'')+'from the Cold Call Hub'},p,{status:(p.status?p.status+' · ':'')+'loaded from the Cold Call Hub'}))}catch(e){console.error('handoff failed',e)}}
 
 // ---------- market view
 let map,lyr,layer='pins',cur=[],MF=null;
