@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seated · Sales Tracker</title>
+<link rel="stylesheet" href="hub.css">
+<style>
+/* The tracker's design tokens, mapped onto the hub's colors. */
+:root {
+  --color-fg: var(--text); --color-fg-muted: var(--muted); --color-bg: var(--white); --color-panel: var(--white);
+  --color-border-line: var(--border); --color-ok: #0F6E56; --color-warn: #9A5B00; --color-bad: #B3261E;
+  --cds-gap-sm: 8px; --cds-gap-md: 14px; --cds-gap-lg: 20px; --cds-pad-lg: 20px; --cds-pad-sm: 8px;
+  --cds-chart-grid: #ECEAE4; --cds-chart-reference: #9C978C; --cds-chart-axis: #BDB8AD; --cds-text-secondary: var(--muted);
+  --cds-surface-popover: var(--white); --cds-border: var(--border); --cds-shadow-popover: 0 6px 20px rgba(0,0,0,.12);
+  --font-anthropic-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.dash-select { min-height: 40px; font: inherit; font-size: 15px; padding: 6px 30px 6px 10px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--white); color: var(--text); }
+.dash-skeleton { color: transparent; background: var(--cds-chart-grid); border-radius: 6px; }
+.tr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.tr-status { font-size: 13px; color: var(--muted); margin: 0; }
+.tr-status.st-warn { color: var(--color-warn); }
+.tr-status.st-bad { color: var(--color-bad); font-weight: 600; }
+#tracker-connect { min-height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--blue); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+#tracker-connect[hidden] { display: none; }
+
+.st{display:grid;gap:var(--cds-gap-lg);font-family:var(--font-anthropic-sans);font-variant-numeric:tabular-nums;color:var(--color-fg)}
+.st h1{font:650 24px/1.15 var(--font-anthropic-sans);letter-spacing:-.015em;margin:0}
+.st h2{font:650 17px/1.25 var(--font-anthropic-sans);margin:0}
+.st h3{font:600 13px/1.3 var(--font-anthropic-sans);margin:var(--cds-gap-lg) 0 var(--cds-gap-sm)}
+.st p{margin:0;max-width:none}
+.st-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:var(--cds-gap-md)}
+.st-lede{margin-top:6px!important;font-size:15px;line-height:1.45;max-width:62ch}
+.st-lede .st-ok,.st-lede .st-warn,.st-lede .st-bad{font-weight:650}
+.st-pickers{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm)}
+.st-pickers label{display:grid;gap:4px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--color-fg-muted)}
+.st-pickers select{min-width:190px;min-height:40px;font-size:15px;text-transform:none;letter-spacing:0}
+.st-note{border:1px solid var(--color-border-line);border-left:4px solid var(--color-warn);border-radius:10px;padding:10px 14px;background:var(--color-panel);font-size:14px}
+.st-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:14px;padding:var(--cds-pad-lg);min-width:0}
+.st-eyebrow{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--color-fg-muted);margin-bottom:6px}
+.st-sub{font-size:13px;color:var(--color-fg-muted);line-height:1.45}
+.st-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0 10px}
+.st-num{font:700 46px/1 var(--font-anthropic-sans);letter-spacing:-.03em}
+.st-num-md{font:700 34px/1 var(--font-anthropic-sans);letter-spacing:-.02em}
+.st-of{font-size:15px;color:var(--color-fg-muted)}
+.st-bar{position:relative;height:14px;border-radius:7px;background:var(--cds-chart-grid)}
+.st-bar i{position:absolute;inset:0 auto 0 0;border-radius:7px}
+.st-bar b{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:var(--color-fg)}
+.st-mini{position:relative;height:8px;border-radius:4px;background:var(--cds-chart-grid);min-width:70px}
+.st-mini i{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.st-mini b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--color-fg)}
+.st-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:var(--cds-gap-md);margin-top:var(--cds-gap-lg)}
+.st-stat{display:grid;gap:2px;border-left:3px solid var(--color-border-line);padding-left:10px}
+.st-stat b{font:700 24px/1.1 var(--font-anthropic-sans)}
+.st-stat span.st-cap{font-size:12px;color:var(--color-fg-muted)}
+.st-ok{color:var(--color-ok)}.st-warn{color:var(--color-warn)}.st-bad{color:var(--color-bad)}
+.st-pill{display:inline-block;min-width:44px;text-align:center;padding:2px 8px;border-radius:999px;font-weight:650;font-size:12px;line-height:18px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.st-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--color-fg-muted);margin-top:6px}
+.st-legend span{display:inline-flex;align-items:center;gap:6px}
+.st-key{display:inline-block;width:18px;height:0;border-top:3px solid var(--cds-chart-reference)}
+.st-key-sold{border-top-color:currentColor}
+.st-key-pace{border-top-style:dashed}
+.st-key-tick{width:3px;height:12px;border:0;background:var(--color-fg);border-radius:2px}
+.st-chart{position:relative;min-height:200px;margin-top:var(--cds-gap-sm)}
+.st-svg{display:block;overflow:visible}
+.st-svg .st-grid line{stroke:var(--cds-chart-grid)}
+.st-svg .st-grid text,.st-svg .st-axis text{fill:var(--cds-text-secondary);font-size:11px;font-family:var(--font-anthropic-sans)}
+.st-svg .st-axis path,.st-svg .st-axis line{stroke:var(--cds-chart-axis)}
+.st-svg .st-pace{fill:none;stroke:var(--cds-chart-reference);stroke-width:2;stroke-dasharray:5 4}
+.st-svg .st-sold{fill:none;stroke-width:3;stroke-linejoin:round}
+.st-svg .st-rule{stroke:var(--cds-chart-axis)}
+.st-svg .st-endlabel{font-size:12px;fill:var(--cds-text-secondary);font-family:var(--font-anthropic-sans)}
+.st-svg .st-strong{font-weight:700;fill:var(--color-fg)}
+.st-tip{position:absolute;z-index:2;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.4;min-width:130px}
+.st-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cds-gap-lg)}
+.st-scroll{overflow-x:auto;margin:0 calc(-1 * var(--cds-pad-sm))}
+.st-table{width:100%;border-collapse:collapse;font-size:13px}
+.st-table th{text-align:left;font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--color-fg-muted);padding:8px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
+.st-table td{padding:9px 8px;border-bottom:1px solid var(--color-border-line);vertical-align:middle}
+.st-table .n{text-align:right;white-space:nowrap}
+.st-table .st-name small{display:block;font-size:11px;color:var(--color-fg-muted)}
+.st-table .st-strong{font-weight:650}
+.st-table tr.st-group td{padding:16px 8px 6px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fg-muted);border-bottom:1px solid var(--color-border-line)}
+.st-table tr.st-mine td{background:color-mix(in srgb,var(--color-ok) 10%,transparent)}
+.st-table tr.st-total td{font-weight:700;border-top:2px solid var(--color-fg);border-bottom:0}
+.st-barcell{min-width:110px}
+.st-barval{display:block;font-weight:600;margin-bottom:4px}
+.st-empty{color:var(--color-fg-muted)}
+.st-break{width:100%;border-collapse:collapse;font-size:13px}
+.st-break td{padding:6px 0;border-bottom:1px solid var(--color-border-line)}
+.st-break td.st-lbl{padding-right:10px}
+.st-break td.st-lbl small{display:block;font-size:11px;color:var(--color-fg-muted)}
+.st-break td.st-part{width:34%;padding-right:10px}
+.st-break td.st-val{text-align:right;white-space:nowrap;width:1%}
+.st-partbar{height:8px;position:relative}
+.st-partbar i{position:absolute;inset:0 auto 0 0;border-radius:4px;min-width:2px}
+.st-weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:var(--cds-gap-sm)}
+.st-week{border:1px solid var(--color-border-line);border-radius:10px;padding:10px;display:grid;gap:6px;justify-items:start}
+.st-week .st-cap{font-size:11px;color:var(--color-fg-muted)}
+.st-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:var(--cds-gap-md)}
+.st-facts b{font-size:18px}
+.st-rules{border-top:1px solid var(--color-border-line);padding-top:var(--cds-gap-md)}
+.st-rules summary{cursor:pointer;font-weight:650;font-size:15px}
+.st-rules ul{margin:var(--cds-gap-sm) 0 0;padding-left:1.2em;display:grid;gap:6px;max-width:76ch;font-size:14px;line-height:1.45}
+.st-btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--color-border-line);background:var(--color-bg);color:var(--color-fg);font:inherit;font-size:14px;cursor:pointer}
+.st-btn:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.st-more{margin-top:8px;font-size:13px}
+.st-more summary{cursor:pointer;color:var(--color-fg-muted);font-weight:600;font-size:12px}
+.st-more[open] summary{margin-bottom:6px}
+.st-morelist{margin:0;padding-left:1.1em;display:grid;gap:4px;line-height:1.45;color:var(--color-fg-muted)}
+.st-ratetable td,.st-ratetable th{padding:5px 8px}
+.st-viewing{font-size:14px;line-height:1.45;padding:10px 14px;border-radius:10px;border:1px solid var(--color-border-line);background:var(--color-panel)}
+.st-viewing b{font-weight:700}
+.st-viewing span[data-draw]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.st-spiffnote{display:block;font-size:11px;white-space:nowrap}
+.st-paybar{display:flex;gap:2px;height:30px;border-radius:8px;overflow:hidden;background:var(--cds-chart-grid)}
+.st-paybar i{display:block;height:100%;min-width:3px}
+.st-paylegend{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:10px;font-size:14px}
+.st-paylegend>span{display:inline-flex;align-items:center;gap:8px}
+.st-paylegend .st-sw{width:12px;height:12px;border-radius:3px;flex:none}
+.st-paylegend b{font-size:18px}
+.st-jumps{display:inline-flex;flex-wrap:wrap;gap:8px}
+.st-jump{min-height:34px;font-size:13px;font-weight:600}
+.st-namebtn{display:block;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.st-namebtn:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.st-view{border-left:5px solid var(--color-fg)}
+.st-why{margin-top:var(--cds-gap-md);border:1px solid var(--color-border-line);border-radius:10px;padding:12px 14px;background:var(--bg)}
+.st-whyhead{font-size:14px;font-weight:600;line-height:1.45}
+.st-whylist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:13px;line-height:1.4}
+.st-whylist li{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:baseline}
+.st-whylist li>b{text-align:right;font-weight:700}
+.st-pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--cds-gap-md)}
+.st-ptcard{border:1px solid var(--color-border-line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;align-content:start;background:var(--bg)}
+.st-ptstep{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.st-ptnum{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--color-fg);color:var(--color-bg);font-size:12px;font-weight:700}
+.st-ptbig{display:flex;align-items:baseline;gap:8px;font:700 28px/1 var(--font-anthropic-sans)}
+.st-ptbig .st-of{font-weight:400}
+.st-bar-sm{height:10px}
+.st-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:var(--cds-gap-md)!important;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--color-fg) 5%,transparent)}
+.st-sumpart{display:grid;justify-items:center;gap:2px}
+.st-sumpart b{font-size:20px;font-weight:700}
+.st-sumpart small{font-size:11px;color:var(--color-fg-muted)}
+.st-sumtotal b{font-size:26px}
+.st-op{font-size:18px;color:var(--color-fg-muted)}
+@media(max-width:600px){.st-hide-sm{display:none}.st-num{font-size:40px}.st-pickers select{min-width:150px}}
+</style>
+</head>
+<body>
+<div id="hub-gate"><div class="card">
+  <h1>Cold Call Hub</h1>
+  <p>Sign in with your <strong>@seatedapp.io</strong> Google account.</p>
+  <div id="hub-gate-btn"></div>
+  <div id="hub-gate-msg"></div>
+</div></div>
+
+<header class="topbar">
+  <a class="title" href="home.html">Seated · Cold Call Hub</a>
+  <nav aria-label="Hub">
+    <a href="home.html">Home</a>
+    <a href="index.html">Prospect lookup</a>
+    <a href="my-day/">My day</a>
+    <a href="tracker.html" aria-current="page">Sales tracker</a>
+    <a href="how-it-works.html">How it works</a>
+    <span class="who" id="hub-who"></span>
+    <button type="button" onclick="hubSignOut()">Sign out</button>
+  </nav>
+</header>
+
+<main>
+<div class="st">
+  <header class="st-head" id="top">
+    <div>
+      <h1>Sales tracker</h1>
+      <p class="st-lede"><span data-draw="lede" class="dash-skeleton">—</span></p>
+    </div>
+    <div class="st-pickers">
+      <label>Month <select class="dash-select" data-draw="monthpick" aria-label="Month"></select></label>
+      <label>Show me <select class="dash-select" data-draw="personpick" aria-label="Rep"></select></label>
+    </div>
+  </header>
+  <div class="tr-bar">
+    <p class="tr-status" id="tracker-status" role="status">Loading…</p>
+    <button type="button" id="tracker-connect" onclick="trackerSignIn()" hidden>Load my numbers</button>
+  </div>
+  <p class="st-viewing" id="viewing"><span data-draw="viewing">—</span></p>
+  <p class="st-note" id="provisional" hidden>Goals for this month aren’t confirmed yet. Until a manager confirms them, they’re copied from last month’s ramps.</p>
+
+  <!-- COMPANY -->
+  <section class="st-card" id="company">
+    <div class="st-eyebrow">Company · <span data-draw="period" data-k="label">—</span></div>
+    <div class="st-big"><span class="st-num" data-draw="co" data-k="sold">—</span><span class="st-of">of <span data-draw="co" data-k="goal">—</span> restaurants goal</span></div>
+    <div class="st-bar" data-draw="cobar"></div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where we should be today</span></div>
+    <div class="st-stats">
+      <div class="st-stat"><b data-draw="co" data-k="pacing">—</b><span class="st-cap">Pacing (100% = on track)</span></div>
+      <div class="st-stat"><b data-draw="co" data-k="toGo">—</b><span class="st-cap">Restaurants still to sell</span></div>
+      <div class="st-stat"><b data-draw="co" data-k="perDay">—</b><span class="st-cap">Needed per selling day</span></div>
+      <div class="st-stat"><b data-draw="period" data-k="daysLeft">—</b><span class="st-cap">Selling days left</span></div>
+    </div>
+    <h3>Restaurants sold, day by day</h3>
+    <div class="st-chart" id="daily-chart" data-draw="daily"></div>
+    <div class="st-legend"><span><span class="st-key st-key-sold" style="color:var(--color-fg)"></span>Sold so far</span><span><span class="st-key st-key-pace"></span>Steady pace to the goal</span></div>
+  </section>
+
+  <!-- REP OR TEAM -->
+  <section class="st-card st-empty" id="me-none">
+    <div class="st-eyebrow">Rep or team view</div>
+    <p>Pick an account executive under “Show me” to see their own numbers, or a team to see it added together. The page remembers your pick next time.</p>
+  </section>
+
+  <section class="st-card st-view" id="me-team" hidden>
+    <div class="st-eyebrow">Team view · this team added together</div>
+    <h2 data-draw="teamname">—</h2>
+    <div class="st-two" style="margin-top:var(--cds-gap-md)">
+      <div>
+        <div class="st-sub">Restaurants</div>
+        <div class="st-big"><span class="st-num-md" data-draw="team" data-k="sold">—</span><span class="st-of">of <span data-draw="team" data-k="goal">—</span> · <span data-draw="team" data-k="pctGoal">—</span></span></div>
+        <div class="st-bar" data-draw="teambar" data-k="pctGoal"></div>
+        <p class="st-sub" style="margin-top:10px">Pacing <span data-draw="team" data-k="pacing">—</span> · <span data-draw="team" data-k="toGo">—</span> to go · <span data-draw="team" data-k="perDay">—</span> per selling day</p>
+      </div>
+      <div>
+        <div class="st-sub">Points</div>
+        <div class="st-big"><span class="st-num-md" data-draw="team" data-k="points">—</span><span class="st-of">of <span data-draw="team" data-k="pointsGoal">—</span> · <span data-draw="team" data-k="pctPoints">—</span></span></div>
+        <div class="st-bar" data-draw="teambar" data-k="pctPoints"></div>
+      </div>
+    </div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where the team should be today</span></div>
+    <h3>Team restaurants sold, day by day</h3>
+    <div class="st-chart" id="team-chart" data-draw="teamdaily"></div>
+    <div class="st-legend"><span><span class="st-key st-key-sold" style="color:var(--color-fg)"></span>Team sold so far</span><span><span class="st-key st-key-pace"></span>Steady pace to the team goal</span></div>
+    <h3>The team’s reps</h3>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead><tr>
+          <th>Rep</th><th class="n">Sold</th><th class="n">Goal</th>
+          <th>Restaurants</th><th class="n">Pacing</th>
+          <th>Points goal</th><th class="n st-hide-sm">Points</th>
+          <th class="n" title="Selling days in a row with a sale">Streak</th><th class="n" title="Selling days since their last sale">Days since sale</th>
+        </tr></thead>
+        <tbody data-draw="teamboard"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="st-card st-view" id="me-ae" hidden>
+    <div class="st-eyebrow">Rep view · just this rep’s numbers</div>
+    <h2 data-draw="me" data-k="name">—</h2>
+    <div class="st-two" style="margin-top:var(--cds-gap-md)">
+      <div id="me-sold">
+        <div class="st-sub">Restaurants</div>
+        <div class="st-big"><span class="st-num-md" data-draw="me" data-k="sold">—</span><span class="st-of">of <span data-draw="me" data-k="goal">—</span> · <span data-draw="me" data-k="pctGoal">—</span></span></div>
+        <div class="st-bar" data-draw="mebar" data-k="pctGoal"></div>
+        <p class="st-sub" style="margin-top:10px">Pacing <span data-draw="me" data-k="pacing">—</span> · <span data-draw="me" data-k="soldLeft">—</span> to go · <span data-draw="me" data-k="perDay">—</span> per selling day</p>
+      </div>
+      <div id="me-points">
+        <div class="st-sub">Points</div>
+        <div class="st-big"><span class="st-num-md" data-draw="me" data-k="points">—</span><span class="st-of">of <span data-draw="me" data-k="pointsGoal">—</span> · <span data-draw="me" data-k="pctPoints">—</span></span></div>
+        <div class="st-bar" data-draw="mebar" data-k="pctPoints"></div>
+        <p class="st-sub" style="margin-top:10px">Pacing <span data-draw="me" data-k="pointsPacing">—</span> · <span data-draw="me" data-k="pointsLeft">—</span> points to go</p>
+      </div>
+    </div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where you should be today</span></div>
+
+    <h3>Restaurants sold, day by day</h3>
+    <div class="st-chart" id="rep-chart" data-draw="medaily"></div>
+    <div class="st-legend"><span><span class="st-key st-key-sold" style="color:var(--color-fg)"></span>Sold so far</span><span><span class="st-key st-key-pace"></span>Steady pace to this rep’s goal</span></div>
+
+    <h3>SPIFFs and streaks</h3>
+    <div class="st-stats" id="me-pay" style="margin-top:0">
+      <div class="st-stat"><b data-draw="mepay" data-k="spiffEarned">—</b><span class="st-cap">SPIFFs earned (Pay On)</span></div>
+      <div class="st-stat"><b data-draw="mepay" data-k="spiffPending">—</b><span class="st-cap">SPIFFs waiting on Pay On</span></div>
+      <div class="st-stat"><b data-draw="mepay" data-k="currentStreak">—</b><span class="st-cap">Selling days in a row with a sale</span></div>
+      <div class="st-stat"><b data-draw="mepay" data-k="bestStreak">—</b><span class="st-cap">Best streak this month</span></div>
+      <div class="st-stat"><b data-draw="mepay" data-k="daysSinceSale">—</b><span class="st-cap">Selling days since last sale</span></div>
+      <div class="st-stat"><b data-draw="mepay" data-k="streakPay">—</b><span class="st-cap">Streak pay this month</span></div>
+    </div>
+    <p class="st-sub" style="margin-top:8px" data-draw="mestreaknote">—</p>
+
+    <div class="st-why" id="me-why">
+      <p class="st-whyhead" data-draw="mewhy">—</p>
+      <ul class="st-whylist">
+        <li><b data-draw="megap" data-k="gapRate">—</b><span>Take rate: your sales average <b data-draw="me" data-k="ratePerSale">—</b> take rate points each. Your goal assumes 6.</span></li>
+        <li><b data-draw="megap" data-k="gapSale">—</b><span>Bonus &amp; detractors on your sales (good restaurant bonus, fast casual, out of geo, promos)</span></li>
+        <li><b data-draw="megap" data-k="gapGoal5">—</b><span>Hit-goal 5 points: they’re in your points goal from day one but only count once you hit your restaurant goal</span></li>
+        <li><b data-draw="megap" data-k="gapMonth">—</b><span>Month bonuses (take rate kicker, weekly pacing)</span></li>
+        <li><b data-draw="megap" data-k="gapAdj">—</b><span>Manager adjustments</span></li>
+      </ul>
+    </div>
+
+    <h3>How your points add up</h3>
+    <div class="st-pts" id="me-breakdown">
+      <div class="st-ptcard">
+        <div class="st-ptstep"><span class="st-ptnum">1</span>Goaled points</div>
+        <div class="st-ptbig"><span data-draw="me" data-k="goaledPoints">—</span><span class="st-of">of <span data-draw="me" data-k="pointsGoal">—</span> goal</span></div>
+        <div class="st-bar st-bar-sm" data-draw="mebar" data-k="pctGoaled"></div>
+        <p class="st-sub">Your goal assumes 6 take rate points a sale, plus 5 for hitting your restaurant goal.</p>
+        <table class="st-break">
+          <tbody>
+            <tr><td class="st-lbl">Take rate points <small>from every sale</small></td><td class="st-val"><span data-draw="me" data-k="ratePoints">—</span> of <span data-draw="me" data-k="ratePointsGoal">—</span></td></tr>
+            <tr><td class="st-lbl">Hit restaurant goal <small>earned once you hit it</small></td><td class="st-val"><span data-draw="me" data-k="restGoalPoints">—</span> of <span data-draw="me" data-k="restGoalAvail">—</span></td></tr>
+          </tbody>
+        </table>
+        <details class="st-more">
+          <summary>Points for each take rate</summary>
+          <table class="st-table st-ratetable">
+            <thead><tr><th>Take rate</th><th class="n">Points per sale</th><th class="n">vs. 6 your goal assumes</th></tr></thead>
+            <tbody data-draw="ratetable"></tbody>
+          </table>
+          <p class="st-sub">Between two rates, points rise in a straight line: 18.5% earns 6.5.</p>
+        </details>
+      </div>
+      <div class="st-ptcard">
+        <div class="st-ptstep"><span class="st-ptnum">2</span>Bonus &amp; detractors on each sale</div>
+        <div class="st-ptbig"><span data-draw="me" data-k="saleNet">—</span><span class="st-of">net</span></div>
+        <table class="st-break">
+          <tbody>
+            <tr><td class="st-lbl">Good restaurant bonus <small>reviews, Michelin, NYC/Boston</small></td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="extraPoints"></div></td><td class="st-val" data-draw="me" data-k="extraPoints">—</td></tr>
+            <tr><td class="st-lbl">Fast casual</td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="fcCut"></div></td><td class="st-val" data-draw="me" data-k="fcCut">—</td></tr>
+            <tr><td class="st-lbl">Out of geo</td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="geoCut"></div></td><td class="st-val" data-draw="me" data-k="geoCut">—</td></tr>
+            <tr><td class="st-lbl">Fast casual + out of geo</td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="bothCut"></div></td><td class="st-val" data-draw="me" data-k="bothCut">—</td></tr>
+            <tr><td class="st-lbl">Promos <small>after your first 2</small></td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="promoCut"></div></td><td class="st-val" data-draw="me" data-k="promoCut">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="st-ptcard">
+        <div class="st-ptstep"><span class="st-ptnum">3</span>Bonuses on the whole month</div>
+        <div class="st-ptbig"><span data-draw="me" data-k="monthBonus">—</span></div>
+        <table class="st-break">
+          <tbody>
+            <tr><td class="st-lbl">Take rate kicker <small>18%+ or 1 pt over last month</small></td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="kicker"></div></td><td class="st-val" data-draw="me" data-k="kicker">—</td></tr>
+            <tr><td class="st-lbl">Weekly pacing <small>up to 3 a week, see below</small></td><td class="st-part"><div class="st-partbar" data-draw="mepart" data-k="pacePoints"></div></td><td class="st-val" data-draw="me" data-k="pacePoints">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="st-sum">
+      <span class="st-sumpart"><b data-draw="me" data-k="goaledPoints">—</b><small>Goaled</small></span><span class="st-op">+</span>
+      <span class="st-sumpart"><b data-draw="me" data-k="saleNet">—</b><small>Bonus &amp; detractors</small></span><span class="st-op">+</span>
+      <span class="st-sumpart"><b data-draw="me" data-k="monthBonus">—</b><small>Month bonuses</small></span><span class="st-op">+</span>
+      <span class="st-sumpart"><b data-draw="me" data-k="adjPoints">—</b><small>Manager adjustments</small></span><span class="st-op">=</span>
+      <span class="st-sumpart st-sumtotal"><b data-draw="me" data-k="points">—</b><small>Your points</small></span>
+    </p>
+
+    <div class="st-two">
+      <div>
+        <h3>Weekly pacing checkpoints</h3>
+        <div class="st-weeks" id="me-weeks" data-draw="meweeks"></div>
+        <p class="st-sub" style="margin-top:6px">Each week is scored on where you finished it (Friday, or the month’s last day): 120%+ of pace = 3 pts, 100% = 2, 90% = 1. Weeks with 2 or fewer selling days in the month don’t count, and only the first 4 weeks that do count (up to 12 pts).</p>
+        <div class="st-facts" style="margin-top:var(--cds-gap-md)">
+          <div><div class="st-sub">Take rate, this month vs last</div><b data-draw="me" data-k="takeRate">—</b> <span class="st-sub">vs</span> <span data-draw="me" data-k="takeRateLast">—</span></div>
+          <div><div class="st-sub">Accelerator</div><b data-draw="me" data-k="accelerator">—</b></div>
+        </div>
+        <details class="st-more">
+          <summary>How the kicker and accelerator work</summary>
+          <ul class="st-morelist">
+            <li><b>Kicker</b>: 4 pts × ramp at an 18%+ average take rate, or a point above last month.</li>
+            <li><b>Accelerator</b>: fully ramped and at 100% of restaurants, then 110% of points = +5%, 115% = +10%, 120% = +15%, 150% = +20%.</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+
+    <h3>Your deals this month</h3>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead><tr>
+          <th>Closed</th><th>Restaurant</th><th>Parent account</th>
+          <th>Restaurant type</th><th class="n">Monthly predicted revenue</th>
+          <th>Pay-on status</th><th>OB status</th>
+          <th class="n">Take rate</th><th class="n">Goaled pts</th>
+          <th class="n">Bonus</th><th class="n">Detractors</th>
+          <th class="n">Sale points</th>
+          <th class="n">SPIFF</th><th>High GMV Protection</th>
+        </tr></thead>
+        <tbody data-draw="mydeals"></tbody>
+      </table>
+    </div>
+    <details class="st-more">
+      <summary>How this table works</summary>
+      <ul class="st-morelist">
+        <li><b>Sale points</b> = goaled take rate points + bonus − detractors for that sale. Month bonuses (kicker, weekly pacing), the hit-goal 5 points and promos count across the month, so they’re in “How your points add up” above, not here.</li>
+        <li><b>OB status</b> is the account’s status once it’s live, paused or churned; otherwise the onboarding case’s “Reason Not Live”. “Not set” means that status isn’t on the pay-on list yet.</li>
+        <li><b>SPIFF</b> is worked out for you: 7K Club $150 (predicted GMV $7,000–$9,999), 10K Club $350 ($10,000+), plus $50 at a 20–22.9% take rate or $100 at 23%+ when predicted GMV is $3,500+. It’s earned once the deal is Pay On; until then it shows as pending.</li>
+        <li><b>High GMV Protection</b>: 77% at $5,000–$5,999 predicted GMV, 92% at $6,000–$6,999 (of the $6,500 average restaurant). $7,000+ gets the club SPIFF instead.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- AEs -->
+  <section class="st-card" id="leaderboard">
+    <h2>Account executives</h2>
+    <div class="st-two" style="margin:var(--cds-gap-md) 0">
+      <div>
+        <div class="st-sub">All account executives · restaurants</div>
+        <div class="st-big"><span class="st-num-md" data-draw="aetotal" data-k="sold">—</span><span class="st-of">of <span data-draw="aetotal" data-k="goal">—</span> goal · <span data-draw="aetotal" data-k="pctGoal">—</span></span></div>
+        <div class="st-bar" data-draw="aebar" data-k="pctGoal"></div>
+        <p class="st-sub" style="margin-top:10px">Pacing <span data-draw="aetotal" data-k="pacing">—</span> · <span data-draw="aetotal" data-k="toGo">—</span> to go · <span data-draw="aetotal" data-k="perDay">—</span> per selling day</p>
+      </div>
+      <div>
+        <div class="st-sub">All account executives · points</div>
+        <div class="st-big"><span class="st-num-md" data-draw="aetotal" data-k="points">—</span><span class="st-of">of <span data-draw="aetotal" data-k="pointsGoal">—</span> goal · <span data-draw="aetotal" data-k="pctPoints">—</span></span></div>
+        <div class="st-bar" data-draw="aebar" data-k="pctPoints"></div>
+      </div>
+    </div>
+    <p class="st-sub" style="margin:4px 0 var(--cds-gap-sm)">Grouped by ramp, highest % of points goal first. Pacing compares where you are with where you should be today.</p>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead><tr>
+          <th>Rep</th><th class="n">Sold</th><th class="n">Goal</th>
+          <th>Restaurants</th><th class="n">Pacing</th>
+          <th>Points goal</th><th class="n st-hide-sm">Points</th>
+          <th class="n" title="Selling days in a row with a sale">Streak</th><th class="n" title="Selling days since their last sale">Days since sale</th>
+        </tr></thead>
+        <tbody data-draw="board"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="st-card" id="teams">
+    <h2>Teams and company</h2>
+    <details class="st-more" style="margin:4px 0 var(--cds-gap-sm)">
+      <summary>Who’s in “Everyone else”?</summary>
+      <p class="st-sub">Every sale by someone not on this month’s AE roster: BDRs, Restaurant Success, and anyone who has left or moved. It shows only when there are any. Company counts every sale.</p>
+    </details>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead><tr><th>Team</th><th class="n">Sold</th><th class="n">Goal</th><th>Restaurants</th><th class="n">Pacing</th><th>Points goal</th></tr></thead>
+        <tbody data-draw="teams"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="st-card" id="all-sales">
+    <h2>All sales this month</h2>
+    <p class="st-sub" style="margin:4px 0 var(--cds-gap-sm)">Every closed-won restaurant, newest first, whoever sold it. The rep you picked is highlighted.</p>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead><tr>
+          <th>Closed</th><th>Rep</th><th>Restaurant</th><th>Parent account</th>
+          <th>Restaurant type</th><th class="n">Monthly predicted revenue</th>
+          <th>Pay-on status</th><th>OB status</th><th class="n">Take rate</th><th class="n">Points</th>
+        </tr></thead>
+        <tbody data-draw="allsales"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="st-two">
+    <section class="st-card" id="bdr">
+      <h2>BDRs</h2>
+      <p class="st-sub" style="margin:4px 0 var(--cds-gap-sm)">1 point a demo set, 2 a demo held, 3 a location won.</p>
+      <div class="st-scroll">
+        <table class="st-table">
+          <thead><tr><th>BDR</th><th class="n">Set</th><th class="n">Held</th><th class="n">Won</th><th class="n">Points</th><th class="n">Points goal</th><th>% of goal</th><th class="n">Pacing</th></tr></thead>
+          <tbody data-draw="bdrs"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="st-card" id="rs">
+      <h2>Restaurant Success</h2>
+      <p class="st-sub" style="margin:4px 0 var(--cds-gap-sm)">Restaurants closed won this month.</p>
+      <div class="st-scroll">
+        <table class="st-table">
+          <thead><tr><th>Rep</th><th>Restaurants</th></tr></thead>
+          <tbody data-draw="rs"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="st-card" id="pay">
+    <h2>Pay-on summary</h2>
+    <p class="st-sub" style="margin:4px 0 var(--cds-gap-md)" data-draw="payscope">—</p>
+    <div class="st-paybar" id="pay-bar" data-draw="paybar"></div>
+    <div class="st-paylegend" data-draw="paylegend"></div>
+    <h3>Why: the OB status behind each deal</h3>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead><tr><th>OB status</th><th>Pay-on</th><th class="n">Deals</th><th>Share of deals</th></tr></thead>
+        <tbody data-draw="payreasons"></tbody>
+      </table>
+    </div>
+    <details class="st-more">
+      <summary>Which OB statuses count as Pay On</summary>
+      <ul class="st-morelist">
+        <li><b>Pay On</b>: Ready to Go Live, RS Complete/MIDs Pending, Waiting for Group, Ready for Welcome Call, Live Partner, Sales Approved Delayed Go Live, Live.</li>
+        <li><b>No Pay</b>: Sales Issue, Chasing for MIDs, Chasing for Micros, Chasing for Micros and MIDs, Paused Partner, Churned, Failed OB, Waiting for ToS Acceptance, Profile Needs to be QA’d.</li>
+        <li><b>Not set</b>: a status that isn’t on either list yet. <b>No case yet</b>: the deal has no onboarding case.</li>
+      </ul>
+    </details>
+  </section>
+
+  <details class="st-rules" id="rules">
+    <summary>How points, SPIFFs and streaks work</summary>
+    <ul>
+      <li><b>Your goals</b>: restaurants = ramp × selling days, rounded. Points goal = 6 points for each restaurant in that goal, plus 5 points for hitting your restaurant goal (fully ramped reps). A sale at an 18% take rate earns exactly 6, so at 18% with no bonuses or detractors your points % tracks your restaurants % (a little under until you hit your restaurant goal and earn those 5).</li>
+      <li><b>1 · Goaled points</b>: take rate points on every sale, from its average minimum take rate (table below; straight line between steps; under 12% earns nothing). Plus the 5 points for hitting your restaurant goal, which are part of your goal, not a bonus.</li>
+      <li><b>2 · Bonus on a sale (good restaurant points)</b> × your ramp: Google reviews 1,000+ = 4, 2,500+ = 5, 5,000+ = 7, Michelin Guide = 5, Michelin star = 10, low availability = 2, part of ND hospitality group = 2. NYC or Boston adds 1. Fast casual gets none.</li>
+      <li><b>2 · Detractors on a sale</b>: in-geo fast casual loses 50% of that sale’s points; out of geo loses 50%; out-of-geo fast casual loses 75% (50% for mid-market and enterprise groups). Promos: your first two are free, then 25% off one month = −0.5 and 50% off one month = −1 (group locations don’t count).</li>
+      <li><b>3 · Bonuses on the whole month</b>: take rate kicker = 4 × ramp if your average take rate is 18%+ or a point above last month (reps with no deals last month don’t get it). Weekly pacing = up to 3 points for each Monday–Friday week, scored on where you finished it: 120%+ of pace = 3, 100% = 2, 90% = 1. A week with 2 or fewer selling days in the month doesn’t count, and only the first 4 weeks that count are scored (up to 12 points a month).</li>
+      <li><b>Why points % and restaurants % differ</b>: sales above 18% take rate, good restaurant bonuses and month bonuses push points ahead; sales below 18%, detractors and promos pull them behind.</li>
+      <li><b>SPIFFs</b> (cash, on top of points): 7K Club $150 for a restaurant with $7,000–$9,999 monthly predicted GMV, 10K Club $350 at $10,000+. Plus $50 a sale at a 20–22.9% average minimum take rate, or $100 at 23%+, when predicted GMV is $3,500+. A SPIFF is earned once the deal is Pay On.</li>
+      <li><b>Streaks</b>: selling days (Mon–Fri) in a row with at least one sale; a weekend sale counts for the next Monday. Today only counts once you’ve sold. “Days since sale” counts the selling days since your last sale.</li>
+      <li><b>Streak pay</b> (Closed Won Sales Streak Challenge): at least one Closed Won on 3 business days in a row = $40, 5 days = $100, 10 = $250, 15 = $450, 20 = $700, 30 = $1,000. Between milestones each extra day adds $30 (4 days = $70, 6 = $130). Every streak of 3+ days in the month pays. Days go by each deal’s Closed Won date in Salesforce.</li>
+      <li><b>Pacing</b>: % of goal done ÷ % of selling days gone. 100% means on track; green is on pace, amber within 10%, red further behind.</li>
+      <li><b>BDRs</b>: 1 point a demo set, 2 a demo held, 3 a location closed won (a group counts its locations).</li>
+      <li>Numbers come from Salesforce every 15 minutes, and this page checks for new ones every 5 minutes while it’s open. The line at the top says when they were last updated.</li>
+    </ul>
+    <h3>Take rate points, by take rate</h3>
+    <div class="st-scroll" style="max-width:420px">
+      <table class="st-table st-ratetable">
+        <thead><tr><th>Take rate</th><th class="n">Points per sale</th><th class="n">vs. 6 your goal assumes</th></tr></thead>
+        <tbody data-draw="ratetable"></tbody>
+      </table>
+    </div>
+  </details>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="tracker/shim.js"></script>
+<script src="tracker/calc.js"></script>
+<script src="tracker/page.js"></script>
+<script src="hub-auth.js"></script>
+</body>
+</html>
