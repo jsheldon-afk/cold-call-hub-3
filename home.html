@@ -6,9 +6,11 @@
 <title>Seated · Cold Call Hub</title>
 <link rel="stylesheet" href="hub.css">
 <style>
-  .hello { margin-bottom: 26px; }
-  .group { margin-top: 26px; }
-  .group > h2 { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  .hello { margin-bottom: 24px; }
+  .hello h1 { letter-spacing: -.02em; margin: 6px 0 8px; }
+  .hello .lede { color: var(--muted); max-width: 60ch; }
+  .group { margin-top: 32px; }
+  .group > h2 { font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
   a.tile { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 14px; align-items: start; background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 16px; color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
   a.tile:hover, a.tile:focus-visible { border-color: var(--blue); box-shadow: 0 4px 16px rgba(24, 95, 165, .12); outline: none; }
@@ -24,14 +26,20 @@
   .goal .l { font-size: 12.5px; opacity: .85; }
   .goal .sep { width: 1px; align-self: stretch; background: rgba(255,255,255,.3); }
   .goal a { color: #fff; font-size: 13px; margin-left: auto; }
-  .spiff { background: linear-gradient(135deg, #FFF4E5, #FDE7C2); border: 2px solid #E5A43B; border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
-  .spiff .tag { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--orange); }
-  .spiff .amts { display: flex; gap: 26px; flex-wrap: wrap; }
-  .spiff .amt { display: flex; align-items: baseline; gap: 8px; }
-  .spiff .d { font-size: 30px; font-weight: 800; color: var(--green); line-height: 1; }
-  .spiff .r { font-size: 14px; color: var(--text); }
-  .spiff .fine { flex-basis: 100%; font-size: 13px; color: var(--muted); }
-  .spiff .fine a { color: var(--orange); font-weight: 600; }
+  .spiff { background: linear-gradient(135deg, #FFF8EE, #FCEBD2); border: 1px solid #EACF95; border-radius: 14px; padding: 20px 24px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(150, 100, 30, .07); }
+  .spiff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .spiff-col:last-child { padding-left: 28px; border-left: 1px solid #EACF95; }
+  .spiff .tag { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #B5700F; margin-bottom: 14px; }
+  .spiff .amts { display: flex; gap: 32px; flex-wrap: wrap; }
+  .spiff .amt { display: flex; flex-direction: column; gap: 4px; }
+  .spiff .d { font-size: 32px; font-weight: 800; color: var(--green); line-height: 1; letter-spacing: -.01em; }
+  .spiff .r { font-size: 13px; color: var(--text); }
+  .spiff .fine { margin-top: 18px; padding-top: 14px; border-top: 1px solid #EACF95; font-size: 12.5px; color: var(--muted); }
+  .spiff .fine a { color: #B5700F; font-weight: 700; }
+  @media (max-width: 680px) {
+    .spiff-grid { grid-template-columns: 1fr; gap: 0; }
+    .spiff-col:last-child { padding-left: 0; border-left: 0; border-top: 1px solid #EACF95; padding-top: 16px; margin-top: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -63,15 +71,21 @@
   </div>
 
   <div class="spiff" aria-label="SPIFFs running now">
-    <div class="tag">💰 SPIFFs running now</div>
-    <div class="amts">
-      <div class="amt"><div class="d">$50</div><div class="r">per deal at a <b>20%+</b> rate</div></div>
-      <div class="amt"><div class="d">$100</div><div class="r">per deal at a <b>23%+</b> rate</div></div>
-    </div>
-    <div class="amts" style="flex-basis:100%; border-top:1px solid #E5A43B; padding-top:12px; margin-top:4px;">
-      <div class="tag" style="flex-basis:100%; margin-bottom:-2px;">🏅 7K &amp; 10K Club</div>
-      <div class="amt"><div class="d">$150</div><div class="r">per deal at <b>7,000+ GMV</b></div></div>
-      <div class="amt"><div class="d">$350</div><div class="r">per deal at <b>10,000+ GMV</b></div></div>
+    <div class="spiff-grid">
+      <div class="spiff-col">
+        <div class="tag">💰 SPIFFs running now</div>
+        <div class="amts">
+          <div class="amt"><div class="d">$50</div><div class="r">per deal at a <b>20%+</b> rate</div></div>
+          <div class="amt"><div class="d">$100</div><div class="r">per deal at a <b>23%+</b> rate</div></div>
+        </div>
+      </div>
+      <div class="spiff-col">
+        <div class="tag">🏅 7K &amp; 10K Club</div>
+        <div class="amts">
+          <div class="amt"><div class="d">$150</div><div class="r">per deal at <b>7,000+ GMV</b></div></div>
+          <div class="amt"><div class="d">$350</div><div class="r">per deal at <b>10,000+ GMV</b></div></div>
+        </div>
+      </div>
     </div>
     <div class="fine">Rate SPIFFs paid on deals with <b>$3,500+ predicted monthly GMV</b>. Track yours in <a href="https://docs.google.com/spreadsheets/d/1-b_snuiAS4Q7B3gRUdrP2CtAbCojcV4iWFWWLAZpPb0/edit?gid=408486103#gid=408486103" target="_blank" rel="noopener">rep view commissions ↗</a></div>
   </div>
