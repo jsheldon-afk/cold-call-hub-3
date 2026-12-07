@@ -246,6 +246,10 @@
   .obj-item:last-child { border-bottom:none; }
   .obj-q { padding:8px 12px; font-size:12px; font-weight:700; color:var(--orange); background:var(--orange-lt); }
   .obj-a { padding:8px 12px; font-size:12px; color:#333; line-height:1.6; }
+  .obj-filter { display:flex; gap:4px; padding:4px 4px 2px; }
+  .obj-seg { padding:4px 11px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid var(--border); border-radius:999px; background:var(--bg); color:var(--muted); white-space:nowrap; }
+  .obj-seg:hover { border-color:var(--orange); }
+  .obj-seg.active { background:var(--orange-lt); color:var(--orange); border-color:var(--orange); }
 
   /* DISCOVERY */
   .disc-item { border-bottom:0.5px solid var(--border); }
@@ -397,6 +401,7 @@ var current = null;
 var activeNDTab = 'partner';
 var activeTopTab = 'opener';
 var activeObjTab = 'obj0';
+var objAud = 'all'; // objection audience filter: 'all' | 'dm' | 'gk'
 
 var input = document.getElementById('search-input');
 var dd = document.getElementById('dropdown');
@@ -1129,7 +1134,7 @@ function runManual() {
   };
   current = a;
   a.nd = computeND(a);
-  activeNDTab = 'best'; activeTopTab = 'opener'; activeObjTab = 'obj0';
+  activeNDTab = 'best'; activeTopTab = 'opener'; activeObjTab = 'obj0'; objAud = 'all';
   closeManual();
   input.value = a.name;
   document.getElementById('mkt-label').textContent = a.market || '';
@@ -1202,6 +1207,7 @@ function selectProspect(idx) {
   activeNDTab = 'best';
   activeTopTab = 'opener';
   activeObjTab = 'obj0';
+  objAud = 'all';
   dd.style.display = 'none';
   input.value = current.name;
   document.getElementById('mkt-label').textContent = current.market || '';
@@ -1625,6 +1631,11 @@ function render() {
     + "Okay, thanks again!"),
       '', ownerNDNames);
 
+  // VOICEMAIL (shown to everyone) — leave this if the owner/line doesn't pick up.
+  var vmContent = scriptNotice + scriptRow('📳 Voicemail', FS('voicemail',
+      "Hey [Name], it’s [Rep Name] with Seated. I wanted to speak with you about sending some of our diners to {name}. Give me a call back at [Your Number]. Again, that’s [Your Number]. Thanks!"),
+      '', ownerNDNames);
+
   // Gatekeeper Stonewall (shown as an objection tab)
   var gkStonewall = FS('gatekeeper',
     "[They won’t / can’t give you a name, number, or a better time]\n“I hear you — the reason I’m asking is we have guests we’re looking to send to {name} as soon as possible, so I need to get in touch with someone this week to see if this would be a good fit. Is whoever handles this kind of thing going to be in later today or tomorrow?”\n[Push a little here to figure out the best time for a call-back]\n\n[If they say they don’t do partnerships / “we don’t do that” → see the “Don’t do Partnerships” objection tab.]");
@@ -1649,12 +1660,16 @@ function render() {
     { t: "Won’t discount brand", q: "“I don’t do discounts / I don’t want to discount my brand”", a: FS('obj_no_discount', "**Say:** “Seated is NOT a discount — guests pay full price at your restaurant. No coupons, no reduced checks.\n\nThe more they spend, the more they earn back, so it incentivizes higher spend, not lower.\n\nWe work with 15 Michelin-Star restaurants (including 2-star), 70+ Michelin Guide listings, and the country’s top restaurant groups — they wouldn’t partner with us if we cheapened their brand.\n\nOur goal is to attract guests who can and will pay full price — and reward them for discovering you.”") },
     { t: "Used Seated before", q: "“We’ve used Seated before”", a: FS('obj_used_before', "**Say:** “Yeah, I actually see that — we’ve made some big changes since then. We added luxury building and corporate partnerships and significantly increased our volume. Are you open to hearing what’s different? I have time tomorrow — does that work?”") },
     { t: "We’re too busy", q: "“We’re too busy”", a: FS('obj_too_busy', "Totally — you own/manage a restaurant, I’m sure you’re always busy, right?\n\nOf course — but this is really important, and it’s not an advertising call where I’m trying to sell you some sort of monthly subscription and you’re just throwing money away.\n\nI need just 2 minutes of your time, and I think you’ll be really interested in how we’re sending diners to restaurants on slower nights of the week like Mondays and Tuesdays. Sounds fair enough?\n\n[Move back to the script.]") },
-    { t: "What is BILT?", q: "“What is BILT?”", a: FS('obj_what_bilt', "**Say:** “It’s a credit card rewards program built into leases at premium apartment buildings nearby — residents earn points paying rent and redeem them at restaurants close to where they live. {biltSafe} Worth 20 minutes?”") }
+    { t: "What is BILT?", q: "“What is BILT?”", a: FS('obj_what_bilt', "**Say:** “It’s a credit card rewards program built into leases at premium apartment buildings nearby — residents earn points paying rent and redeem them at restaurants close to where they live. {biltSafe} Worth 20 minutes?”") },
+    { t: "Owner’s not in", q: "“The owner isn’t here right now” · Restaurant Line", a: FS('obj_owner_out', "Okay, so it’s really important I get in touch with them. Nationwide we’re working with over 60 million diners, and we were considering adding {name} to that network — but I needed to speak with the owner first.\n\nIf they aren’t there, I can give them a quick call on their cell — what’s that number?\n\n[If they won’t give it:] Totally understand, and I respect that. In that case, can you do me a favor and take a quick message? Can you call or text the owner right away with it?\n\nMy name is [Rep Name], the message is: Availability M–Th, and my number is [Your Number]. Can you read that back so I know you’ve got it?\n\nAnd what’s the owner’s name who’ll be calling me back? Thank you — you’ve been so helpful.") }
   ];
+  // Audience tag per objection (index-aligned): 'dm' = owner/decision-maker, 'gk' = restaurant gatekeeper, 'both'.
+  var OBJ_AUD = ['gk','both','dm','both','both','dm','dm','dm','dm','dm','both','dm','gk'];
   var objTabsHtml = '', objPanelsHtml = '';
   for (var oi = 0; oi < objections.length; oi++) {
     var oid = 'obj' + oi;
-    objTabsHtml += '<div class="panel-tab ' + (activeObjTab === oid ? 'active' : '') + '" data-group="obj" data-tab="' + oid + '" onclick="setPanelTab(\'obj\',\'' + oid + '\')">' + objections[oi].t + '</div>';
+    var oaud = OBJ_AUD[oi] || 'both';
+    objTabsHtml += '<div class="panel-tab ' + (activeObjTab === oid ? 'active' : '') + '" data-group="obj" data-tab="' + oid + '" data-aud="' + oaud + '" onclick="setPanelTab(\'obj\',\'' + oid + '\')">' + objections[oi].t + '</div>';
     objPanelsHtml += '<div class="panel-content ' + (activeObjTab === oid ? 'active' : '') + '" data-group="obj" data-tab="' + oid + '">' + objRow(objections[oi].q, objections[oi].a) + '</div>';
   }
 
@@ -1742,11 +1757,13 @@ function render() {
     + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='ownerbeta'?'active':'') + '" data-group="top" data-tab="ownerbeta" onclick="setPanelTab(\'top\',\'ownerbeta\')">👔 Owner (Beta)</div>' : '')
     + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='restaurantbeta'?'active':'') + '" data-group="top" data-tab="restaurantbeta" onclick="setPanelTab(\'top\',\'restaurantbeta\')">🍽️ Restaurant (Beta)</div>' : '')
     + '<div class="panel-tab ' + (activeTopTab==='close'?'active':'') + '" data-group="top" data-tab="close" onclick="setPanelTab(\'top\',\'close\')">🤝 Close</div>'
+    + '<div class="panel-tab ' + (activeTopTab==='voicemail'?'active':'') + '" data-group="top" data-tab="voicemail" onclick="setPanelTab(\'top\',\'voicemail\')">📳 Voicemail</div>'
     + '</div>'
     + '<div class="panel-content ' + (activeTopTab==='opener'?'active':'') + '" data-group="top" data-tab="opener">' + openerContent + '</div>'
     + (showOwnerBeta ? '<div class="panel-content ' + (activeTopTab==='ownerbeta'?'active':'') + '" data-group="top" data-tab="ownerbeta">' + ownerContent + '</div>' : '')
     + (showOwnerBeta ? '<div class="panel-content ' + (activeTopTab==='restaurantbeta'?'active':'') + '" data-group="top" data-tab="restaurantbeta">' + restaurantContent + '</div>' : '')
     + '<div class="panel-content ' + (activeTopTab==='close'?'active':'') + '" data-group="top" data-tab="close">' + closeContent + '</div>'
+    + '<div class="panel-content ' + (activeTopTab==='voicemail'?'active':'') + '" data-group="top" data-tab="voicemail">' + vmContent + '</div>'
     + '</div>'
     + groupCard;
 
@@ -1779,6 +1796,11 @@ function render() {
     + '</div>'
     + '<div class="card" style="margin-top:12px">'
     + '<div class="card-header">🛡 Objection Handling</div>'
+    + '<div class="obj-filter">'
+    +   '<span class="obj-seg ' + (objAud==='all'?'active':'') + '" data-aud="all" onclick="setObjAud(\'all\')">All</span>'
+    +   '<span class="obj-seg ' + (objAud==='dm'?'active':'') + '" data-aud="dm" onclick="setObjAud(\'dm\')">👔 DM</span>'
+    +   '<span class="obj-seg ' + (objAud==='gk'?'active':'') + '" data-aud="gk" onclick="setObjAud(\'gk\')">🍽️ Restaurant</span>'
+    + '</div>'
     + '<div class="panel-tabs" style="flex-wrap:wrap">' + objTabsHtml + '</div>'
     + objPanelsHtml
     + '</div>'
@@ -1819,11 +1841,37 @@ function setPanelTab(group, tab) {
   for (var j = 0; j < panels.length; j++) {
     panels[j].classList.toggle('active', panels[j].getAttribute('data-tab') === tab);
   }
+  // Flip the Objection Handling list to match the script tab the rep is on.
+  if (group === 'top') {
+    if (tab === 'ownerbeta') setObjAud('dm');
+    else if (tab === 'restaurantbeta') setObjAud('gk');
+    else setObjAud('all');
+  }
+}
+
+// Filter the objection tabs by audience: 'all' | 'dm' (owner/decision-maker) | 'gk' (restaurant gatekeeper).
+function setObjAud(aud) {
+  objAud = aud;
+  var segs = document.querySelectorAll('.obj-seg');
+  for (var s = 0; s < segs.length; s++) segs[s].classList.toggle('active', segs[s].getAttribute('data-aud') === aud);
+  var tabs = document.querySelectorAll('.panel-tab[data-group="obj"]');
+  var firstVisible = null, activeVisible = false;
+  for (var i = 0; i < tabs.length; i++) {
+    var ta = tabs[i].getAttribute('data-aud') || 'both';
+    var show = (aud === 'all') || (ta === 'both') || (ta === aud);
+    tabs[i].style.display = show ? '' : 'none';
+    if (show) {
+      if (!firstVisible) firstVisible = tabs[i].getAttribute('data-tab');
+      if (tabs[i].classList.contains('active')) activeVisible = true;
+    }
+  }
+  if (!activeVisible && firstVisible) setPanelTab('obj', firstVisible);
 }
 
 window.selectProspect = selectProspect;
 window.setNDTab = setNDTab;
 window.setPanelTab = setPanelTab;
+window.setObjAud = setObjAud;
 
 }); // end DOMContentLoaded
 </script>
