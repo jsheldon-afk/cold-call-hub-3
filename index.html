@@ -1499,12 +1499,30 @@ function render() {
     ? ndFill(SG('owner_nd_one', "So for example — have you heard of {p1}, pretty close to you?\n\nOkay, cool — we’re actively sending them diners today, and we’re looking to add more restaurants to the network. A few others we’re working with in the area include {lookalikes} and {bestNd}.\n\nI’m curious — does that sound like the kind of crowd you’d want?\n\nVery cool — that’s what we thought too."))
     : ndFill(SG('owner_nd_none', "We’re already connected with {lookalikes} and plenty of other great restaurants in and around {city}, and we’re actively looking to add more to the network — which is why I wanted to reach out to you directly."));
 
-  // V.3 owner namedropper + problem passage — verbatim doc structure, real names where available.
-  var ndOwnerV3 = (best.length >= 2)
-    ? ndFill("I am sure you are familiar with {p1} and {p2} — they’re pretty close to you, right?\n\nGreat — so we actually partner with them.\n\nBut we have a bit of a problem… we have more diners looking for great places to eat than we have restaurants to recommend.\n\nSome other restaurants we’re working with in the area include {lookalikes} and {bestNd}.")
-    : (best.length === 1)
-    ? ndFill("I am sure you are familiar with {p1} — pretty close to you, right?\n\nGreat — so we actually partner with them.\n\nBut we have a bit of a problem… we have more diners looking for great places to eat than we have restaurants to recommend.\n\nSome other restaurants we’re working with in the area include {lookalikes} and {bestNd}.")
-    : ndFill("But we have a bit of a problem… we have more diners looking for great places to eat than we have restaurants to recommend.\n\nWe’re already connected with {lookalikes} and plenty of other great restaurants in and around {city}, and we’re actively looking to add more to the network.");
+  // V.3 owner namedropper + problem passage — verbatim doc structure, scaled to how
+  // many REAL names we actually have so thin markets never overclaim local density.
+  var haveLA = laSrc.length > 0;          // at least one real look-alike / famous local name
+  var haveBest = bestPool.length > 0;     // a second distinct marquee name beyond the look-alikes
+  var ndPieces = [];
+  if (best.length >= 2) {
+    ndPieces.push(ndFill("I am sure you are familiar with {p1} and {p2} — they’re pretty close to you, right?"));
+    ndPieces.push("Great — so we actually partner with them.");
+  } else if (best.length === 1) {
+    ndPieces.push(ndFill("I am sure you are familiar with {p1} — pretty close to you, right?"));
+    ndPieces.push("Great — so we actually partner with them.");
+  }
+  ndPieces.push("But we have a bit of a problem… we have more diners looking for great places to eat than we have restaurants to recommend.");
+  if (best.length >= 1) {
+    // We already dropped real nearby partners — only add more names if they’re genuinely real.
+    if (haveLA && haveBest) ndPieces.push(ndFill("Some other restaurants we’re working with in the area include {lookalikes} and {bestNd}."));
+    else if (haveLA) ndPieces.push(ndFill("A couple of others we’re working with nearby include {lookalikes}."));
+    // else: no extra real names — say nothing rather than overclaim.
+  } else {
+    // No real nearby partners at all — don’t imply a dense local roster.
+    if (haveLA) ndPieces.push(ndFill("We’re already working with spots like {lookalikes} in the {city} area, and we’re actively expanding our network here — which is exactly why I wanted to reach out to you directly."));
+    else ndPieces.push(ndFill("We’re actively expanding our restaurant network in and around {city}, and we’re looking to add standout spots like yours — which is exactly why I wanted to reach out directly."));
+  }
+  var ndOwnerV3 = ndPieces.join("\n\n");
 
   var V = { name: p.name, nbhd: nbhd, p1: fb1, p2: fb2, dinOne: dinOne, restCount: restCount,
             biltSafe: biltSafe, dinPhrase: dinPhrase, accolPhrase: accolPhrase,
