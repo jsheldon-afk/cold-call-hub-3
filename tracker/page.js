@@ -309,9 +309,9 @@
   };
   dash.draw('teamboard', (tb) => {
     const rows = ok('reps'), P = period(), m = teamPick();
-    if (!rows || !P) return waitOrFail(tb, 'reps', 9);
+    if (!rows || !P) return waitOrFail(tb, 'reps', 8);
     const mine = rows.filter((r) => r.manager === m);
-    if (!mine.length) return emptyRow(tb, 9, 'No account executives on this team this month.');
+    if (!mine.length) return emptyRow(tb, 8, 'No account executives on this team this month.');
     tb.replaceChildren(...mine.slice().sort((a, b) => b.pctPoints - a.pctPoints).map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.name;
       tr.append(nameCell(r, `${LEVEL(r.ramp)} · ramp ${num(r.ramp, 2)}`), cell(fmt('sold', r.sold), 'n'), cell(fmt('goal', r.goal), 'n'), barCell(r.pctGoal, P.pctThrough), pillCell(r.pacing),
@@ -384,16 +384,22 @@
     if (failed(id)) emptyRow(tbody, cols, 'This table didn’t load.'); else tbody.replaceChildren();
   }
 
-  // Streak and days since last sale, from rep_pay, for the leaderboards
+  // One combined column: a live sale streak (🔥 only at 3+ days), otherwise days since the last sale.
   function streakCells(name) {
     const d = ok('rep_pay'), p = d && d.find((x) => x.name === name);
-    if (!p) return [cell('—', 'n'), cell('—', 'n')];
+    if (!p) return [cell('—', 'n')];
     const w = 'name=' + enc(name);
-    const a = document.createElement('td'); a.className = 'n';
-    a.append(span('rep_pay', 'currentStreak', w, p.currentStreak ? '🔥 ' + p.currentStreak : '0', p.currentStreak >= 3 ? 'st-strong' : ''));
-    const b = document.createElement('td'); b.className = 'n';
-    b.append(span('rep_pay', 'daysSinceSale', w, num(p.daysSinceSale, 0), p.daysSinceSale >= 5 ? 'st-bad' : p.daysSinceSale >= 3 ? 'st-warn' : ''));
-    return [a, b];
+    const td = document.createElement('td'); td.className = 'n';
+    const cs = p.currentStreak || 0;
+    if (cs >= 1) {
+      const txt = (cs >= 3 ? '🔥 ' : '') + cs + 'd';
+      td.append(span('rep_pay', 'currentStreak', w, txt, cs >= 3 ? 'st-strong' : ''));
+    } else {
+      const ds = p.daysSinceSale || 0;
+      const txt = ds > 0 ? ds + 'd since' : '—';
+      td.append(span('rep_pay', 'daysSinceSale', w, txt, ds >= 5 ? 'st-bad' : ds >= 3 ? 'st-warn' : ''));
+    }
+    return [td];
   }
   // The picked rep's SPIFFs, streaks and lulls
   const payFor = () => { const d = ok('rep_pay'), n = chosen(); return d && d.find((x) => x.name === n); };
@@ -419,8 +425,8 @@
 
   dash.draw('board', (tb) => {
     const rows = ok('reps'), P = period();
-    if (!rows || !P) return waitOrFail(tb, 'reps', 9);
-    if (!rows.length) return emptyRow(tb, 9, 'No account executives on this month’s roster yet.');
+    if (!rows || !P) return waitOrFail(tb, 'reps', 8);
+    if (!rows.length) return emptyRow(tb, 8, 'No account executives on this month’s roster yet.');
     const pick = chosen(), out = [];
     let level = null;
     rows.forEach((r) => {
@@ -428,7 +434,7 @@
       if (lv !== level) {
         level = lv;
         const g = document.createElement('tr'); g.className = 'st-group';
-        const td = cell(lv); td.colSpan = 9; g.append(td); out.push(g);
+        const td = cell(lv); td.colSpan = 8; g.append(td); out.push(g);
       }
       const tr = document.createElement('tr'); tr.dataset.key = r.name;
       if (r.name === pick || (teamPick() && r.manager === teamPick())) tr.className = 'st-mine';
