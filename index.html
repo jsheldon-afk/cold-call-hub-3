@@ -321,6 +321,7 @@
     <span id="user-email" style="font-size:11px; color:var(--muted);"></span>
     <a href="home.html" class="signout-btn" style="text-decoration:none;" title="Hub home: My day, How it works, Collateral Builder, 1:1 tracker">🏠 Home</a>
     <a href="partners.html" id="pi-top" target="_blank" rel="noopener" class="signout-btn" style="text-decoration:none;" title="Partner revenue, take rates, demo briefs and market intelligence">📊 Market Intelligence</a>
+    <a href="collateral.html" id="ccb-top" target="_blank" rel="noopener" class="signout-btn" style="text-decoration:none;" title="Open the Collateral Builder filled in with this restaurant">✉️ Build Collateral</a>
     <button id="manual-btn" class="signout-btn" style="display:none;" onclick="openManual()">✏️ Not in list?</button>
     <button id="export-csv-btn" class="signout-btn" style="display:none;" onclick="exportUrlsCsv()">⬇ Export URLs CSV</button>
     <button id="signout-btn" class="signout-btn" style="display:none;" onclick="signOut()">Sign out</button>
@@ -1706,6 +1707,8 @@ function render() {
   }));
   var piTop = document.getElementById('pi-top');
   if (piTop) { piTop.href = piHref; piTop.title = 'Open Market Intelligence for ' + (p.name || 'this prospect'); }
+  var ccbTop = document.getElementById('ccb-top');
+  if (ccbTop) { ccbTop.href = ccbHref; ccbTop.title = 'Open the Collateral Builder filled in with ' + (p.name || 'this restaurant'); }
 
   // Awards callout — accolades the prospect has earned (credibility / opener fuel)
   var awardsHtml = '';
@@ -1746,8 +1749,6 @@ function render() {
     +   '<a class="ri-gzip" href="' + gzipHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP for its info tile">🔎 Google + ZIP</a>'
     +   '<a class="ri-gzip" href="' + ownerHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP + owner to find the owner">👤 Find owner</a>'
     +   (erbHref ? '<a class="ri-gzip" href="' + erbHref + '" target="_blank" rel="noopener" title="Open this restaurant&#39;s live reservation page (Salesforce ERB_URL)">📅 Reserve</a>' : '')
-    +   '<a class="ri-gzip" href="' + ccbHref + '" target="_blank" rel="noopener" title="Open the Collateral Builder filled in with this restaurant">✉️ Build collateral</a>'
-    +   '<a class="ri-gzip" href="' + piHref + '" target="_blank" rel="noopener" title="Open Market Intelligence for this prospect: similar partners, what they earn, nearby namedroppers">📊 Market intelligence</a>'
     + '</div>'
     + (p.manual ? '<div class="mkt-compact" style="color:var(--orange);background:var(--orange-lt);margin-top:8px;">✏️ Manual match · ZIP ' + esc(p.zip) + (p.market ? ' · ' + esc(p.market) : '') + ' — namedroppers & distances are approximate for the area.</div>' : '')
     + '<div class="ri-chips">'
