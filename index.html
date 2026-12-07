@@ -289,6 +289,7 @@
   .m-btn.primary { background:var(--blue); color:var(--white); border-color:var(--blue); }
   #m-error { display:none; background:#FCEBEB; color:#A32D2D; border-radius:6px; padding:8px 12px; font-size:12px; margin-top:4px; line-height:1.5; }
 </style>
+<script src="erb.js"></script>
 </head>
 <body class="locked">
 
@@ -1663,6 +1664,7 @@ function render() {
   var gzipHref = 'https://www.google.com/search?q=' + encodeURIComponent((p.name || '') + (p.zip ? ' ' + p.zip : (p.market ? ' ' + p.market : '')));
   var gzipLink = '<a class="chip chip-glink" href="' + gzipHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP for its info tile">🔎 G/ZIP</a>';
   var ownerHref = 'https://www.google.com/search?q=' + encodeURIComponent((p.name || '') + (p.zip ? ' ' + p.zip : (p.market ? ' ' + p.market : '')) + ' owner');
+  var erbHref = (window.ERB_MAP && p.id && window.ERB_MAP[p.id]) ? window.ERB_MAP[p.id] : '';
   // Collateral Builder hand-off: everything the builder needs rides in the link's #hash (never sent to a server).
   var ccbND = [], ccbSeen = {};
   (nd.best || []).concat(nd.nearest || []).forEach(function(x) { var n = x && x.name; if (n && !ccbSeen[n] && ccbND.length < 3) { ccbSeen[n] = 1; ccbND.push(n); } });
@@ -1718,6 +1720,7 @@ function render() {
     +   (gInfo ? '<span class="ri-grp">🏢 Part of <b>' + esc(gInfo.name) + '</b></span>' : '')
     +   '<a class="ri-gzip" href="' + gzipHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP for its info tile">🔎 Google + ZIP</a>'
     +   '<a class="ri-gzip" href="' + ownerHref + '" target="_blank" rel="noopener" title="Google this restaurant + ZIP + owner to find the owner">👤 Find owner</a>'
+    +   (erbHref ? '<a class="ri-gzip" href="' + erbHref + '" target="_blank" rel="noopener" title="Open this restaurant&#39;s live reservation page (Salesforce ERB_URL)">📅 Reserve</a>' : '')
     +   '<a class="ri-gzip" href="' + ccbHref + '" target="_blank" rel="noopener" title="Open the Collateral Builder filled in with this restaurant">✉️ Build collateral</a>'
     +   '<a class="ri-gzip" href="' + piHref + '" target="_blank" rel="noopener" title="Open Market Intelligence for this prospect: similar partners, what they earn, nearby namedroppers">📊 Market intelligence</a>'
     + '</div>'
