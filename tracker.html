@@ -71,6 +71,9 @@
 .st-svg .st-rule{stroke:var(--cds-chart-axis)}
 .st-svg .st-endlabel{font-size:12px;fill:var(--cds-text-secondary);font-family:var(--font-anthropic-sans)}
 .st-svg .st-strong{font-weight:700;fill:var(--color-fg)}
+.st-wf{margin-top:12px}
+.st-svg .st-wflabel{font-size:10.5px;fill:var(--cds-text-secondary);font-family:var(--font-anthropic-sans)}
+.st-svg .st-wfconn{stroke:var(--cds-chart-axis);stroke-width:1;stroke-dasharray:2 2;opacity:.6}
 .st-tip{position:absolute;z-index:2;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.4;min-width:130px}
 .st-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cds-gap-lg)}
 .st-scroll{overflow-x:auto;margin:0 calc(-1 * var(--cds-pad-sm))}
@@ -285,6 +288,7 @@
         <li><b data-draw="megap" data-k="gapMonth">—</b><span>Month bonuses (take rate kicker, weekly pacing)</span></li>
         <li><b data-draw="megap" data-k="gapAdj">—</b><span>Manager adjustments</span></li>
       </ul>
+      <div class="st-wf" data-draw="mewaterfall"></div>
     </div>
 
     <h3>How your points add up</h3>
