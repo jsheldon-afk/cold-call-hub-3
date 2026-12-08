@@ -175,10 +175,18 @@
     var s = sheet && sheet.status && sheet.status[0];
     if (!s) { el.textContent = sheet ? 'Waiting for the first Salesforce refresh.' : 'Loading…'; el.className = 'tr-status'; return; }
     var mins = Math.max(0, Math.round((Date.now() - new Date(s.updatedAt).getTime()) / 60000));
-    var stale = !isFinite(mins) || mins > 45;
-    el.textContent = 'Salesforce numbers as of ' + (isFinite(mins) ? (mins < 1 ? 'just now' : mins + ' minute' + (mins === 1 ? '' : 's') + ' ago') : 'unknown') +
-      (s.state === 'error' ? ' · the last refresh failed, so these may be out of date' : stale ? ' · refreshes run every 15 minutes' : '');
-    el.className = 'tr-status' + (s.state === 'error' || stale ? ' st-warn' : '');
+    var hrs = Math.round(mins / 60);
+    var ageTxt = !isFinite(mins) ? 'an unknown time'
+      : mins < 1 ? 'just now'
+      : mins < 90 ? mins + ' minute' + (mins === 1 ? '' : 's') + ' ago'
+      : hrs + ' hour' + (hrs === 1 ? '' : 's') + ' ago';
+    var stale = !isFinite(mins) || mins > 45;   // a 15-min refresh is overdue
+    var paused = !isFinite(mins) || mins > 60;  // past this it has clearly skipped — flag it loudly
+    var tail = s.state === 'error' ? ' · the last refresh failed, so these may be out of date'
+      : paused ? ' · ⚠️ refresh looks paused — these numbers are stale'
+      : stale ? ' · refreshes run every 15 minutes' : '';
+    el.textContent = 'Salesforce numbers as of ' + ageTxt + tail;
+    el.className = 'tr-status' + (s.state === 'error' || paused ? ' st-bad' : stale ? ' st-warn' : '');
   }
 
   // Start once the hub's sign-in gate lets the person in.
