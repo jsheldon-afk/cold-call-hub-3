@@ -123,8 +123,8 @@
   <div class="loop">
     <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Reads yesterday</b><span>Every Nooks disposition you logged, plus the callback reminders on your calendar.</span></div>
     <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Updates Salesforce</b><span>Moves contacts through their cadence, ends finished ones, temp rejects accounts that are done, refills your book.</span></div>
-    <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Builds your lists</b><span>One mobile list and one restaurant list in Nooks, in order.</span></div>
-    <div class="step"><span class="tag you">You</span><span class="t">All day</span><b>Dial in Nooks</b><span>Work each list top to bottom by Call Priority. Work callbacks at the time you set.</span></div>
+    <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Builds your list</b><span>One list in Nooks, sorted by account: each account's mobile and restaurant line sit together.</span></div>
+    <div class="step"><span class="tag you">You</span><span class="t">All day</span><b>Dial in Nooks</b><span>Work the list top to bottom by Call Priority and refresh it at each calling block. Work callbacks at the time you set.</span></div>
     <div class="step"><span class="tag you">You</span><span class="t">Every call</span><b>Log it</b><span>Pick the right disposition and set a Nooks reminder for every callback. Meez reads it tomorrow.</span></div>
   </div>
   <div class="callout ok"><p><b>Meez only knows what you log.</b> A call with the wrong disposition, or a callback with no Nooks reminder, is invisible to it. If it isn't logged, Meez will call that contact again as if nothing happened.</p></div>
@@ -133,6 +133,7 @@
 <section id="lists">
   <p class="eyebrow">Your lists</p>
   <h2>What's waiting for you in Nooks</h2>
+  <p>One list, <b>My Prospecting Cadence</b>, sorted by account. An account's owner mobile and restaurant line sit next to each other with the same place in line, so you call the whole account in one go.</p>
   <div class="grid2">
     <div class="card"><h3>How many calls</h3>
       <p class="big">200 <small>a day, Tuesday to Friday</small></p>
@@ -141,27 +142,38 @@
           <li>The daily goal is <b>120 cold dials and 10 callbacks</b>. Meez loads more than that so you never run out.</li></ul></div>
     <div class="card"><h3>What order</h3>
       <ul><li>A mobile a gatekeeper just gave you, first.</li>
-          <li>Contacts already partway through their cadence, before brand-new ones.</li>
+          <li>Accounts already partway through their cadence, before brand-new ones.</li>
           <li>Then the most overdue, the most tries made, and the highest predicted revenue.</li>
           <li>About 70% of your list is in your home time zone.</li></ul>
       <p class="small muted">Sort by <b>Call Priority</b> in Nooks and go top to bottom.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:12px;">
+    <div class="card"><h3>Restaurant lines only show when they can pick up</h3>
+      <ul><li>A restaurant line is on the list from <b>1 hour before the restaurant opens until it closes</b>, in the restaurant's time zone. Before that it drops off; refresh the list and it comes back.</li>
+          <li>Mobiles are always on the list.</li>
+          <li>If Salesforce doesn't have the restaurant's opening hours, its line shows all day.</li></ul></div>
+    <div class="card"><h3>Calling blocks</h3>
+      <ul><li><b>Mobile-only blocks:</b> filter the list to <b>Call Channel = Mobile</b>.</li>
+          <li><b>Mobile + restaurant blocks:</b> take the filter off and call each account's mobile, then its restaurant line.</li>
+          <li><b>Refresh the list at the start of every block.</b> Anything you already called today, and any account where you reached the owner, drops off.</li></ul></div>
   </div>
 </section>
 
 <section id="cadence">
   <p class="eyebrow">Cadence timing</p>
   <h2>When each call happens</h2>
-  <p>Every account gets up to <b>2 owner mobiles</b> and <b>1 restaurant line</b> per round. Meez schedules every try for you; you don't track the days.</p>
+  <p>Every account gets up to <b>2 owner mobiles</b> and <b>1 restaurant line</b> per round, and <b>they're always called on the same day</b>. Meez schedules every try for you; you don't track the days.</p>
   <div class="cal-wrap">
-    <div class="cal" role="img" aria-label="Mobile tries on workdays 1, 2, 4, 5, 7 and 8. Restaurant line tries on workdays 1, 3, 5 and 7.">
+    <div class="cal" role="img" aria-label="Mobile and restaurant line tries together on workdays 1, 3, 5 and 7.">
       <span></span><span class="h">Day 1</span><span class="h">2</span><span class="h">3</span><span class="h">4</span><span class="h">5</span><span class="h">6</span><span class="h">7</span><span class="h">8</span><span class="h">9</span><span class="h">10</span>
-      <span class="lbl">Owner mobile</span><span class="d m">1</span><span class="d m">2</span><span class="d"></span><span class="d m">3</span><span class="d m">4</span><span class="d"></span><span class="d m">5</span><span class="d m">6</span><span class="d"></span><span class="d"></span>
+      <span class="lbl">Owner mobile</span><span class="d m">1</span><span class="d"></span><span class="d m">2</span><span class="d"></span><span class="d m">3</span><span class="d"></span><span class="d m">4</span><span class="d"></span><span class="d"></span><span class="d"></span>
       <span class="lbl">Restaurant line</span><span class="d r">1</span><span class="d"></span><span class="d r">2</span><span class="d"></span><span class="d r">3</span><span class="d"></span><span class="d r">4</span><span class="d"></span><span class="d"></span><span class="d"></span>
     </div>
   </div>
   <ul class="plain">
-    <li><b>Owner mobile:</b> 6 tries on workdays 1, 2, 4, 5, 7 and 8, so the owner gets a call on every weekday.</li>
-    <li><b>Restaurant line:</b> 4 tries, every other workday, and only on days the restaurant is open.</li>
+    <li><b>4 tries each</b> for the owner mobile and the restaurant line, on workdays 1, 3, 5 and 7, on the same days.</li>
+    <li><b>Closed today?</b> When the restaurant is closed, the whole account waits for its next open day, mobile included.</li>
+    <li><b>Hours that never fit your day?</b> An account whose restaurant is never open during your calling hours (say, a West Coast dinner spot for an East Coast rep) moves to a rep whose day fits.</li>
     <li>Days are workdays. Weekends and holidays are skipped. If a call is missed, the next try counts from the day it was actually made, so no try is skipped.</li>
     <li><b>Groups:</b> a group bigger than 3 locations is called on owner mobiles only, never the restaurant line. Each rep has a group-size limit, and no group over 10 locations is called.</li>
   </ul>
@@ -187,9 +199,9 @@
   <p>A callback is worth about three cold dials. Meez finds callbacks from the <b>Nooks reminders</b> on your calendar, so every “call me back” needs a reminder in Nooks with the date and time.</p>
   <div class="grid2">
     <div class="card"><h3>What Meez does with a callback</h3>
-      <ul><li>The contact leaves its cadence and becomes a <span class="chip cb">Callback</span>, due on your reminder date.</li>
+      <ul><li>The contact leaves its cadence and becomes a <span class="chip cb">Callback</span>, due on your reminder date. <b>The rest of the account's cadence ends too</b>: you work the account from the callback, not the list.</li>
           <li>Callbacks aren't on your Nooks lists: you call them at the time on the reminder.</li>
-          <li>Reached the owner but set no reminder? You'll get a calendar invite from James with a time to call them back.</li>
+          <li>Reached the owner but set no reminder? You'll get a calendar invite from James to call them back, and another every workday it's still missed.</li>
           <li>An account with a callback ahead of it is never temp rejected or taken out of your book.</li></ul></div>
     <div class="card"><h3>What you do</h3>
       <ul><li>Set the Nooks reminder before you hang up.</li>
@@ -259,9 +271,11 @@
   <p class="eyebrow">Questions</p>
   <h2>Common questions</h2>
   <details class="faq"><summary>Why isn't a contact on my list today?</summary>
-    <p>Usually one of these: its next try isn't due yet; it was due but your list was already full (it keeps its date and waits for room); the restaurant is closed today; the same phone number is already on someone's list; the contact finished its tries, was marked Bad Mobile or Do Not Call; or the account moved to an opp or left your book.</p></details>
+    <p>Usually one of these: its next try isn't due yet; it's a restaurant line outside its calling window; you already called it today or reached the owner (refresh the list); it was due but your list was already full (it keeps its date and waits for room); the restaurant is closed today; the same phone number is already on someone's list; the contact finished its tries, was marked Bad Mobile or Do Not Call; or the account moved to an opp or left your book.</p></details>
   <details class="faq"><summary>I reached the owner. Why is the restaurant line still on my list?</summary>
-    <p>An owner callback only takes that contact out of its cadence. The account's other contacts keep going until there's a meeting, a no, or the round finishes.</p></details>
+    <p>Refresh the list. Once a call with the owner is logged, the whole account drops off the list within a few seconds for the rest of the day. From the next morning the account's other contacts are out of the cadence and you work it from the callback.</p></details>
+  <details class="faq"><summary>Why did a restaurant line disappear from my list?</summary>
+    <p>It's outside its calling window: more than an hour before the restaurant opens, or after it closes. Refresh later in the day and it comes back. If the restaurant is closed today, the whole account waits for the next open day.</p></details>
   <details class="faq"><summary>A gatekeeper gave me the owner's cell. What now?</summary>
     <p>Add the mobile to the account in Salesforce as a Decisionmaker contact (or edit the existing contact), and log <code>PR – GK Got DM Mobile</code>. Next morning that mobile starts its cadence at the top of your mobile list and the restaurant line stops. If no mobile was added, the restaurant line keeps going.</p></details>
   <details class="faq"><summary>When do I use End Cadence?</summary>
@@ -270,7 +284,7 @@
     <p>Tell your manager or James in Slack with the restaurant name. Meez runs once a morning, so a fix shows up the next day.</p></details>
 </section>
 
-<footer>Based on Meez's settings as of Dec 2, 2026. If how Meez works changes, this page changes with it.</footer>
+<footer>Based on Meez's settings as of Dec 9, 2026. If how Meez works changes, this page changes with it.</footer>
 </div>
 </div>
 </main>
@@ -289,15 +303,16 @@
     gk: { label: "Gatekeeper / staff", items: [
       { q: "Got nothing useful", d: "PR – GK No Info Obtained", meez: ["Counts as a try. The account is marked as having reached a gatekeeper."], you: ["Nothing else."] },
       { q: "Left a message for the owner", d: "PR – GK Left Message", meez: ["Counts as a try."], you: ["Nothing else."] },
-      { q: "Got a time to call back for the owner", d: "PR – GK Got Callback Time", meez: ["Counts as a try.", "Becomes a callback on the date of your Nooks reminder."], you: ["Set a Nooks reminder for that time before you hang up."] },
+      { q: "Got a time to call back for the owner", d: "PR – GK Got Callback Time", meez: ["Becomes a callback on the date of your Nooks reminder.", "The rest of the account's cadence ends: you work it from the callback."], you: ["Set a Nooks reminder for that time before you hang up."] },
+      { q: "Got the owner's email", d: "PR – GK Got DM Email", meez: ["Counts as a try. The restaurant line stays in its cadence."], you: ["Add the email to the owner's contact in Salesforce and send them a short intro."] },
       { q: "Got the owner's mobile number", d: "PR – GK Got DM Mobile", meez: ["Next morning the mobile starts its cadence at #1 on your mobile list.", "The restaurant line stops, because it did its job.", "If no mobile was added to Salesforce, the restaurant line keeps going."], you: ["Add the mobile in Salesforce as a contact on the account with Contact Role = Decisionmaker (or edit the existing contact)."] },
       { q: "They told you the restaurant closed for good", d: "PR – Business Closed", meez: ["The account goes to Does Not Qualify (Business Closed) and back to the pool."], you: ["Nothing else."] }
     ]},
     owner: { label: "Owner / decision maker", items: [
-      { q: "Booked a meeting", d: "PR – DM Booked Meeting", meez: ["The whole account leaves prospecting and stays yours.", "DM Connect is checked on the contact and the account."], you: ["Book the demo in Salesforce.", "From here you run the account with Next Call Date."] },
-      { q: "Asked you to call back or send info", d: "PR – DM Callback / Send Info", meez: ["This contact becomes a callback on your reminder date.", "DM Connect is checked. The account's other contacts keep their cadence.", "The account stays in your book while the callback is open."], you: ["Set a Nooks reminder for the time you agreed.", "Send the info if they asked for it.", "If it ends without a demo, temp reject the account yourself with the reason that fits."] },
-      { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["This contact becomes a callback. The account is not temp rejected.", "DM Connect is checked."], you: ["Set a Nooks reminder for a better time to try them again.", "If it ends without a demo, temp reject the account yourself with the reason that fits."] },
-      { q: "Said no", d: "PR – DM Not Interested", meez: ["Next morning the account is temp rejected: DM Connect, Not Interested.", "It goes to the Chilling Pool for 90 days."], you: ["Don't temp reject it yourself. Meez does it."] },
+      { q: "Booked a meeting", d: "PR – DM Booked Meeting", meez: ["The whole account drops off your list, leaves prospecting and stays yours.", "DM Connect is checked on the contact and the account."], you: ["Book the demo in Salesforce.", "From here you run the account with Next Call Date."] },
+      { q: "Asked you to call back or send info", d: "PR – DM Callback / Send Info", meez: ["The whole account drops off your list for the rest of today.", "This contact becomes a callback on your reminder date. The account's other contacts end their cadence.", "DM Connect is checked. The account stays in your book while the callback is open."], you: ["Set a Nooks reminder for the time you agreed.", "Send the info if they asked for it.", "If it ends without a demo, temp reject the account yourself with the reason that fits."] },
+      { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["The whole account drops off your list for today and leaves the cadence. It is not temp rejected.", "This contact becomes a callback. DM Connect is checked."], you: ["Set a Nooks reminder for a better time, and come back with a different angle than your opener.", "If it ends without a demo, temp reject the account yourself with the reason that fits."] },
+      { q: "Said no", d: "PR – DM Not Interested", meez: ["The whole account drops off your list for today.", "Next morning it's temp rejected: DM Connect, Not Interested, and goes to the Chilling Pool for 90 days."], you: ["Don't temp reject it yourself. Meez does it."] },
       { q: "Too big for us (mid-market, enterprise)", d: "End Cadence – Not a Fit", meez: ["Every contact on the account stops. Meez doesn't temp reject or release it."], you: ["Temp reject or disqualify the account yourself."] },
       { q: "Shouldn't be called for another reason", d: "End Cadence – Other", meez: ["Every contact on the account stops, and the account is flagged for James."], you: ["Leave a Salesforce note saying why.", "Temp reject or disqualify the account yourself."] }
     ]},
