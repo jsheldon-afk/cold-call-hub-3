@@ -162,6 +162,79 @@
     bar(el, c.pctGoal, P.pctThrough);
   });
 
+  // ---- Morning report: the prior selling day's snapshot ----
+  dash.draw('morning', (el) => {
+    const rows = ok('morning'), P = period();
+    if (!rows || !rows.length || !P) {
+      el.replaceChildren();
+      if (failed('morning') || failed('sales')) { const p = document.createElement('p'); p.className = 'st-sub'; p.textContent = 'The morning report didn’t load.'; el.append(p); }
+      return;
+    }
+    const m = rows[0];
+    const h3 = (t) => { const e = document.createElement('h3'); e.textContent = t; e.style.marginTop = '0'; return e; };
+    const listBlock = (title, items, empty) => {
+      const d = document.createElement('div');
+      const p = document.createElement('p'); p.className = 'st-sub';
+      p.textContent = items.length ? items.join('   ·   ') : empty;
+      d.append(h3(title), p); return d;
+    };
+    const tableBlock = (title, heads, body, empty, numCols) => {
+      const d = document.createElement('div'); d.append(h3(title));
+      const scroll = document.createElement('div'); scroll.className = 'st-scroll';
+      const tbl = document.createElement('table'); tbl.className = 'st-table';
+      const thead = document.createElement('thead'), htr = document.createElement('tr');
+      heads.forEach((hn, i) => { const th = document.createElement('th'); th.textContent = hn; if (numCols && numCols[i]) th.className = 'n'; htr.append(th); });
+      thead.append(htr);
+      const tbody = document.createElement('tbody');
+      if (!body.length) { const tr = document.createElement('tr'); const td = cell(empty, 'st-empty'); td.colSpan = heads.length; tr.append(td); tbody.append(tr); }
+      else body.forEach((r) => { const tr = document.createElement('tr'); r.forEach((v, i) => tr.append(cell(String(v), numCols && numCols[i] ? 'n' : ''))); tbody.append(tr); });
+      tbl.append(thead, tbody); scroll.append(tbl); d.append(scroll); return d;
+    };
+
+    const frag = document.createDocumentFragment();
+
+    const big = document.createElement('div'); big.className = 'st-big';
+    big.append(Object.assign(document.createElement('span'), {className: 'st-num-md', textContent: num(m.yestCount, 0)}),
+      Object.assign(document.createElement('span'), {className: 'st-of', textContent: `restaurants sold ${date(m.yDate)} (prior selling day)`}));
+    frag.append(big);
+
+    const stats = document.createElement('div'); stats.className = 'st-stats';
+    const tile = (b, cap, cls) => { const d = document.createElement('div'); d.className = 'st-stat'; const bb = document.createElement('b'); bb.textContent = b; if (cls) bb.className = cls; const s = document.createElement('span'); s.className = 'st-cap'; s.textContent = cap; d.append(bb, s); return d; };
+    const vs = (m.vsGtd > 0 ? '+' : '') + num(Math.round(m.vsGtd), 0);
+    stats.append(
+      tile(`${num(m.sold, 0)} / ${num(m.goal, 0)}`, 'Org restaurant count · month to date'),
+      tile(vs, `vs GTD (${num(Math.round(m.gtd), 0)} by today)`, m.vsGtd >= -1e-9 ? 'st-ok' : 'st-bad'),
+      tile(money(m.gmvYest), 'Predicted GMV sold yesterday'),
+      tile(money(m.gmvMTD), 'Predicted GMV sold · month to date'),
+    );
+    frag.append(stats);
+
+    const two = document.createElement('div'); two.className = 'st-two'; two.style.marginTop = 'var(--cds-gap-lg)';
+    two.append(
+      listBlock('Sales yesterday, by rep', m.salesByRep.map((r) => `${r.rep} (${num(r.n, 0)})`), 'No sales yesterday.'),
+      listBlock('Demos set yesterday, by rep', m.demosByRep.map((r) => `${r.rep} (${num(r.n, 0)})`), 'No demos set yesterday.'),
+    );
+    frag.append(two);
+
+    const two2 = document.createElement('div'); two2.className = 'st-two'; two2.style.marginTop = 'var(--cds-gap-lg)';
+    two2.append(
+      tableBlock('Hottest sales yesterday, by predicted GMV', ['Restaurant', 'Rep', 'Parent account', 'Pred. GMV'],
+        m.salesByGmv.map((r) => [r.restaurant, r.rep, r.parent || '—', money(r.gmv)]), 'No sales yesterday.', [false, false, false, true]),
+      tableBlock('Group GMV yesterday · by parent account', ['Parent account', 'Locations', 'Pred. GMV'],
+        m.groupGmv.map((r) => [r.parent, num(r.locs, 0), money(r.gmv)]), 'No group sales yesterday.', [false, true, true]),
+    );
+    frag.append(two2);
+
+    const reps = ok('reps') || [];
+    const rp = document.createElement('div'); rp.style.marginTop = 'var(--cds-gap-lg)';
+    rp.append(tableBlock('Rep pacing & take rate · month to date', ['Rep', 'Sold', 'Goal', 'Pacing', 'Points %', 'Avg take rate'],
+      reps.map((r) => [r.name, num(r.sold, 0), num(r.goal, 0), pct(r.pacing), pct(r.pctPoints), r.takeRate == null ? '—' : rate(r.takeRate)]),
+      'No account executives on this month’s roster yet.', [false, true, true, true, true, true]));
+    frag.append(rp);
+
+    el.replaceChildren(frag);
+  });
+
   // ---- Line charts: restaurants sold by day vs the line to goal ----
   dash.draw('daily', (el) => {
     const rows = ok('daily'), P = period(), c = company();
