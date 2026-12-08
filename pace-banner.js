@@ -30,9 +30,20 @@
     var ap = h < 12 ? 'a' : 'p', h12 = h % 12 || 12;
     return h12 + ap;
   }
-  // DM = a decision-maker was actually reached (no voicemail, not a gatekeeper row).
-  function isDM(disp) { var s = String(disp || ''); return /\bDM\b/.test(s) && !/\bGK\b/.test(s) && !/Mobile Left VM/i.test(s); }
-  function isConnect(disp) { var s = String(disp || ''); return isDM(s) || /\bGK\b/.test(s); }
+  // Connect/DM from a disp_today row, which carries a Nooks disposition (nd) and/or a SalesLoft
+  // one (sd). Connect = someone picked up; DM = a decision-maker was actually reached. Falls back
+  // to the old single `disp` column for pre-SalesLoft data.
+  var SL_CONNECT = { 'Gatekeeper': 1, 'Connected with DM': 1, 'Partner Check In': 1, 'MIDS/Billing/TOS': 1, 'Existing Opportunity': 1, 'Churn Call': 1 };
+  function ndDM(s) { s = String(s || ''); return /\bDM\b/.test(s) && !/\bGK\b/.test(s) && !/Mobile Left VM/i.test(s); }
+  function rowConnect(r) {
+    if (r.sd) return !!SL_CONNECT[r.sd];
+    var nd = (r.nd != null && r.nd !== '') ? r.nd : r.disp, s = String(nd || '');
+    return ndDM(s) || /\bGK\b/.test(s);
+  }
+  function rowDM(r) {
+    if (r.sd) return r.sd === 'Connected with DM';
+    return ndDM((r.nd != null && r.nd !== '') ? r.nd : r.disp);
+  }
   function pct(a, b) { return b > 0 ? Math.round((a / b) * 100) : 0; }
 
   // ---- styles ----
@@ -158,8 +169,8 @@
     (data.disp_today || []).forEach(function (r) {
       if (String(r.email || '').toLowerCase() !== me || !isToday(r)) return;
       var n = Number(r.n || 0);
-      if (isConnect(r.disp)) conn += n;
-      if (isDM(r.disp)) dm += n;
+      if (rowConnect(r)) conn += n;
+      if (rowDM(r)) dm += n;
     });
 
     var now = new Date(), curHr = now.getHours();
