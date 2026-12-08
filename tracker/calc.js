@@ -458,3 +458,57 @@ dash.calc('my_deals', {
     });
   },
 });
+
+// Morning report: the prior selling day's snapshot, added to the hub's live tracker.
+//  - Org restaurant count MTD and +/- vs GTD (where a steady pace would be today)
+//  - Predicted GMV sold yesterday and month to date
+//  - Sales yesterday by rep (count) and the hottest by predicted GMV
+//  - Group GMV yesterday, rolled up by parent account
+//  - Demos set yesterday by rep (from the dated demos_today feed)
+dash.calc('morning', {
+  title: 'Morning report (prior selling day)',
+  inputs: ['sales', 'teams', 'period', 'roster', 'demos_today'],
+  fn: (sales, teams, period, roster, demos) => {
+    const P = period && period[0];
+    if (!P) return [];
+    const DAY = 864e5;
+    const D = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+    const iso = (t) => new Date(t).toISOString().slice(0, 10);
+    // A Sheets date can arrive as text ("2026-12-01") or as a serial number; normalise either to ISO.
+    const dayIso = (v) => (v == null || v === '' ? '' : typeof v === 'number' ? iso(Date.UTC(1899, 11, 30) + v * DAY) : String(v).slice(0, 10));
+    // Prior selling day: step back from today over weekends.
+    let t = D(P.today) - DAY;
+    while ([0, 6].includes(new Date(t).getUTCDay())) t -= DAY;
+    const yDate = iso(t);
+    const gmvOf = (s) => { const v = s['Account.Monthly_Revenue_Prediction__c']; const n = v == null ? NaN : Number(v); return isFinite(n) ? n : 0; };
+    const all = sales || [];
+    const yest = all.filter((s) => dayIso(s.CloseDate) === yDate);
+    const company = (teams || []).find((x) => x.manager === 'Company') || {};
+    const sold = company.sold != null ? company.sold : all.length;
+    const goal = company.goal || 0;
+    const gtd = goal * (P.pctThrough || 0);
+    const repMap = {};
+    yest.forEach((s) => { const r = s['Owner.Name'] || '—'; repMap[r] = (repMap[r] || 0) + 1; });
+    const salesByRep = Object.entries(repMap).map(([rep, n]) => ({rep, n})).sort((a, b) => b.n - a.n || a.rep.localeCompare(b.rep));
+    const salesByGmv = yest.map((s) => ({restaurant: s['Account.Name'] || '—', rep: s['Owner.Name'] || '—', parent: s.Parent_Account__c || '', gmv: gmvOf(s)}))
+      .sort((a, b) => b.gmv - a.gmv).slice(0, 10);
+    const gmap = {};
+    yest.forEach((s) => { const p = s.Parent_Account__c; if (!p) return; const o = gmap[p] || (gmap[p] = {parent: p, gmv: 0, locs: 0}); o.gmv += gmvOf(s); o.locs++; });
+    const groupGmv = Object.values(gmap).sort((a, b) => b.gmv - a.gmv);
+    const emailName = {};
+    (roster || []).filter((r) => String(r.month) === P.month).forEach((r) => { if (r.email) emailName[String(r.email).toLowerCase()] = r.name; });
+    const dmap = {};
+    (demos || []).forEach((r) => {
+      if (dayIso(r.day) !== yDate) return;
+      const nm = r.own || emailName[String(r.email || '').toLowerCase()] || r.email;
+      if (!nm) return; // blank-name rows in the demos feed
+      dmap[nm] = (dmap[nm] || 0) + (Number(r.n) || 0);
+    });
+    const demosByRep = Object.entries(dmap).map(([rep, n]) => ({rep, n})).sort((a, b) => b.n - a.n || a.rep.localeCompare(b.rep));
+    return [{
+      yDate, sold, goal, gtd, vsGtd: sold - gtd, yestCount: yest.length,
+      gmvYest: yest.reduce((s, r) => s + gmvOf(r), 0), gmvMTD: all.reduce((s, r) => s + gmvOf(r), 0),
+      salesByRep, salesByGmv, groupGmv, demosByRep,
+    }];
+  },
+});
