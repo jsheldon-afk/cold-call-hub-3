@@ -329,6 +329,7 @@
 </div>
 
 <div class="main" id="main">
+  <div id="pace-banner-slot"></div>
   <div class="empty-state">
     <div class="e-icon">📵</div>
     <h2>Search a restaurant to get started</h2>
@@ -593,6 +594,10 @@ function afterAuth() {
     document.getElementById('signout-btn').style.display = 'inline-block';
     document.getElementById('auth-gate').style.display = 'none';
     document.body.classList.remove('locked');
+    window.__hubProfile = userProfile;
+    if (!window.__paceBannerStarted && !document.getElementById('pace-banner-js')) {
+      var pb = document.createElement('script'); pb.id = 'pace-banner-js'; pb.src = 'pace-banner.js'; pb.async = true; document.head.appendChild(pb);
+    }
   }
   return loadCache().then(function(hit) {
     if (hit) {
