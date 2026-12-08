@@ -108,15 +108,31 @@
   function askToken(prompt) {
     return gsi().then(function () {
       return new Promise(function (ok, no) {
-        tokenClient = tokenClient || google.accounts.oauth2.initTokenClient({client_id: CLIENT_ID, scope: SCOPE, hd: 'seatedapp.io', callback: function () {}});
-        tokenClient.callback = function (r) {
-          if (r && r.access_token) {
-            token = r.access_token;
-            try { localStorage.setItem('seated_tracker_auth', JSON.stringify({accessToken: token, expiresAt: Date.now() + ((+r.expires_in || 3600) - 120) * 1000})); } catch (e) {}
-            ok(token);
-          } else no(new Error('Sign-in didn’t finish.'));
-        };
-        tokenClient.requestAccessToken({prompt: prompt || ''});
+        // Settle exactly once: a blocked/closed popup must not leave this hanging forever.
+        var done = false;
+        function settle(isOk, arg) { if (done) return; done = true; clearTimeout(timer); (isOk ? ok : no)(arg); }
+        var timer = setTimeout(function () {
+          settle(false, new Error('Google didn’t respond — a popup may be blocked. Allow popups for this site, then click “Load my numbers”.'));
+        }, 60000);
+        // A fresh client each call so the callbacks below always close over this attempt.
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope: SCOPE, hd: 'seatedapp.io',
+          callback: function (r) {
+            if (r && r.access_token) {
+              token = r.access_token;
+              try { localStorage.setItem('seated_tracker_auth', JSON.stringify({accessToken: token, expiresAt: Date.now() + ((+r.expires_in || 3600) - 120) * 1000})); } catch (e) {}
+              settle(true, token);
+            } else settle(false, new Error('Sign-in didn’t finish.'));
+          },
+          error_callback: function (err) {
+            var t = err && err.type;
+            settle(false, new Error(
+              t === 'popup_failed_to_open' ? 'Your browser blocked the Google popup. Allow popups for this site, then click “Load my numbers”.'
+              : t === 'popup_closed' ? 'The Google window closed before finishing. Click “Load my numbers” to try again.'
+              : 'Google sign-in error' + (t ? ' (' + t + ')' : '') + '. Click “Load my numbers” to try again.'));
+          }
+        });
+        client.requestAccessToken({prompt: prompt || ''});
       });
     });
   }
@@ -199,8 +215,11 @@
     var resized; window.addEventListener('resize', function () { clearTimeout(resized); resized = setTimeout(render, 200); });
   };
   window.trackerSignIn = function () {
-    askToken('').then(function () { return load(true); }).catch(function () {
-      var el = document.getElementById('tracker-status'); if (el) el.textContent = 'Sign-in didn’t finish. Click “Load my numbers” to try again.';
+    var el = document.getElementById('tracker-status');
+    if (el) { el.textContent = 'Connecting to Google…'; el.className = 'tr-status'; }
+    askToken('').then(function () { return load(true); }).catch(function (e) {
+      var el2 = document.getElementById('tracker-status');
+      if (el2) { el2.textContent = (e && e.message) || 'Sign-in didn’t finish. Click “Load my numbers” to try again.'; el2.className = 'tr-status st-bad'; }
     });
   };
 })();
