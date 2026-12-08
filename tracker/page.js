@@ -259,6 +259,44 @@
     if (!r || r[k] == null) return dashOut(el);
     el.replaceChildren(span('reps', k, 'name=' + enc(r.name), ppts(r[k]), r[k] > 0.004 ? 'st-ok' : r[k] < -0.004 ? 'st-bad' : ''));
   });
+  // The same five gap drivers, as a waterfall stepping from "at goal" to the net points-vs-restaurants gap.
+  dash.draw('mewaterfall', (el) => {
+    const r = rowFor('reps');
+    if (!r || r.gapPct == null) return el.replaceChildren();
+    const defs = [['Take rate', r.gapRate], ['Bonus/detr.', r.gapSale], ['Hit-goal', r.gapGoal5], ['Month bon.', r.gapMonth], ['Mgr adj.', r.gapAdj]];
+    const full = {'Take rate': 'Take rate', 'Bonus/detr.': 'Bonus & detractors', 'Hit-goal': 'Hit-goal 5 pts', 'Month bon.': 'Month bonuses', 'Mgr adj.': 'Manager adjustments'};
+    let cum = 0;
+    const bars = defs.map(([label, v]) => { const x = (v == null || !isFinite(v)) ? 0 : v; const start = cum; cum += x; return {label, v: x, start, end: cum, net: false}; });
+    bars.push({label: 'Net', v: cum, start: 0, end: cum, net: true});
+
+    const W = Math.max(el.clientWidth || 600, 280), H = 210;
+    const pts = bars.flatMap((b) => [b.start, b.end]).concat(0);
+    const lo = Math.min(...pts), hi = Math.max(...pts), pad = Math.max((hi - lo) * 0.18, 0.01);
+    const y = d3.scaleLinear().domain([lo - pad, hi + pad]).nice().range([H - 34, 12]);
+    const m = {t: 12, r: 10, b: 34, l: 38};
+    const x = d3.scaleBand().domain(bars.map((b, i) => i)).range([m.l, W - m.r]).padding(0.32);
+    const OK = '#0F6E56', BAD = '#B3261E', NET = dash.colors[0];
+
+    const svg = d3.create('svg').attr('class', 'st-svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', `Why ${r.name}’s points are ${pct(Math.abs(r.gapAbs))} ${r.gapPct > 0 ? 'ahead of' : 'behind'} restaurants: ` + bars.slice(0, -1).map((b) => `${full[b.label]} ${ppts(b.v)}`).join(', ') + `; net ${ppts(cum)}.`);
+    svg.append('g').attr('class', 'st-grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat((d) => Math.round(d * 100) + '%'))
+      .call((g) => g.select('.domain').remove());
+    svg.append('line').attr('class', 'st-axis').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0));
+    bars.forEach((b, i) => {
+      const x0 = x(i), bw = x.bandwidth();
+      const top = y(Math.max(b.start, b.end)), h = Math.max(1, y(Math.min(b.start, b.end)) - top);
+      svg.append('rect').attr('x', x0).attr('y', top).attr('width', bw).attr('height', h).attr('rx', 2)
+        .style('fill', b.net ? NET : b.v >= 0 ? OK : BAD).style('opacity', b.net ? 1 : 0.92);
+      svg.append('text').attr('class', 'st-endlabel' + (b.net ? ' st-strong' : '')).attr('text-anchor', 'middle')
+        .attr('x', x0 + bw / 2).attr('y', b.v >= 0 ? top - 4 : y(Math.min(b.start, b.end)) + 12).text(ppts(b.v));
+      svg.append('text').attr('class', 'st-wflabel').attr('text-anchor', 'middle').attr('x', x0 + bw / 2).attr('y', H - 8).text(b.label);
+    });
+    bars.slice(0, -2).forEach((b, i) => {
+      svg.append('line').attr('class', 'st-wfconn').attr('x1', x(i) + x.bandwidth()).attr('x2', x(i + 1)).attr('y1', y(b.end)).attr('y2', y(b.end));
+    });
+    el.replaceChildren(svg.node());
+  });
 
   // ---- Who you're looking at, said plainly ----
   const jump = (label, value) => {
