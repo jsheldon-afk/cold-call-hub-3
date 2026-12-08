@@ -57,9 +57,8 @@
     var el = document.getElementById('pace-banner');
     if (el) return el;
     el = document.createElement('div'); el.id = 'pace-banner'; el.setAttribute('role', 'status');
-    var main = document.querySelector('main');
-    if (main) main.insertBefore(el, main.firstChild);
-    else document.body.insertBefore(el, document.body.firstChild);
+    var host = document.getElementById('pace-banner-slot') || document.querySelector('main') || document.getElementById('main') || document.body;
+    host.insertBefore(el, host.firstChild);
     return el;
   }
 
