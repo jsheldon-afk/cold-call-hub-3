@@ -11,7 +11,7 @@
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
   var TABS = ['roster', 'calls_today', 'demos_today', 'disp_today'];
-  var HOURS = [9, 10, 11, 12, 13, 14, 15, 16]; // the calling window
+  var HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]; // the calling window
   var RELOAD_MS = 4 * 60 * 1000;
   var token = null;
 
