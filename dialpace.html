@@ -132,16 +132,20 @@
   }
 
   // ---- disposition categorization (easy to adjust) ----
-  // Connect = someone picked up (gatekeeper OR decision-maker, live).
-  // DM = a decision-maker was actually reached — excludes any voicemail, and
-  // excludes GK rows (e.g. "GK Got DM Mobile" is a gatekeeper connect, not a DM reach).
-  function isDM(disp) {
-    var s = String(disp || '');
-    return /\bDM\b/.test(s) && !/\bGK\b/.test(s) && !/Mobile Left VM/i.test(s);
+  // A disp_today row carries a Nooks disposition (nd) and/or a SalesLoft one (sd); reps use both
+  // dialers. Connect = someone picked up (gatekeeper OR decision-maker, live). DM = a decision-maker
+  // was actually reached — excludes voicemail and gatekeeper-only rows. Falls back to the old single
+  // `disp` column for pre-SalesLoft data.
+  var SL_CONNECT = { 'Gatekeeper': 1, 'Connected with DM': 1, 'Partner Check In': 1, 'MIDS/Billing/TOS': 1, 'Existing Opportunity': 1, 'Churn Call': 1 };
+  function ndDM(s) { s = String(s || ''); return /\bDM\b/.test(s) && !/\bGK\b/.test(s) && !/Mobile Left VM/i.test(s); }
+  function isConnect(r) {
+    if (r.sd) return !!SL_CONNECT[r.sd];
+    var nd = (r.nd != null && r.nd !== '') ? r.nd : r.disp, s = String(nd || '');
+    return ndDM(s) || /\bGK\b/.test(s);
   }
-  function isConnect(disp) {
-    var s = String(disp || '');
-    return isDM(s) || /\bGK\b/.test(s);
+  function isDM(r) {
+    if (r.sd) return r.sd === 'Connected with DM';
+    return ndDM((r.nd != null && r.nd !== '') ? r.nd : r.disp);
   }
 
   // ---- Google token + Sheets read (shares the tracker's token) ----
@@ -226,8 +230,8 @@
     (data.disp_today || []).forEach(function (r) {
       if (rowDay(r) !== day) return;
       var e = String(r.email || '').toLowerCase(); if (!e) return; var n = Number(r.n || 0);
-      if (isConnect(r.disp)) connBy[e] = (connBy[e] || 0) + n;
-      if (isDM(r.disp)) dmBy[e] = (dmBy[e] || 0) + n;
+      if (isConnect(r)) connBy[e] = (connBy[e] || 0) + n;
+      if (isDM(r)) dmBy[e] = (dmBy[e] || 0) + n;
     });
 
     // Pace: for today, measure against where they should be by this hour; for a past day, the
