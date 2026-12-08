@@ -13,6 +13,8 @@
   .dp-btn { border:0; background:#2E2A52; color:#fff; font:inherit; font-weight:700; font-size:14px; padding:9px 16px; border-radius:9px; cursor:pointer; }
   .dp-btn[disabled]{ opacity:.6; cursor:default; }
   .dp-note { color: var(--muted); font-size: 13px; }
+  .dp-day { font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:6px; }
+  .dp-day select { font:inherit; font-size:13.5px; color:var(--text); padding:7px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); cursor:pointer; }
   .dp-wrap { background: var(--white); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
   table.dp { width:100%; border-collapse:collapse; font-size:14px; }
   table.dp th, table.dp td { padding:11px 12px; text-align:right; white-space:nowrap; }
@@ -71,6 +73,7 @@
 
   <div class="dp-bar">
     <div id="dp-connect"></div>
+    <label class="dp-day" id="dp-day-wrap" hidden>Day <select id="dp-day"></select></label>
     <span class="dp-note" id="dp-status"></span>
   </div>
 
@@ -110,12 +113,23 @@
   var TABS = ['roster', 'calls_today', 'demos_today', 'disp_today'];
   var HOURS = [9, 10, 11, 12, 13, 14, 15, 16];
   var RELOAD_MS = 4 * 60 * 1000;
-  var token = null, sortKey = 'dials', started = false;
+  var token = null, sortKey = 'dials', started = false, selDay = null, lastData = null;
 
   var d = new Date();
   document.getElementById('today').textContent = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
-  function monthKey() { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  // Dates in the sheet's `day` column are Eastern (DAY_ONLY in the Run As user's TZ). Match that.
+  function nyDay(dt) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(dt); }
+  var TODAY = nyDay(new Date());
+  var YESTERDAY = nyDay(new Date(Date.now() - 864e5));
+  function rowDay(r) { return String(r.day || '') || TODAY; } // tolerate pre-history rows with no day
+  function monthOf(dayStr) { return /^\d{4}-\d{2}/.test(dayStr) ? dayStr.slice(0, 7) : (d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)); }
+  function dayLabel(dayStr) {
+    if (dayStr === TODAY) return 'Today';
+    if (dayStr === YESTERDAY) return 'Yesterday';
+    var p = dayStr.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
 
   // ---- disposition categorization (easy to adjust) ----
   // Connect = someone picked up (gatekeeper OR decision-maker, live).
@@ -193,22 +207,34 @@
     return role || '';
   }
 
-  function build(data) {
-    var mk = monthKey();
-    var roster = (data.roster || []).filter(function (r) { return String(r.month) === mk; });
+  function availableDays(data) {
+    var set = {};
+    ['calls_today', 'demos_today', 'disp_today'].forEach(function (t) {
+      (data[t] || []).forEach(function (r) { set[rowDay(r)] = 1; });
+    });
+    if (!set[TODAY]) set[TODAY] = 1;
+    return Object.keys(set).sort().reverse(); // newest first
+  }
+
+  function build(data, day) {
+    var roster = (data.roster || []).filter(function (r) { return String(r.month) === monthOf(day); });
     var reps = roster.filter(function (r) { var g = Number(r.callGoal); return isFinite(g) && g > 0; });
 
     var dialsBy = {}, demosBy = {}, connBy = {}, dmBy = {};
-    (data.calls_today || []).forEach(function (r) { var e = String(r.email || '').toLowerCase(); if (e) dialsBy[e] = (dialsBy[e] || 0) + Number(r.n || 0); });
-    (data.demos_today || []).forEach(function (r) { var e = String(r.email || '').toLowerCase(); if (e) demosBy[e] = (demosBy[e] || 0) + Number(r.n || 0); });
+    (data.calls_today || []).forEach(function (r) { if (rowDay(r) !== day) return; var e = String(r.email || '').toLowerCase(); if (e) dialsBy[e] = (dialsBy[e] || 0) + Number(r.n || 0); });
+    (data.demos_today || []).forEach(function (r) { if (rowDay(r) !== day) return; var e = String(r.email || '').toLowerCase(); if (e) demosBy[e] = (demosBy[e] || 0) + Number(r.n || 0); });
     (data.disp_today || []).forEach(function (r) {
+      if (rowDay(r) !== day) return;
       var e = String(r.email || '').toLowerCase(); if (!e) return; var n = Number(r.n || 0);
       if (isConnect(r.disp)) connBy[e] = (connBy[e] || 0) + n;
       if (isDM(r.disp)) dmBy[e] = (dmBy[e] || 0) + n;
     });
 
+    // Pace: for today, measure against where they should be by this hour; for a past day, the
+    // whole day is done, so the bar is the full goal.
+    var isToday = day === TODAY;
     var curHr = new Date().getHours();
-    var completed = HOURS.filter(function (h) { return h < curHr; }).length;
+    var completed = isToday ? HOURS.filter(function (h) { return h < curHr; }).length : HOURS.length;
 
     return reps.map(function (r) {
       var e = String(r.email || '').toLowerCase();
@@ -284,17 +310,35 @@
     }
     load();
   }
+  function applyDay() {
+    if (!lastData) return;
+    lastRows = build(lastData, selDay);
+    render(lastRows);
+  }
+  function fillDays(days) {
+    var sel = document.getElementById('dp-day');
+    if (selDay == null || days.indexOf(selDay) < 0) selDay = days[0] || TODAY;
+    sel.replaceChildren();
+    days.forEach(function (day) {
+      var o = document.createElement('option'); o.value = day; o.textContent = dayLabel(day);
+      if (day === selDay) o.selected = true; sel.appendChild(o);
+    });
+    document.getElementById('dp-day-wrap').hidden = days.length < 2;
+  }
   function load() {
     var status = document.getElementById('dp-status');
     loadSheet().then(function (data) {
-      lastRows = build(data);
-      render(lastRows);
+      lastData = data;
+      fillDays(availableDays(data));
+      applyDay();
       status.textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' · refreshes every 15 min from Salesforce';
     }).catch(function (e) {
       if (e && e.status === 401) { token = null; TOKEN_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} }); run(); }
       else status.textContent = (e && e.message) || 'Could not load the leaderboard.';
     });
   }
+
+  document.getElementById('dp-day').addEventListener('change', function (ev) { selDay = ev.target.value; applyDay(); });
 
   document.getElementById('dp-table').addEventListener('click', function (ev) {
     var th = ev.target.closest('th'); if (!th) return; var k = th.getAttribute('data-k'); if (!k || k === 'rank') return;
