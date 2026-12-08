@@ -10,7 +10,7 @@
   var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
-  var TABS = ['roster', 'calls_today', 'demos_today'];
+  var TABS = ['roster', 'calls_today', 'demos_today', 'disp_today'];
   var HOURS = [9, 10, 11, 12, 13, 14, 15, 16]; // the calling window
   var RELOAD_MS = 4 * 60 * 1000;
   var token = null;
@@ -27,6 +27,10 @@
     var ap = h < 12 ? 'a' : 'p', h12 = h % 12 || 12;
     return h12 + ap;
   }
+  // DM = a decision-maker was actually reached (no voicemail, not a gatekeeper row).
+  function isDM(disp) { var s = String(disp || ''); return /\bDM\b/.test(s) && !/\bGK\b/.test(s) && !/Mobile Left VM/i.test(s); }
+  function isConnect(disp) { var s = String(disp || ''); return isDM(s) || /\bGK\b/.test(s); }
+  function pct(a, b) { return b > 0 ? Math.round((a / b) * 100) : 0; }
 
   // ---- styles ----
   function injectCss() {
@@ -46,6 +50,8 @@
       '#pace-banner .pb-sum{display:flex;align-items:center;gap:14px;margin-left:auto;white-space:nowrap}',
       '#pace-banner .pb-big{font-size:15px;font-weight:800}',
       '#pace-banner .pb-ok{color:#0F6E56}#pace-banner .pb-behind{color:#B3261E}',
+      '#pace-banner .pb-rate{display:inline-flex;align-items:baseline;gap:4px;padding:3px 10px;border-radius:999px;background:#F1EFE8;color:#44433E;font-weight:700;white-space:nowrap}',
+      '#pace-banner .pb-rate small{font-weight:600;opacity:.7}',
       '#pace-banner .pb-demos{display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:#EEEDFE;color:#3C3489;font-weight:700}',
       '#pace-banner .pb-btn{border:0;background:#2E2A52;color:#fff;font:inherit;font-weight:700;font-size:13px;padding:6px 12px;border-radius:8px;cursor:pointer}',
       '#pace-banner .pb-muted{color:var(--muted,#777)}'
@@ -145,6 +151,13 @@
     var total = 0; Object.keys(byHour).forEach(function (h) { total += byHour[h]; });
     var demos = 0;
     (data.demos_today || []).forEach(function (r) { if (String(r.email || '').toLowerCase() === me) demos += Number(r.n || 0); });
+    var conn = 0, dm = 0;
+    (data.disp_today || []).forEach(function (r) {
+      if (String(r.email || '').toLowerCase() !== me) return;
+      var n = Number(r.n || 0);
+      if (isConnect(r.disp)) conn += n;
+      if (isDM(r.disp)) dm += n;
+    });
 
     var now = new Date(), curHr = now.getHours();
     var perHr = goal / HOURS.length;
@@ -175,8 +188,16 @@
     var big = document.createElement('span'); big.className = 'pb-big ' + (onPace ? 'pb-ok' : 'pb-behind');
     big.textContent = total + ' / ' + goal + ' calls';
     var tag = document.createElement('span'); tag.className = 'pb-muted'; tag.textContent = onPace ? 'on pace' : 'behind pace';
+    sum.append(big, tag);
+    if (total > 0) {
+      var cr = document.createElement('span'); cr.className = 'pb-rate'; cr.title = conn + ' connects of ' + total + ' dials';
+      cr.innerHTML = pct(conn, total) + '% <small>connect</small>';
+      var dr = document.createElement('span'); dr.className = 'pb-rate'; dr.title = dm + ' decision-makers reached of ' + total + ' dials';
+      dr.innerHTML = pct(dm, total) + '% <small>DM</small>';
+      sum.append(cr, dr);
+    }
     var dem = document.createElement('span'); dem.className = 'pb-demos'; dem.textContent = demos + ' demo' + (demos === 1 ? '' : 's') + ' set today';
-    sum.append(big, tag, dem);
+    sum.append(dem);
     el.append(sum);
   }
 
