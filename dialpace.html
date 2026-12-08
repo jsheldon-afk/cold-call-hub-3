@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seated · Dial Pace Tracker</title>
+<link rel="stylesheet" href="hub.css">
+<style>
+  .hello { margin-bottom: 20px; }
+  .hello h1 { letter-spacing: -.02em; margin: 6px 0 8px; }
+  .hello .lede { color: var(--muted); max-width: 70ch; }
+  .dp-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin: 0 0 18px; }
+  .dp-btn { border:0; background:#2E2A52; color:#fff; font:inherit; font-weight:700; font-size:14px; padding:9px 16px; border-radius:9px; cursor:pointer; }
+  .dp-btn[disabled]{ opacity:.6; cursor:default; }
+  .dp-note { color: var(--muted); font-size: 13px; }
+  .dp-wrap { background: var(--white); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  table.dp { width:100%; border-collapse:collapse; font-size:14px; }
+  table.dp th, table.dp td { padding:11px 12px; text-align:right; white-space:nowrap; }
+  table.dp th:nth-child(2), table.dp td:nth-child(2),
+  table.dp th:nth-child(3), table.dp td:nth-child(3) { text-align:left; }
+  table.dp thead th { font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); background:#FAF9F6; border-bottom:1px solid var(--border); cursor:pointer; user-select:none; position:sticky; top:0; }
+  table.dp thead th.sorted::after { content:' \25BC'; font-size:9px; }
+  table.dp tbody tr { border-top:1px solid var(--border); }
+  table.dp tbody tr:hover { background:#FAF9F6; }
+  table.dp .rk { color:var(--muted); font-variant-numeric:tabular-nums; }
+  table.dp .rep { font-weight:700; }
+  table.dp .coh { color:var(--muted); font-size:12.5px; }
+  table.dp .big { font-weight:800; font-variant-numeric:tabular-nums; }
+  table.dp .sub { color:var(--muted); font-size:12px; }
+  table.dp .num { font-variant-numeric:tabular-nums; }
+  .pacechip { display:inline-block; min-width:52px; padding:3px 8px; border-radius:999px; font-weight:700; font-size:12.5px; }
+  .pc-ok { background:#E1F5EE; color:#0F6E56; }
+  .pc-bad { background:#FCEBEB; color:#B3261E; }
+  .pc-dim { background:#F1EFE8; color:#5F5E5A; }
+  .demo { font-weight:800; }
+  .demo.has { color:#3C3489; }
+  tfoot td { border-top:2px solid var(--border); font-weight:800; background:#FAF9F6; }
+  .dp-def { margin-top:14px; color:var(--muted); font-size:12.5px; line-height:1.5; max-width:80ch; }
+  .dp-def b { color: var(--text); }
+  @media (max-width:720px){ table.dp .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<div id="hub-gate"><div class="card">
+  <h1>Dial Pace Tracker</h1>
+  <p>Sign in with your <strong>@seatedapp.io</strong> Google account.</p>
+  <div id="hub-gate-btn"></div>
+  <div id="hub-gate-msg"></div>
+</div></div>
+
+<header class="topbar">
+  <a class="title" href="home.html">Seated · Cold Call Hub</a>
+  <nav aria-label="Hub">
+    <a href="home.html">Home</a>
+    <a href="index.html">Prospect lookup</a>
+    <a href="my-day/">My day</a>
+    <a href="tracker.html">Sales tracker</a>
+    <a href="dialpace.html" aria-current="page">Dial pace</a>
+    <a href="how-it-works.html">How it works</a>
+    <span class="who" id="hub-who"></span>
+    <button type="button" onclick="hubSignOut()">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <div class="hello">
+    <p class="eyebrow" id="today"></p>
+    <h1>Dial Pace Tracker</h1>
+    <p class="lede">Every rep's calls today against their hourly pace, how many connects and decision-makers they reached, and demos set. Updated every 15 minutes from Salesforce.</p>
+  </div>
+
+  <div class="dp-bar">
+    <div id="dp-connect"></div>
+    <span class="dp-note" id="dp-status"></span>
+  </div>
+
+  <div class="dp-wrap" id="dp-wrap" hidden>
+    <table class="dp" id="dp-table">
+      <thead>
+        <tr>
+          <th data-k="rank" title="Rank">#</th>
+          <th data-k="name" title="Rep">Rep</th>
+          <th data-k="cohort" class="hide-sm" title="Cohort">Cohort</th>
+          <th data-k="dials" title="Calls today">Dials</th>
+          <th data-k="pace" title="Calls vs where they should be by now">Pace</th>
+          <th data-k="connect" title="Connects ÷ dials">Connect&nbsp;%</th>
+          <th data-k="dm" title="Decision-makers reached ÷ dials">DM&nbsp;%</th>
+          <th data-k="demos" title="Demos set today">Demos</th>
+        </tr>
+      </thead>
+      <tbody id="dp-body"></tbody>
+      <tfoot id="dp-foot"></tfoot>
+    </table>
+  </div>
+
+  <p class="dp-def">
+    <b>Pace</b> compares each rep's dials with where they should be by this hour of the 9am–4pm window (their daily goal spread evenly). Green = at or ahead, red = behind.
+    <b>Connect&nbsp;%</b> = calls where someone picked up (a gatekeeper or a decision-maker) ÷ dials.
+    <b>DM&nbsp;%</b> = calls where a decision-maker was actually reached (voicemails excluded) ÷ dials.
+    <b>Demos</b> = meetings the rep set today.
+  </p>
+</main>
+
+<script>
+(function () {
+  var SHEET_ID = '1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk';
+  var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
+  var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+  var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
+  var TABS = ['roster', 'calls_today', 'demos_today', 'disp_today'];
+  var HOURS = [9, 10, 11, 12, 13, 14, 15, 16];
+  var RELOAD_MS = 4 * 60 * 1000;
+  var token = null, sortKey = 'dials', started = false;
+
+  var d = new Date();
+  document.getElementById('today').textContent = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  function monthKey() { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+
+  // ---- disposition categorization (easy to adjust) ----
+  // Connect = someone picked up (gatekeeper OR decision-maker, live).
+  // DM = a decision-maker was actually reached — excludes any voicemail, and
+  // excludes GK rows (e.g. "GK Got DM Mobile" is a gatekeeper connect, not a DM reach).
+  function isDM(disp) {
+    var s = String(disp || '');
+    return /\bDM\b/.test(s) && !/\bGK\b/.test(s) && !/Mobile Left VM/i.test(s);
+  }
+  function isConnect(disp) {
+    var s = String(disp || '');
+    return isDM(s) || /\bGK\b/.test(s);
+  }
+
+  // ---- Google token + Sheets read (shares the tracker's token) ----
+  function storedToken() {
+    for (var i = 0; i < TOKEN_KEYS.length; i++) {
+      try { var a = JSON.parse(localStorage.getItem(TOKEN_KEYS[i]) || 'null'); if (a && a.accessToken && a.expiresAt > Date.now()) return a.accessToken; } catch (e) {}
+    }
+    return null;
+  }
+  function gsi() {
+    return new Promise(function (ok, no) {
+      if (window.google && google.accounts && google.accounts.oauth2) return ok();
+      var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = ok; sc.onerror = function () { no(new Error('Google sign-in didn’t load.')); }; document.head.appendChild(sc);
+    });
+  }
+  function askToken() {
+    return gsi().then(function () {
+      return new Promise(function (ok, no) {
+        var done = false;
+        function settle(isOk, arg) { if (done) return; done = true; clearTimeout(timer); (isOk ? ok : no)(arg); }
+        var timer = setTimeout(function () { settle(false, new Error('Google didn’t respond — a popup may be blocked. Allow popups, then try again.')); }, 60000);
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope: SCOPE, hd: 'seatedapp.io',
+          callback: function (r) {
+            if (r && r.access_token) {
+              token = r.access_token;
+              try { localStorage.setItem('seated_tracker_auth', JSON.stringify({ accessToken: token, expiresAt: Date.now() + ((+r.expires_in || 3600) - 120) * 1000 })); } catch (e) {}
+              settle(true, token);
+            } else settle(false, new Error('Sign-in didn’t finish.'));
+          },
+          error_callback: function () { settle(false, new Error('Sign-in was cancelled or blocked.')); }
+        });
+        client.requestAccessToken({ prompt: '' });
+      });
+    });
+  }
+  function api(path) {
+    return fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + path, { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { if (!r.ok) { var e = new Error('Sheets ' + r.status); e.status = r.status; throw e; } return r.json(); });
+  }
+  function toRows(values) {
+    if (!values || !values.length) return [];
+    var head = values[0];
+    return values.slice(1).map(function (v) { var o = {}; head.forEach(function (h, i) { if (h) o[h] = v[i] == null ? '' : v[i]; }); return o; })
+      .filter(function (o) { return Object.keys(o).some(function (k) { return o[k] !== '' && o[k] != null; }); });
+  }
+  function loadSheet() {
+    return api('?fields=sheets.properties.title').then(function (meta) {
+      var have = (meta.sheets || []).map(function (s) { return s.properties.title; });
+      var tabs = TABS.filter(function (t) { return have.indexOf(t) >= 0; });
+      var q = tabs.map(function (t) { return 'ranges=' + encodeURIComponent(t); }).join('&');
+      return api('/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&' + q).then(function (r) {
+        var out = {}; (r.valueRanges || []).forEach(function (vr, i) { out[tabs[i]] = toRows(vr.values); });
+        return out;
+      });
+    });
+  }
+
+  function cohort(role) {
+    var r = String(role || '').toLowerCase();
+    if (/bdr/.test(r)) return 'BDR';
+    return role || '';
+  }
+
+  function build(data) {
+    var mk = monthKey();
+    var roster = (data.roster || []).filter(function (r) { return String(r.month) === mk; });
+    var reps = roster.filter(function (r) { var g = Number(r.callGoal); return isFinite(g) && g > 0; });
+
+    var dialsBy = {}, demosBy = {}, connBy = {}, dmBy = {};
+    (data.calls_today || []).forEach(function (r) { var e = String(r.email || '').toLowerCase(); if (e) dialsBy[e] = (dialsBy[e] || 0) + Number(r.n || 0); });
+    (data.demos_today || []).forEach(function (r) { var e = String(r.email || '').toLowerCase(); if (e) demosBy[e] = (demosBy[e] || 0) + Number(r.n || 0); });
+    (data.disp_today || []).forEach(function (r) {
+      var e = String(r.email || '').toLowerCase(); if (!e) return; var n = Number(r.n || 0);
+      if (isConnect(r.disp)) connBy[e] = (connBy[e] || 0) + n;
+      if (isDM(r.disp)) dmBy[e] = (dmBy[e] || 0) + n;
+    });
+
+    var curHr = new Date().getHours();
+    var completed = HOURS.filter(function (h) { return h < curHr; }).length;
+
+    return reps.map(function (r) {
+      var e = String(r.email || '').toLowerCase();
+      var goal = Number(r.callGoal);
+      var dials = dialsBy[e] || 0;
+      var expected = Math.round((goal / HOURS.length) * completed);
+      return {
+        name: r.name || e, cohort: cohort(r.role), goal: goal,
+        dials: dials, expected: expected, paceDelta: dials - expected,
+        connect: connBy[e] || 0, dm: dmBy[e] || 0, demos: demosBy[e] || 0
+      };
+    });
+  }
+
+  function pct(a, b) { return b > 0 ? Math.round((a / b) * 100) : 0; }
+
+  function render(rows) {
+    var cmp = {
+      name: function (a, b) { return a.name.localeCompare(b.name); },
+      cohort: function (a, b) { return String(a.cohort).localeCompare(String(b.cohort)) || b.dials - a.dials; },
+      dials: function (a, b) { return b.dials - a.dials; },
+      pace: function (a, b) { return b.paceDelta - a.paceDelta; },
+      connect: function (a, b) { return pct(b.connect, b.dials) - pct(a.connect, a.dials); },
+      dm: function (a, b) { return pct(b.dm, b.dials) - pct(a.dm, a.dials); },
+      demos: function (a, b) { return b.demos - a.demos; }
+    }[sortKey] || function (a, b) { return b.dials - a.dials; };
+    var sorted = rows.slice().sort(cmp);
+
+    var body = document.getElementById('dp-body'); body.replaceChildren();
+    sorted.forEach(function (r, i) {
+      var tr = document.createElement('tr');
+      var paceCls = r.dials === 0 && r.expected === 0 ? 'pc-dim' : r.paceDelta >= 0 ? 'pc-ok' : 'pc-bad';
+      var paceTxt = (r.paceDelta > 0 ? '+' : '') + r.paceDelta;
+      tr.innerHTML =
+        '<td class="rk">' + (i + 1) + '</td>' +
+        '<td class="rep">' + esc(r.name) + '</td>' +
+        '<td class="coh hide-sm">' + esc(r.cohort) + '</td>' +
+        '<td><span class="big">' + r.dials + '</span> <span class="sub">/ ' + r.goal + '</span></td>' +
+        '<td><span class="pacechip ' + paceCls + '">' + paceTxt + '</span></td>' +
+        '<td class="num">' + pct(r.connect, r.dials) + '%<span class="sub"> (' + r.connect + ')</span></td>' +
+        '<td class="num">' + pct(r.dm, r.dials) + '%<span class="sub"> (' + r.dm + ')</span></td>' +
+        '<td><span class="demo ' + (r.demos ? 'has' : '') + '">' + r.demos + '</span></td>';
+      body.appendChild(tr);
+    });
+
+    var tot = sorted.reduce(function (a, r) { return { dials: a.dials + r.dials, goal: a.goal + r.goal, connect: a.connect + r.connect, dm: a.dm + r.dm, demos: a.demos + r.demos }; }, { dials: 0, goal: 0, connect: 0, dm: 0, demos: 0 });
+    document.getElementById('dp-foot').innerHTML =
+      '<tr><td></td><td>Team (' + sorted.length + ')</td><td class="hide-sm"></td>' +
+      '<td><span class="big">' + tot.dials + '</span> <span class="sub">/ ' + tot.goal + '</span></td>' +
+      '<td></td>' +
+      '<td class="num">' + pct(tot.connect, tot.dials) + '%</td>' +
+      '<td class="num">' + pct(tot.dm, tot.dials) + '%</td>' +
+      '<td><span class="demo ' + (tot.demos ? 'has' : '') + '">' + tot.demos + '</span></td></tr>';
+
+    Array.prototype.forEach.call(document.querySelectorAll('#dp-table thead th'), function (th) {
+      th.classList.toggle('sorted', th.getAttribute('data-k') === sortKey);
+    });
+    document.getElementById('dp-wrap').hidden = false;
+  }
+
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  var lastRows = null;
+  function run() {
+    token = token || storedToken();
+    var connectHost = document.getElementById('dp-connect'), status = document.getElementById('dp-status');
+    if (!token) {
+      connectHost.replaceChildren();
+      var btn = document.createElement('button'); btn.className = 'dp-btn'; btn.textContent = 'Connect to load the leaderboard';
+      btn.onclick = function () { btn.disabled = true; btn.textContent = 'Connecting…'; askToken().then(function () { connectHost.replaceChildren(); load(); }).catch(function (e) { btn.disabled = false; btn.textContent = 'Connect to load the leaderboard'; status.textContent = e.message || 'Could not connect.'; }); };
+      connectHost.appendChild(btn);
+      return;
+    }
+    load();
+  }
+  function load() {
+    var status = document.getElementById('dp-status');
+    loadSheet().then(function (data) {
+      lastRows = build(data);
+      render(lastRows);
+      status.textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' · refreshes every 15 min from Salesforce';
+    }).catch(function (e) {
+      if (e && e.status === 401) { token = null; TOKEN_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} }); run(); }
+      else status.textContent = (e && e.message) || 'Could not load the leaderboard.';
+    });
+  }
+
+  document.getElementById('dp-table').addEventListener('click', function (ev) {
+    var th = ev.target.closest('th'); if (!th) return; var k = th.getAttribute('data-k'); if (!k || k === 'rank') return;
+    sortKey = k; if (lastRows) render(lastRows);
+  });
+
+  window.onHubSignedIn = function () {
+    if (started) return; started = true;
+    run();
+    setInterval(function () { if (token) load(); }, RELOAD_MS);
+  };
+})();
+</script>
+<script src="hub-auth.js"></script>
+</body>
+</html>
