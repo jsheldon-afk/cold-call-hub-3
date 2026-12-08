@@ -2,6 +2,7 @@
 // Reuses the Cold Call Hub's morning sign-in when there is one; otherwise asks for
 // a @seatedapp.io Google sign-in and remembers it for the workday.
 (function () {
+  var SELF = document.currentScript ? document.currentScript.src : '';
   var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
   var HD = 'seatedapp.io';
   var KEYS = ['seated_cch_auth', 'seated_home_auth'];
@@ -17,11 +18,19 @@
     }
     return null;
   }
+  function loadBanner() {
+    if (window.__paceBannerStarted || document.getElementById('pace-banner-js')) return;
+    var base = SELF ? SELF.replace(/[^/]*$/, '') : '';
+    var s = document.createElement('script'); s.id = 'pace-banner-js'; s.src = base + 'pace-banner.js'; s.async = true;
+    document.head.appendChild(s);
+  }
   function show(profile) {
     document.documentElement.classList.add('signed-in');
     var g = document.getElementById('hub-gate'); if (g) g.hidden = true;
     var who = document.getElementById('hub-who'); if (who) who.textContent = profile.email || '';
+    window.__hubProfile = profile;
     if (window.onHubSignedIn) window.onHubSignedIn(profile);
+    loadBanner();
   }
   function msg(t) { var m = document.getElementById('hub-gate-msg'); if (m) m.textContent = t; }
   function decode(jwt) {
