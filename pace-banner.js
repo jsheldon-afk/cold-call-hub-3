@@ -23,6 +23,9 @@
     var d = new Date();
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
   }
+  // The today-tabs now hold a rolling window with a `day` column (Eastern). Keep the banner on today.
+  var TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  function isToday(r) { return (String(r.day || '') || TODAY) === TODAY; }
   function hourLabel(h) {
     var ap = h < 12 ? 'a' : 'p', h12 = h % 12 || 12;
     return h12 + ap;
@@ -145,15 +148,15 @@
 
     var byHour = {};
     (data.calls_today || []).forEach(function (r) {
-      if (String(r.email || '').toLowerCase() !== me) return;
+      if (String(r.email || '').toLowerCase() !== me || !isToday(r)) return;
       byHour[Number(r.hr)] = (byHour[Number(r.hr)] || 0) + Number(r.n || 0);
     });
     var total = 0; Object.keys(byHour).forEach(function (h) { total += byHour[h]; });
     var demos = 0;
-    (data.demos_today || []).forEach(function (r) { if (String(r.email || '').toLowerCase() === me) demos += Number(r.n || 0); });
+    (data.demos_today || []).forEach(function (r) { if (String(r.email || '').toLowerCase() === me && isToday(r)) demos += Number(r.n || 0); });
     var conn = 0, dm = 0;
     (data.disp_today || []).forEach(function (r) {
-      if (String(r.email || '').toLowerCase() !== me) return;
+      if (String(r.email || '').toLowerCase() !== me || !isToday(r)) return;
       var n = Number(r.n || 0);
       if (isConnect(r.disp)) conn += n;
       if (isDM(r.disp)) dm += n;
