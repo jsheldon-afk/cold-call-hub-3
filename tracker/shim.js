@@ -8,7 +8,7 @@
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
   var SF_TABS = ['sales', 'last_rates', 'ss', 'bdr_set', 'bdr_held', 'bdr_won', 'ob_cases'];
-  var STORE_TABS = ['roster', 'months', 'adjustments', 'status'];
+  var STORE_TABS = ['roster', 'months', 'adjustments', 'status', 'demos_today'];
   var RELOAD_MS = 5 * 60 * 1000;
 
   var calcs = {}, draws = [], onDatas = [];
