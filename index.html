@@ -1596,9 +1596,8 @@ function render() {
                           'hhimede@seatedapp.io': 1, 'mshapiro@seatedapp.io': 1,
                           'asaccurato@seatedapp.io': 1, 'dladay@seatedapp.io': 1, 'edanielson@seatedapp.io': 1 };
   var showOwnerBeta = !!OWNER_BETA_REPS[REP_EMAIL];
-  // Reps who should NOT see the basic Opener tab (they run the new owner/restaurant script flow instead).
-  var HIDE_OPENER_REPS = { 'asaccurato@seatedapp.io': 1, 'dladay@seatedapp.io': 1, 'edanielson@seatedapp.io': 1 };
-  var hideOpener = !!HIDE_OPENER_REPS[REP_EMAIL];
+  // Beta reps run the new owner/restaurant script flow, so hide the basic Opener tab from all of them.
+  var hideOpener = showOwnerBeta;
   // If the Opener is hidden for this rep, land them on the Owner (Beta) tab instead.
   if (hideOpener && activeTopTab === 'opener') activeTopTab = 'ownerbeta';
   // Namedropper names actually used in the owner script → highlighted like the other scripts.
