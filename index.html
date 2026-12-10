@@ -1593,8 +1593,14 @@ function render() {
                           'jsclafani@seatedapp.io': 1, 'goakes@seatedapp.io': 1,
                           'jfischer@seatedapp.io': 1,
                           'npickette@seatedapp.io': 1, 'sevans@seatedapp.io': 1, 'kamin@seatedapp.io': 1,
-                          'hhimede@seatedapp.io': 1, 'mshapiro@seatedapp.io': 1 };
+                          'hhimede@seatedapp.io': 1, 'mshapiro@seatedapp.io': 1,
+                          'asaccurato@seatedapp.io': 1, 'dladay@seatedapp.io': 1, 'edanielson@seatedapp.io': 1 };
   var showOwnerBeta = !!OWNER_BETA_REPS[REP_EMAIL];
+  // Reps who should NOT see the basic Opener tab (they run the new owner/restaurant script flow instead).
+  var HIDE_OPENER_REPS = { 'asaccurato@seatedapp.io': 1, 'dladay@seatedapp.io': 1, 'edanielson@seatedapp.io': 1 };
+  var hideOpener = !!HIDE_OPENER_REPS[REP_EMAIL];
+  // If the Opener is hidden for this rep, land them on the Owner (Beta) tab instead.
+  if (hideOpener && activeTopTab === 'opener') activeTopTab = 'ownerbeta';
   // Namedropper names actually used in the owner script → highlighted like the other scripts.
   // Skip fallback phrases (only real restaurant names get the nd-tag).
   var ownerNDNames = [p1n, p2n]
@@ -1792,13 +1798,13 @@ function render() {
 
     + '<div class="card" style="margin-top:12px">'
     + '<div class="panel-tabs" style="flex-wrap:wrap">'
-    + '<div class="panel-tab ' + (activeTopTab==='opener'?'active':'') + '" data-group="top" data-tab="opener" onclick="setPanelTab(\'top\',\'opener\')">📞📱 Opener</div>'
+    + (hideOpener ? '' : '<div class="panel-tab ' + (activeTopTab==='opener'?'active':'') + '" data-group="top" data-tab="opener" onclick="setPanelTab(\'top\',\'opener\')">📞📱 Opener</div>')
     + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='ownerbeta'?'active':'') + '" data-group="top" data-tab="ownerbeta" onclick="setPanelTab(\'top\',\'ownerbeta\')">👔 Owner (Beta)</div>' : '')
     + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='restaurantbeta'?'active':'') + '" data-group="top" data-tab="restaurantbeta" onclick="setPanelTab(\'top\',\'restaurantbeta\')">🍽️ Restaurant (Beta)</div>' : '')
     + '<div class="panel-tab ' + (activeTopTab==='close'?'active':'') + '" data-group="top" data-tab="close" onclick="setPanelTab(\'top\',\'close\')">🤝 Close</div>'
     + '<div class="panel-tab ' + (activeTopTab==='voicemail'?'active':'') + '" data-group="top" data-tab="voicemail" onclick="setPanelTab(\'top\',\'voicemail\')">📳 Voicemail</div>'
     + '</div>'
-    + '<div class="panel-content ' + (activeTopTab==='opener'?'active':'') + '" data-group="top" data-tab="opener">' + openerContent + '</div>'
+    + (hideOpener ? '' : '<div class="panel-content ' + (activeTopTab==='opener'?'active':'') + '" data-group="top" data-tab="opener">' + openerContent + '</div>')
     + (showOwnerBeta ? '<div class="panel-content ' + (activeTopTab==='ownerbeta'?'active':'') + '" data-group="top" data-tab="ownerbeta">' + ownerContent + '</div>' : '')
     + (showOwnerBeta ? '<div class="panel-content ' + (activeTopTab==='restaurantbeta'?'active':'') + '" data-group="top" data-tab="restaurantbeta">' + restaurantContent + '</div>' : '')
     + '<div class="panel-content ' + (activeTopTab==='close'?'active':'') + '" data-group="top" data-tab="close">' + closeContent + '</div>'
