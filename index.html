@@ -1021,6 +1021,13 @@ function initApp() {
   buildCuisineList();
   document.getElementById('export-csv-btn').style.display = 'inline-block';
   document.getElementById('manual-btn').style.display = 'inline-block';
+  // Deep link by Salesforce Account Id: ?a=<Id> (stable — preferred for links stored in SF)
+  var amatch = window.location.search.match(/[?&]a=([^&]+)/);
+  if (amatch) {
+    var aid = decodeURIComponent(amatch[1]);
+    var aslug = idToSlug[aid];
+    if (aslug !== undefined && slugToIdx[aslug] !== undefined) { selectProspect(slugToIdx[aslug]); return; }
+  }
   // Deep link: if URL has ?r=<slug>, auto-load that restaurant
   var match = window.location.search.match(/[?&]r=([^&]+)/);
   if (match) {
