@@ -598,7 +598,7 @@ function afterAuth() {
   return loadCache().then(function(hit) {
     if (hit) {
       finishUI(); initApp();                              // instant from cache
-      networkLoad().then(function() { reindex(); if (current) render(); }).catch(function(){}); // refresh in background + re-render open account
+      networkLoad().then(function() { reindex(); if (current) render(); else tryDeepLink(); }).catch(function(){}); // refresh in background + re-render open account (or retry a deep link that missed the stale cache)
       return;
     }
     return networkLoad().then(function() { finishUI(); initApp(); });
@@ -1021,19 +1021,26 @@ function initApp() {
   buildCuisineList();
   document.getElementById('export-csv-btn').style.display = 'inline-block';
   document.getElementById('manual-btn').style.display = 'inline-block';
-  // Deep link by Salesforce Account Id: ?a=<Id> (stable — preferred for links stored in SF)
+  tryDeepLink();
+}
+
+// Resolve a ?a=<Salesforce Account Id> or ?r=<slug> deep link to a prospect.
+// Returns true if it selected one. Safe to re-run after a background data refresh.
+function tryDeepLink() {
+  // ?a=<Id> is the stable, SF-friendly form
   var amatch = window.location.search.match(/[?&]a=([^&]+)/);
   if (amatch) {
     var aid = decodeURIComponent(amatch[1]);
     var aslug = idToSlug[aid];
-    if (aslug !== undefined && slugToIdx[aslug] !== undefined) { selectProspect(slugToIdx[aslug]); return; }
+    if (aslug !== undefined && slugToIdx[aslug] !== undefined) { selectProspect(slugToIdx[aslug]); return true; }
   }
-  // Deep link: if URL has ?r=<slug>, auto-load that restaurant
+  // ?r=<slug>
   var match = window.location.search.match(/[?&]r=([^&]+)/);
   if (match) {
     var slug = decodeURIComponent(match[1]);
-    if (slugToIdx[slug] !== undefined) selectProspect(slugToIdx[slug]);
+    if (slugToIdx[slug] !== undefined) { selectProspect(slugToIdx[slug]); return true; }
   }
+  return false;
 }
 
 // --- Export a CSV of every restaurant + its unique URL (built from live data) ---
