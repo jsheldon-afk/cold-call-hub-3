@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seated · My Meez</title>
+<link rel="stylesheet" href="hub.css">
+<style>
+  .hello { margin-bottom: 18px; }
+  .hello h1 { letter-spacing: -.02em; margin: 6px 0 8px; }
+  .mm-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin: 0 0 18px; }
+  .mm-bar label { font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:6px; }
+  .mm-bar select, .mm-bar input { font:inherit; font-size:14px; color:var(--text); padding:7px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); }
+  .mm-bar input { min-width: 220px; }
+  .mm-note { color: var(--muted); font-size: 13px; margin-left:auto; }
+
+  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:18px; }
+  .kpi { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:12px 14px; cursor:pointer; text-align:left; font:inherit; color:inherit; border-top:4px solid var(--border); }
+  .kpi:hover { box-shadow: 0 1px 6px rgba(0,0,0,.06); }
+  .kpi.on { outline: 2px solid var(--text); outline-offset: -2px; }
+  .kpi b { display:block; font-size:28px; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .kpi span { font-size:12.5px; color:var(--muted); }
+  .kpi small { display:block; font-size:12px; margin-top:2px; }
+  .k-today { border-top-color: var(--blue); }  .k-today b { color: var(--blue-dk); }
+  .k-over { border-top-color: var(--red); }    .k-over b { color: var(--red); }
+  .k-cb { border-top-color: var(--purple); }   .k-cb b { color: var(--purple); }
+  .k-miss { border-top-color: #B3261E; }       .k-miss b { color: #B3261E; }
+  .k-up { border-top-color: var(--orange); }   .k-up b { color: var(--orange); }
+  .k-all { border-top-color: var(--green); }   .k-all b { color: var(--green); }
+
+  .sec { margin-bottom: 26px; }
+  .sec h2 { font-size:18px; display:flex; align-items:baseline; gap:10px; }
+  .sec h2 .ct { font-size:13px; color:var(--muted); font-weight:600; }
+  .sec .why { color:var(--muted); font-size:13px; margin:-4px 0 10px; }
+  .empty { background:var(--white); border:1px dashed var(--border); border-radius:12px; padding:16px; color:var(--muted); font-size:14px; }
+
+  .acc { background:var(--white); border:1px solid var(--border); border-radius:12px; margin-bottom:8px; overflow:hidden; }
+  .acc-h { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:10px 14px; }
+  .acc-h .nm { font-weight:700; color:var(--text); text-decoration:none; }
+  .acc-h .nm:hover { text-decoration:underline; }
+  .acc-h .meta { color:var(--muted); font-size:12.5px; }
+  .acc-h .tags { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .t-today { background:var(--blue-lt); color:var(--blue-dk); }
+  .t-done { background:var(--green-lt); color:var(--green); }
+  .t-over { background:var(--red-lt); color:var(--red); }
+  .t-cb { background:var(--purple-lt); color:var(--purple); }
+  .t-miss { background:#FCEBEB; color:#B3261E; }
+  .t-up { background:var(--orange-lt); color:var(--orange); }
+  .t-now { background:#E1F5EE; color:#0F6E56; }
+  .t-dm { background:var(--purple-lt); color:var(--purple); }
+  table.ct { width:100%; border-collapse:collapse; font-size:13.5px; border-top:1px solid var(--border); }
+  table.ct td { padding:7px 14px; vertical-align:top; }
+  table.ct tr + tr td { border-top:1px solid #F0EEE8; }
+  table.ct .who a { color:var(--text); font-weight:600; text-decoration:none; }
+  table.ct .who a:hover { text-decoration:underline; }
+  table.ct .who .ttl { color:var(--muted); font-size:12px; }
+  table.ct .ch { white-space:nowrap; font-weight:600; }
+  table.ct .ph { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  table.ct .ph a { color:var(--blue); text-decoration:none; }
+  table.ct .st { white-space:nowrap; }
+  table.ct .dt { white-space:nowrap; color:var(--muted); font-size:12.5px; }
+  .steps { display:inline-flex; gap:3px; vertical-align:middle; margin-right:6px; }
+  .steps i { width:9px; height:9px; border-radius:50%; border:1.5px solid var(--blue); display:inline-block; }
+  .steps i.f { background:var(--blue); }
+
+  table.team { width:100%; border-collapse:collapse; background:var(--white); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:14px; }
+  table.team th, table.team td { padding:9px 12px; text-align:right; white-space:nowrap; }
+  table.team th:first-child, table.team td:first-child { text-align:left; }
+  table.team thead th { font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); background:#FAF9F6; border-bottom:1px solid var(--border); }
+  table.team tbody tr { border-top:1px solid var(--border); cursor:pointer; }
+  table.team tbody tr:hover { background:#FAF9F6; }
+  table.team .bad { color:var(--red); font-weight:800; }
+  .more { font:inherit; font-size:13px; border:1px solid var(--border); background:var(--white); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  .help { margin-top:18px; color:var(--muted); font-size:12.5px; line-height:1.55; max-width:86ch; }
+  .help b { color:var(--text); }
+  @media (max-width:720px){ table.ct .hide-sm { display:none; } .mm-note { margin-left:0; } }
+</style>
+</head>
+<body>
+<div id="hub-gate"><div class="card">
+  <h1>My Meez</h1>
+  <p>Sign in with your <strong>@seatedapp.io</strong> Google account.</p>
+  <div id="hub-gate-btn"></div>
+  <div id="hub-gate-msg"></div>
+</div></div>
+
+<header class="topbar">
+  <a class="title" href="home.html">Seated · Cold Call Hub</a>
+  <nav aria-label="Hub">
+    <a href="home.html">Home</a>
+    <a href="index.html">Prospect lookup</a>
+    <a href="my-day/">My day</a>
+    <a href="mymeez.html" aria-current="page">My Meez</a>
+    <a href="tracker.html">Sales tracker</a>
+    <a href="dialpace.html">Dial pace</a>
+    <a href="how-it-works.html">How it works</a>
+    <span class="who" id="hub-who"></span>
+    <button type="button" onclick="hubSignOut()">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <div class="hello">
+    <p class="eyebrow" id="today"></p>
+    <h1 id="mm-title">My Meez</h1>
+    <p class="lede">The accounts Meez is working for you: what's due today, what's behind, your callbacks, and what's coming up. Grouped by restaurant, since you work the account, not the number.</p>
+  </div>
+
+  <div class="mm-bar">
+    <label>Rep <select id="mm-rep"></select></label>
+    <input id="mm-q" type="search" placeholder="Find a restaurant or contact">
+    <span class="mm-note" id="mm-status">Loading…</span>
+  </div>
+
+  <div id="mm-team" hidden></div>
+  <div id="mm-rep-view">
+    <div class="kpis" id="mm-kpis"></div>
+    <div id="mm-body"></div>
+  </div>
+
+  <div class="help">
+    <b>Due today</b>: on today's Meez list (your Nooks prospecting list). It turns green once a call is logged today.
+    <b>Behind</b>: a cadence call that was due on an earlier day and hasn't been made since. Work these first.
+    <b>Callbacks</b>: owners you reached, on the date of your Nooks reminder. <b>Missed</b> = the reminder date passed with no call logged.
+    <b>No reminder</b> = you reached the owner but there's no Nooks reminder for them, so set one.
+    <b>Next list Meez builds</b>: due, but not on today's list (today's list was full, or the restaurant is closed today). Meez schedules it in a coming morning; nothing for you to do.
+    <b>Coming up</b>: cadence calls scheduled for the next workdays. Dots show the step: ● done, ○ to go, out of 4.
+    Something look wrong? Ask in <b>#meez-help-me</b> in Slack.
+  </div>
+</main>
+
+<script>
+(function () {
+  var SHEET_ID = '1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk';
+  var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
+  var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+  var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
+  var TABS = ['meez', 'meez_status'];
+  var RELOAD_MS = 5 * 60 * 1000;
+  var MAX_STEPS = 4;              // Meez cadence: 4 calls per line
+  var SHOW = 25;                  // accounts shown per section before "Show more"
+  var SF = 'https://seatedapp.lightning.force.com/lightning/r/';
+  var token = null, started = false, ALL = [], me = '', sel = '', focus = '', status = {};
+  var shown = {};
+
+  // ---------- dates (all New York) ----------
+  function nyDay(dt) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(dt); }
+  var TODAY = nyDay(new Date());
+  document.getElementById('today').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  function pd(s) { var p = String(s).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function iso(d) { return d.toISOString().slice(0, 10); }
+  function workdaysBetween(a, b) { // workdays after a, up to and including b
+    if (!a || !b || a >= b) return 0;
+    var d = pd(a), e = pd(b), n = 0;
+    while (d < e) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6) n++; }
+    return n;
+  }
+  function addWorkdays(a, k) { var d = pd(a); while (k > 0) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6) k--; } return iso(d); }
+  function label(s) {
+    if (!s) return '';
+    if (s === TODAY) return 'Today';
+    var d = pd(s), t = pd(TODAY), diff = Math.round((d - t) / 864e5);
+    if (diff === 1) return 'Tomorrow';
+    if (diff === -1) return 'Yesterday';
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
+  function dayStr(v) { // Sheets may return a date string or a serial number
+    if (v === '' || v == null) return '';
+    if (typeof v === 'number') return iso(new Date(Date.UTC(1899, 11, 30) + v * 864e5));
+    return String(v).slice(0, 10);
+  }
+
+  // ---------- classify each contact ----------
+  // Active: due today / behind / called (next step set tomorrow) / coming up.  Callback: today / missed / upcoming / no reminder.
+  function classify(c) {
+    var nd = c.next_date, lc = c.last_call, calledToday = lc === TODAY;
+    c.calledToday = calledToday;
+    if (c.status === 'Callback') {
+      if (!nd) { c.k = 'cb_none'; return; }
+      if (nd > TODAY) { c.k = 'cb_up'; return; }
+      if (nd === TODAY) { c.k = calledToday ? 'cb_done' : 'cb_today'; return; }
+      if (lc && lc >= nd) { c.k = calledToday ? 'cb_done' : 'cb_followed'; return; }
+      c.k = 'cb_miss'; c.late = workdaysBetween(nd, TODAY); return;
+    }
+    // On today's Nooks list = Call Priority set (the list report: Active, Next Call Date <= today, Call Priority not blank).
+    var listed = c.priority !== '' && c.priority != null;
+    if (!nd) { c.k = 'unsched'; return; }
+    if (nd > TODAY) { c.k = 'up'; return; }
+    if (lc && lc >= nd) { c.k = calledToday ? 'done' : 'waiting'; return; }
+    if (!listed) { c.k = 'held'; return; }      // due, but Meez left it off today's list (list full, restaurant closed...)
+    if (nd === TODAY) { c.k = 'due'; return; }
+    c.k = 'behind'; c.late = workdaysBetween(nd, TODAY);
+  }
+
+  function byAccount(rows) {
+    var m = {}, out = [];
+    rows.forEach(function (c) {
+      var a = m[c.account_id];
+      if (!a) { a = m[c.account_id] = { id: c.account_id, name: c.account, market: c.market, gmv: +c.gmv || 0, rep: c.rep, email: c.rep_email, cs: [] }; out.push(a); }
+      a.cs.push(c);
+    });
+    out.forEach(function (a) {
+      a.cs.sort(function (x, y) { return (x.channel === 'Mobile' ? 0 : 1) - (y.channel === 'Mobile' ? 0 : 1) || (+x.priority || 9e9) - (+y.priority || 9e9); });
+      var ks = a.cs.map(function (c) { return c.k; });
+      a.has = function (k) { return ks.indexOf(k) >= 0; };
+      a.late = Math.max.apply(null, a.cs.map(function (c) { return c.late || 0; }));
+      a.prio = Math.min.apply(null, a.cs.map(function (c) { return +c.priority || 9e9; }));
+      var up = a.cs.filter(function (c) { return c.k === 'up' || c.k === 'cb_up'; }).map(function (c) { return c.next_date; }).sort();
+      a.nextUp = up[0] || '';
+      var cbd = a.cs.filter(function (c) { return c.status === 'Callback' && c.next_date; }).map(function (c) { return c.next_date; }).sort();
+      a.cbDate = cbd[0] || '';
+    });
+    return out;
+  }
+
+  // ---------- render helpers ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function money(n) { return n ? '$' + Math.round(n).toLocaleString('en-US') + '/mo predicted' : ''; }
+  function sfLink(obj, id) { return /^[A-Za-z0-9]{15,18}$/.test(String(id)) ? SF + obj + '/' + id + '/view' : '#'; }
+  function telHref(p) { var d = String(p || '').replace(/[^\d+]/g, ''); return d ? 'tel:' + d : ''; }
+  function steps(c) {
+    var n = Math.max(0, Math.min(MAX_STEPS, +c.attempt || 0)), s = '<span class="steps" title="' + n + ' of ' + MAX_STEPS + ' calls made">';
+    for (var i = 0; i < MAX_STEPS; i++) s += '<i class="' + (i < n ? 'f' : '') + '"></i>';
+    return s + '</span>';
+  }
+  function stateTag(c) {
+    switch (c.k) {
+      case 'due': return '<span class="tag t-today">Due today</span>';
+      case 'done': return '<span class="tag t-done">Called today</span>';
+      case 'behind': return '<span class="tag t-over">Behind ' + c.late + ' workday' + (c.late === 1 ? '' : 's') + '</span>';
+      case 'waiting': return '<span class="tag t-done">Called ' + esc(label(c.last_call)) + '</span>';
+      case 'up': return '<span class="tag t-up">' + esc(label(c.next_date)) + '</span>';
+      case 'unsched': return '<span class="tag t-up">Not scheduled</span>';
+      case 'held': return '<span class="tag t-up" title="Due, but not on today\'s list. Meez puts it back on a list when there\'s room or the restaurant is open.">Next list Meez builds</span>';
+      case 'cb_today': return '<span class="tag t-cb">Callback today</span>';
+      case 'cb_done': return '<span class="tag t-done">Called back today</span>';
+      case 'cb_miss': return '<span class="tag t-miss">Missed callback · ' + esc(label(c.next_date)) + '</span>';
+      case 'cb_followed': return '<span class="tag t-done">Called back ' + esc(label(c.last_call)) + '</span>';
+      case 'cb_up': return '<span class="tag t-cb">Callback ' + esc(label(c.next_date)) + '</span>';
+      case 'cb_none': return '<span class="tag t-miss">No reminder set</span>';
+    }
+    return '';
+  }
+  function accHTML(a) {
+    var tags = [];
+    if (a.cs.some(function (c) { return +c.callable_now === 1 && (c.k === 'due' || c.k === 'behind'); })) tags.push('<span class="tag t-now" title="Restaurant is open (or opens within the hour), so you can call now">Callable now</span>');
+    if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
+    var h = '<div class="acc"><div class="acc-h"><a class="nm" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">' + esc(a.name || '(no name)') + '</a>'
+      + '<span class="meta">' + esc([a.market, money(a.gmv), sel === '*' ? a.rep : ''].filter(Boolean).join(' · ')) + '</span>'
+      + '<span class="tags">' + tags.join('') + '</span></div><table class="ct">';
+    a.cs.forEach(function (c) {
+      var tel = telHref(c.phone);
+      h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>'
+        + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '') + '</td>'
+        + '<td class="ch">' + (c.channel === 'Mobile' ? '📱 Mobile' : c.channel === 'Restaurant' ? '☎️ Restaurant line' : esc(c.channel || '')) + '</td>'
+        + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
+        + '<td class="st">' + (c.status === 'Active' ? steps(c) : '') + stateTag(c) + '</td>'
+        + '<td class="dt hide-sm">' + (c.last_call ? 'Last call ' + esc(label(c.last_call)) : 'Not called yet') + '</td></tr>';
+    });
+    return h + '</table></div>';
+  }
+  function section(key, title, why, accs, sortFn) {
+    accs = accs.slice().sort(sortFn);
+    var n = shown[key] || SHOW, h = '<section class="sec" id="s-' + key + '"><h2>' + esc(title) + ' <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>';
+    if (why) h += '<p class="why">' + why + '</p>';
+    if (!accs.length) return h + '<div class="empty">Nothing here right now.</div></section>';
+    h += accs.slice(0, n).map(accHTML).join('');
+    if (accs.length > n) h += '<button class="more" data-more="' + key + '">Show ' + Math.min(SHOW, accs.length - n) + ' more of ' + (accs.length - n) + '</button>';
+    return h + '</section>';
+  }
+  var byPrio = function (a, b) { return a.prio - b.prio || b.gmv - a.gmv; };
+  var byLate = function (a, b) { return b.late - a.late || b.gmv - a.gmv; };
+  var byNext = function (a, b) { return (a.nextUp < b.nextUp ? -1 : a.nextUp > b.nextUp ? 1 : 0) || b.gmv - a.gmv; };
+  var byCb = function (a, b) { return (a.cbDate < b.cbDate ? -1 : a.cbDate > b.cbDate ? 1 : 0) || b.gmv - a.gmv; };
+  var byGmv = function (a, b) { return b.gmv - a.gmv; };
+
+  function kpi(cls, key, n, lab, sub) {
+    return '<button class="kpi ' + cls + (focus === key ? ' on' : '') + '" data-focus="' + key + '"><b>' + n + '</b><span>' + lab + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+  }
+
+  function renderRep() {
+    var q = document.getElementById('mm-q').value.trim().toLowerCase();
+    var rows = ALL.filter(function (c) { return sel === '*' || c.rep_email === sel; });
+    if (q) rows = rows.filter(function (c) { return (c.account + ' ' + c.contact + ' ' + c.phone).toLowerCase().indexOf(q) >= 0; });
+    var accs = byAccount(rows);
+    var A = function (f) { return accs.filter(f); };
+    var dueAcc = A(function (a) { return a.has('due') || a.has('done') && a.cs.some(function (c) { return c.next_date === TODAY; }); });
+    var dueLeft = A(function (a) { return a.has('due'); });
+    var behind = A(function (a) { return a.has('behind'); });
+    var cbToday = A(function (a) { return a.has('cb_today') || a.has('cb_done'); });
+    var cbLeft = A(function (a) { return a.has('cb_today'); });
+    var cbMiss = A(function (a) { return a.has('cb_miss') || a.has('cb_none'); });
+    var cbUp = A(function (a) { return a.has('cb_up') && !a.has('cb_today') && !a.has('cb_miss'); });
+    var horizon = addWorkdays(TODAY, 5);
+    var up = A(function (a) { return a.has('up') && a.nextUp && a.nextUp <= horizon && !a.has('due') && !a.has('behind'); });
+    var cadence = A(function (a) { return a.cs.some(function (c) { return c.status === 'Active'; }); });
+
+    document.getElementById('mm-kpis').innerHTML =
+      kpi('k-today', 'today', dueLeft.length, 'Due today, left to call', dueAcc.length + ' accounts on today\'s list')
+      + kpi('k-over', 'behind', behind.length, 'Behind', 'cadence calls from earlier days')
+      + kpi('k-cb', 'callbacks', cbLeft.length, 'Callbacks left today', cbToday.length + ' scheduled today')
+      + kpi('k-miss', 'missed', cbMiss.length, 'Missed or no reminder', 'callbacks to fix')
+      + kpi('k-up', 'upcoming', up.length, 'Coming up', 'next 5 workdays')
+      + kpi('k-all', 'all', cadence.length, 'In cadence', 'accounts Meez is working');
+
+    var S = {
+      behind: section('behind', 'Behind', 'Cadence calls that were due on an earlier day and haven\'t been made. Oldest first.', behind, byLate),
+      missed: section('missed', 'Missed callbacks & no reminder', 'You reached the owner. Call them back, and set a Nooks reminder for any time you agree.', cbMiss, byCb),
+      callbacks: section('callbacks', 'Callbacks today', '', cbToday, byGmv),
+      today: section('today', 'Due today', 'Today\'s Meez list, in Nooks Call Priority order. Mobiles and the restaurant line are due the same day.', dueAcc, byPrio),
+      upcoming: section('upcoming', 'Coming up', 'Cadence calls and callbacks in the next 5 workdays.', up.concat(cbUp), byNext),
+      all: section('all', 'Everything in cadence', 'Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
+    };
+    var order = focus ? [focus] : ['behind', 'missed', 'callbacks', 'today', 'upcoming'];
+    document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
+  }
+
+  function renderTeam() {
+    var reps = {};
+    ALL.forEach(function (c) {
+      var r = reps[c.rep_email] || (reps[c.rep_email] = { email: c.rep_email, name: c.rep, acc: {}, due: {}, left: {}, behind: {}, cb: {}, miss: {} });
+      r.acc[c.account_id] = 1;
+      if (c.k === 'due' || (c.k === 'done' && c.next_date === TODAY)) r.due[c.account_id] = 1;
+      if (c.k === 'due') r.left[c.account_id] = 1;
+      if (c.k === 'behind') r.behind[c.account_id] = 1;
+      if (c.k === 'cb_today' || c.k === 'cb_done') r.cb[c.account_id] = 1;
+      if (c.k === 'cb_miss' || c.k === 'cb_none') r.miss[c.account_id] = 1;
+    });
+    var n = function (o) { return Object.keys(o).length; };
+    var list = Object.keys(reps).map(function (k) { return reps[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    var h = '<table class="team"><thead><tr><th>Rep</th><th>Accounts</th><th>Due today</th><th>Left to call</th><th>Behind</th><th>Callbacks today</th><th>Missed / no reminder</th></tr></thead><tbody>';
+    list.forEach(function (r) {
+      var due = n(r.due), left = n(r.left);
+      h += '<tr data-rep="' + esc(r.email) + '"><td><b>' + esc(r.name || r.email) + '</b></td><td>' + n(r.acc) + '</td><td>' + due + '</td><td>' + left + '</td>'
+        + '<td class="' + (n(r.behind) ? 'bad' : '') + '">' + n(r.behind) + '</td><td>' + n(r.cb) + '</td><td class="' + (n(r.miss) ? 'bad' : '') + '">' + n(r.miss) + '</td></tr>';
+    });
+    document.getElementById('mm-team').innerHTML = '<section class="sec"><h2>Team</h2><p class="why">Accounts Meez is working per rep (cadence and callbacks). Click a rep to open their Meez.</p>' + h + '</tbody></table></section>';
+  }
+
+  function render() {
+    var team = sel === '';
+    document.getElementById('mm-team').hidden = !team;
+    document.getElementById('mm-rep-view').hidden = team;
+    document.getElementById('mm-q').hidden = team;
+    var o = document.getElementById('mm-rep').selectedOptions[0];
+    document.getElementById('mm-title').textContent = team ? 'Meez · Team' : sel === '*' ? 'Meez · Everyone' : (sel === me ? 'My Meez' : 'Meez · ' + (o ? o.textContent : ''));
+    if (team) renderTeam(); else renderRep();
+  }
+
+  function fillReps() {
+    var reps = {};
+    ALL.forEach(function (c) { if (c.rep_email) reps[c.rep_email] = c.rep || c.rep_email; });
+    var keys = Object.keys(reps).sort(function (a, b) { return reps[a].localeCompare(reps[b]); });
+    var s = document.getElementById('mm-rep');
+    s.innerHTML = '<option value="">Team overview</option>' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(reps[k]) + (k === me ? ' (you)' : '') + '</option>'; }).join('') + '<option value="*">Everyone (all accounts)</option>';
+    if (sel === null || sel === undefined || (sel && sel !== '*' && !reps[sel])) sel = reps[me] ? me : '';
+    s.value = sel;
+  }
+
+  // ---------- Google token + Sheets read (shares the tracker's token) ----------
+  function storedToken() {
+    for (var i = 0; i < TOKEN_KEYS.length; i++) {
+      try { var a = JSON.parse(localStorage.getItem(TOKEN_KEYS[i]) || 'null'); if (a && a.accessToken && a.expiresAt > Date.now()) return a.accessToken; } catch (e) {}
+    }
+    return null;
+  }
+  function gsi() {
+    return new Promise(function (ok, no) {
+      if (window.google && google.accounts && google.accounts.oauth2) return ok();
+      var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = ok; sc.onerror = function () { no(new Error('Google sign-in didn’t load.')); }; document.head.appendChild(sc);
+    });
+  }
+  function askToken() {
+    return gsi().then(function () {
+      return new Promise(function (ok, no) {
+        var done = false;
+        function settle(isOk, arg) { if (done) return; done = true; clearTimeout(timer); (isOk ? ok : no)(arg); }
+        var timer = setTimeout(function () { settle(false, new Error('Google didn’t respond — a popup may be blocked. Allow popups, then try again.')); }, 60000);
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope: SCOPE, hd: 'seatedapp.io',
+          callback: function (r) {
+            if (r && r.access_token) {
+              token = r.access_token;
+              try { localStorage.setItem('seated_tracker_auth', JSON.stringify({ accessToken: token, expiresAt: Date.now() + ((+r.expires_in || 3600) - 120) * 1000 })); } catch (e) {}
+              settle(true, token);
+            } else settle(false, new Error('Sign-in didn’t finish.'));
+          },
+          error_callback: function () { settle(false, new Error('Sign-in was cancelled or blocked.')); }
+        });
+        client.requestAccessToken({ prompt: '' });
+      });
+    });
+  }
+  function api(path) {
+    return fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + path, { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { if (!r.ok) { var e = new Error('Sheets ' + r.status); e.status = r.status; throw e; } return r.json(); });
+  }
+  function toRows(values) {
+    if (!values || !values.length) return [];
+    var head = values[0];
+    return values.slice(1).map(function (v) { var o = {}; head.forEach(function (h, i) { if (h) o[h] = v[i] == null ? '' : v[i]; }); return o; });
+  }
+  function loadSheet() {
+    return api('?fields=sheets.properties.title').then(function (meta) {
+      var have = (meta.sheets || []).map(function (s) { return s.properties.title; });
+      var tabs = TABS.filter(function (t) { return have.indexOf(t) >= 0; });
+      if (tabs.indexOf('meez') < 0) { var e = new Error('The Meez data isn’t set up yet (no “meez” tab in the Sales Tracker Data sheet).'); throw e; }
+      var q = tabs.map(function (t) { return 'ranges=' + encodeURIComponent(t); }).join('&');
+      return api('/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&' + q).then(function (r) {
+        var out = {}; (r.valueRanges || []).forEach(function (vr, i) { out[tabs[i]] = toRows(vr.values); });
+        return out;
+      });
+    });
+  }
+  function ago(isoStr) {
+    var t = Date.parse(isoStr); if (!t) return '';
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function load() {
+    var st = document.getElementById('mm-status');
+    loadSheet().then(function (data) {
+      ALL = (data.meez || []).map(function (c) {
+        c.rep_email = String(c.rep_email || '').toLowerCase();
+        c.next_date = dayStr(c.next_date); c.last_call = dayStr(c.last_call); c.seq_start = dayStr(c.seq_start);
+        classify(c); return c;
+      });
+      status = (data.meez_status || [])[0] || {};
+      fillReps();
+      render();
+      st.textContent = (status.updatedAt ? 'Updated ' + ago(status.updatedAt) : 'Loaded') + ' · refreshes every 15 min from Salesforce';
+    }).catch(function (e) {
+      if (e && e.status === 401) { token = null; TOKEN_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} }); run(); }
+      else st.textContent = (e && e.message) || 'Could not load Meez.';
+    });
+  }
+  function run() {
+    token = token || storedToken();
+    if (token) return load();
+    askToken().then(load).catch(function (e) { document.getElementById('mm-status').textContent = e.message; });
+  }
+
+  document.getElementById('mm-rep').addEventListener('change', function (ev) { sel = ev.target.value; focus = ''; shown = {}; render(); });
+  var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
+  document.addEventListener('click', function (ev) {
+    var k = ev.target.closest('[data-focus]');
+    if (k) { var f = k.getAttribute('data-focus'); focus = focus === f ? '' : f; render(); return; }
+    var m = ev.target.closest('[data-more]');
+    if (m) { var key = m.getAttribute('data-more'); shown[key] = (shown[key] || SHOW) + SHOW; render(); return; }
+    var tr = ev.target.closest('tr[data-rep]');
+    if (tr) { sel = tr.getAttribute('data-rep'); focus = ''; shown = {}; document.getElementById('mm-rep').value = sel; render(); window.scrollTo(0, 0); }
+  });
+
+  window.onHubSignedIn = function (profile) {
+    if (started) return; started = true;
+    me = String((profile && profile.email) || '').toLowerCase();
+    sel = null;
+    run();
+    setInterval(function () { if (token) load(); }, RELOAD_MS);
+  };
+})();
+</script>
+<script src="hub-auth.js"></script>
+</body>
+</html>
