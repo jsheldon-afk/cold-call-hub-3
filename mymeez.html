@@ -129,7 +129,7 @@
     <b>Behind</b>: a cadence call that was due on an earlier day and hasn't been made since. Work these first.
     <b>Callbacks</b>: owners you reached, on the date of your Nooks reminder. <b>Missed</b> = the reminder date passed with no call logged.
     <b>No reminder</b> = you reached the owner but there's no Nooks reminder for them, so set one.
-    <b>Next list Meez builds</b>: due, but not on today's list (today's list was full, or the restaurant is closed today). Meez schedules it in a coming morning; nothing for you to do.
+    <b>Next list Meez builds</b>: due, but not on today's list (today's list was full, or the restaurant is closed today). Meez schedules it in a coming morning; nothing for you to do. <b>Waiting for a list slot</b>: the same, for 2+ workdays: your list has had no room for it.
     <b>Coming up</b>: cadence calls scheduled for the next workdays. Dots show the step: ● done, ○ to go, out of 4.
     The red or purple line under a restaurant says why it's in that section. <b>Not in cadence</b> rows are other numbers on the account that Meez isn't calling, like an owner's mobile: anything you learn from them counts for the account.
     Something look wrong? Ask in <b>#meez-help-me</b> in Slack.
@@ -196,7 +196,7 @@
     if (!nd) { c.k = 'unsched'; return; }
     if (nd > TODAY) { c.k = 'up'; return; }
     if (lc && lc >= nd) { c.k = calledToday ? 'done' : 'waiting'; return; }
-    if (!listed) { c.k = 'held'; return; }      // due, but Meez left it off today's list (list full, restaurant closed...)
+    if (!listed) { c.k = 'held'; c.wait = workdaysBetween(nd, TODAY); return; }   // due, but Meez left it off today's list (list full, restaurant closed...)
     if (nd === TODAY) { c.k = 'due'; return; }
     c.k = 'behind'; c.late = workdaysBetween(nd, TODAY);
   }
@@ -240,7 +240,9 @@
       case 'waiting': return '<span class="tag t-done">Called ' + esc(label(c.last_call)) + '</span>';
       case 'up': return '<span class="tag t-up">' + esc(label(c.next_date)) + '</span>';
       case 'unsched': return '<span class="tag t-up">Not scheduled</span>';
-      case 'held': return '<span class="tag t-up" title="Due, but not on today\'s list. Meez puts it back on a list when there\'s room or the restaurant is open.">Next list Meez builds</span>';
+      case 'held': return c.wait >= 2
+        ? '<span class="tag t-over" title="Due, but Meez hasn\'t had room for it on your list. Ask in #meez-help-me if it matters.">Waiting for a list slot · ' + c.wait + ' workdays</span>'
+        : '<span class="tag t-up" title="Due, but not on today\'s list. Meez puts it back on a list when there\'s room or the restaurant is open.">Next list Meez builds</span>';
       case 'cb_today': return '<span class="tag t-cb">Callback today</span>';
       case 'cb_done': return '<span class="tag t-done">Called back today</span>';
       case 'cb_miss': return '<span class="tag t-miss">Missed callback · ' + esc(label(c.next_date)) + '</span>';
@@ -264,6 +266,9 @@
       return '<div class="why-line">Call ' + (Math.min(MAX_STEPS, (+b.attempt || 0) + 1)) + ' of ' + MAX_STEPS + ' was due ' + esc(shortDay(b.next_date))
         + ' · ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue · ' + since + ' call' + (since === 1 ? '' : 's') + ' logged since</div>';
     }
+    var w = a.cs.filter(function (c) { return c.k === 'held' && c.wait >= 2; })[0];
+    if (w && !a.cs.some(function (c) { return c.k === 'due' || c.k === 'done'; })) return '<div class="why-line">Due since ' + esc(shortDay(w.next_date)) + ', but Meez hasn\'t had room for it on your list for ' + w.wait + ' workdays'
+      + (a.other.some(function (o) { return o.mobile && o.role === 'Decisionmaker' && !(+o.bad_mobile) && !(+o.do_not_call); }) ? ' · the owner\'s mobile below isn\'t in cadence' : '') + '</div>';
     var m = a.cs.filter(function (c) { return c.k === 'cb_miss'; })[0];
     if (m) return '<div class="why-line cb">Callback was set for ' + esc(shortDay(m.next_date)) + ' · ' + m.late + ' workday' + (m.late === 1 ? '' : 's') + ' ago · no call logged since</div>';
     if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
@@ -286,7 +291,9 @@
         + '<td class="st">' + (c.status === 'Active' ? steps(c) : '') + stateTag(c) + '</td>'
         + '<td class="dt hide-sm">' + lastCallText(c) + '</td></tr>';
     });
-    a.other.forEach(function (o) {
+    var digits = function (p) { return String(p || '').replace(/\D/g, '').slice(-10); };
+    var inCad = {}; a.cs.forEach(function (c) { if (digits(c.phone)) inCad[digits(c.phone)] = 1; });
+    a.other.filter(function (o) { return !(o.status === 'Done' && (inCad[digits(o.phone)] || inCad[digits(o.mobile)])); }).forEach(function (o) {
       var num = (+o.bad_mobile ? '' : o.mobile) || o.phone, tel = telHref(num), isMob = num && num === o.mobile;
       h += '<tr class="oth"><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(o.contact || '(no name)') + '</a>'
         + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '') + '</td>'
@@ -356,7 +363,8 @@
   function renderTeam() {
     var reps = {};
     ALL.forEach(function (c) {
-      var r = reps[c.rep_email] || (reps[c.rep_email] = { email: c.rep_email, name: c.rep, acc: {}, due: {}, left: {}, behind: {}, cb: {}, miss: {} });
+      var r = reps[c.rep_email] || (reps[c.rep_email] = { email: c.rep_email, name: c.rep, acc: {}, due: {}, left: {}, behind: {}, cb: {}, miss: {}, wait: {} });
+      if (c.k === 'held' && c.wait >= 5) r.wait[c.account_id] = 1;
       r.acc[c.account_id] = 1;
       if (c.k === 'due' || (c.k === 'done' && c.next_date === TODAY)) r.due[c.account_id] = 1;
       if (c.k === 'due') r.left[c.account_id] = 1;
@@ -366,11 +374,11 @@
     });
     var n = function (o) { return Object.keys(o).length; };
     var list = Object.keys(reps).map(function (k) { return reps[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
-    var h = '<table class="team"><thead><tr><th>Rep</th><th>Accounts</th><th>Due today</th><th>Left to call</th><th>Behind</th><th>Callbacks today</th><th>Missed / no reminder</th></tr></thead><tbody>';
+    var h = '<table class="team"><thead><tr><th>Rep</th><th>Accounts</th><th>Due today</th><th>Left to call</th><th>Behind</th><th title="Due 5+ workdays ago, and Meez has had no room on the rep&#39;s list">Waiting 5+ days for a slot</th><th>Callbacks today</th><th>Missed / no reminder</th></tr></thead><tbody>';
     list.forEach(function (r) {
       var due = n(r.due), left = n(r.left);
       h += '<tr data-rep="' + esc(r.email) + '"><td><b>' + esc(r.name || r.email) + '</b></td><td>' + n(r.acc) + '</td><td>' + due + '</td><td>' + left + '</td>'
-        + '<td class="' + (n(r.behind) ? 'bad' : '') + '">' + n(r.behind) + '</td><td>' + n(r.cb) + '</td><td class="' + (n(r.miss) ? 'bad' : '') + '">' + n(r.miss) + '</td></tr>';
+        + '<td class="' + (n(r.behind) ? 'bad' : '') + '">' + n(r.behind) + '</td><td class="' + (n(r.wait) ? 'bad' : '') + '">' + n(r.wait) + '</td><td>' + n(r.cb) + '</td><td class="' + (n(r.miss) ? 'bad' : '') + '">' + n(r.miss) + '</td></tr>';
     });
     document.getElementById('mm-team').innerHTML = '<section class="sec"><h2>Team</h2><p class="why">Accounts Meez is working per rep (cadence and callbacks). Click a rep to open their Meez.</p>' + h + '</tbody></table></section>';
   }
