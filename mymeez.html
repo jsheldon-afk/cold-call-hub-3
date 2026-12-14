@@ -60,6 +60,11 @@
   table.ct .ph a { color:var(--blue); text-decoration:none; }
   table.ct .st { white-space:nowrap; }
   table.ct .dt { white-space:nowrap; color:var(--muted); font-size:12.5px; }
+  table.ct .hist { color:var(--muted); font-size:12px; margin-top:2px; }
+  table.ct .hist b { color:var(--text); font-weight:600; }
+  table.ct tr.oth td { background:#FBFAF7; }
+  .why-line { padding:0 14px 9px; font-size:13px; color:var(--red); }
+  .why-line.cb { color:var(--purple); }
   .steps { display:inline-flex; gap:3px; vertical-align:middle; margin-right:6px; }
   .steps i { width:9px; height:9px; border-radius:50%; border:1.5px solid var(--blue); display:inline-block; }
   .steps i.f { background:var(--blue); }
@@ -126,6 +131,7 @@
     <b>No reminder</b> = you reached the owner but there's no Nooks reminder for them, so set one.
     <b>Next list Meez builds</b>: due, but not on today's list (today's list was full, or the restaurant is closed today). Meez schedules it in a coming morning; nothing for you to do.
     <b>Coming up</b>: cadence calls scheduled for the next workdays. Dots show the step: ● done, ○ to go, out of 4.
+    The red or purple line under a restaurant says why it's in that section. <b>Not in cadence</b> rows are other numbers on the account that Meez isn't calling, like an owner's mobile: anything you learn from them counts for the account.
     Something look wrong? Ask in <b>#meez-help-me</b> in Slack.
   </div>
 </main>
@@ -136,12 +142,14 @@
   var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
-  var TABS = ['meez', 'meez_status'];
+  var TABS = ['meez', 'meez_status', 'meez_other'];
   var RELOAD_MS = 5 * 60 * 1000;
   var MAX_STEPS = 4;              // Meez cadence: 4 calls per line
   var SHOW = 25;                  // accounts shown per section before "Show more"
   var SF = 'https://seatedapp.lightning.force.com/lightning/r/';
-  var token = null, started = false, ALL = [], me = '', sel = '', focus = '', status = {};
+  // Meez's holidays (engine/meez_config.json sequence.holidays): not counted as workdays.
+  var HOLIDAYS = {}; ['2026-11-26', '2026-11-27', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-05-31', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'].forEach(function (d) { HOLIDAYS[d] = 1; });
+  var token = null, started = false, ALL = [], OTHER = {}, me = '', sel = '', focus = '', status = {};
   var shown = {};
 
   // ---------- dates (all New York) ----------
@@ -153,10 +161,10 @@
   function workdaysBetween(a, b) { // workdays after a, up to and including b
     if (!a || !b || a >= b) return 0;
     var d = pd(a), e = pd(b), n = 0;
-    while (d < e) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6) n++; }
+    while (d < e) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6 && !HOLIDAYS[iso(d)]) n++; }
     return n;
   }
-  function addWorkdays(a, k) { var d = pd(a); while (k > 0) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6) k--; } return iso(d); }
+  function addWorkdays(a, k) { var d = pd(a); while (k > 0) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6 && !HOLIDAYS[iso(d)]) k--; } return iso(d); }
   function label(s) {
     if (!s) return '';
     if (s === TODAY) return 'Today';
@@ -197,7 +205,7 @@
     var m = {}, out = [];
     rows.forEach(function (c) {
       var a = m[c.account_id];
-      if (!a) { a = m[c.account_id] = { id: c.account_id, name: c.account, market: c.market, gmv: +c.gmv || 0, rep: c.rep, email: c.rep_email, cs: [] }; out.push(a); }
+      if (!a) { a = m[c.account_id] = { id: c.account_id, name: c.account, market: c.market, gmv: +c.gmv || 0, rep: c.rep, email: c.rep_email, assigned: c.assigned, cs: [], other: OTHER[c.account_id] || [] }; out.push(a); }
       a.cs.push(c);
     });
     out.forEach(function (a) {
@@ -242,21 +250,50 @@
     }
     return '';
   }
+  function shortDay(d) { return pd(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); }
+  function lastCallText(c) {
+    var h = c.hist || [], L = h[h.length - 1];
+    if (L) return 'Last: <b>' + esc(L.res) + '</b> · ' + esc(label(L.d)) + (L.src === 'SalesLoft' ? ' (SalesLoft)' : '');
+    return c.last_call ? 'Last call ' + esc(label(c.last_call)) : 'Not called yet';
+  }
+  // One line saying why the account is in this section, from the contact that put it there.
+  function whyLine(a) {
+    var b = a.cs.filter(function (c) { return c.k === 'behind'; }).sort(function (x, y) { return (y.late || 0) - (x.late || 0); })[0];
+    if (b) {
+      var since = (b.hist || []).filter(function (h) { return h.d >= b.next_date; }).length;
+      return '<div class="why-line">Call ' + (Math.min(MAX_STEPS, (+b.attempt || 0) + 1)) + ' of ' + MAX_STEPS + ' was due ' + esc(shortDay(b.next_date))
+        + ' · ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue · ' + since + ' call' + (since === 1 ? '' : 's') + ' logged since</div>';
+    }
+    var m = a.cs.filter(function (c) { return c.k === 'cb_miss'; })[0];
+    if (m) return '<div class="why-line cb">Callback was set for ' + esc(shortDay(m.next_date)) + ' · ' + m.late + ' workday' + (m.late === 1 ? '' : 's') + ' ago · no call logged since</div>';
+    if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
+    return '';
+  }
   function accHTML(a) {
     var tags = [];
     if (a.cs.some(function (c) { return +c.callable_now === 1 && (c.k === 'due' || c.k === 'behind'); })) tags.push('<span class="tag t-now" title="Restaurant is open (or opens within the hour), so you can call now">Callable now</span>');
     if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
+    var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).join(' · ');
     var h = '<div class="acc"><div class="acc-h"><a class="nm" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">' + esc(a.name || '(no name)') + '</a>'
-      + '<span class="meta">' + esc([a.market, money(a.gmv), sel === '*' ? a.rep : ''].filter(Boolean).join(' · ')) + '</span>'
-      + '<span class="tags">' + tags.join('') + '</span></div><table class="ct">';
+      + '<span class="meta">' + esc(meta) + '</span><span class="tags">' + tags.join('') + '</span></div>' + whyLine(a) + '<table class="ct">';
     a.cs.forEach(function (c) {
-      var tel = telHref(c.phone);
+      var tel = telHref(c.phone), hist = c.hist || [];
       h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>'
-        + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '') + '</td>'
+        + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '')
+        + (hist.length > 1 ? '<div class="hist">Calls: ' + hist.slice(-6).map(function (x) { return esc(shortDay(x.d)) + ' ' + esc(x.res); }).join(' · ') + '</div>' : '') + '</td>'
         + '<td class="ch">' + (c.channel === 'Mobile' ? '📱 Mobile' : c.channel === 'Restaurant' ? '☎️ Restaurant line' : esc(c.channel || '')) + '</td>'
         + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
         + '<td class="st">' + (c.status === 'Active' ? steps(c) : '') + stateTag(c) + '</td>'
-        + '<td class="dt hide-sm">' + (c.last_call ? 'Last call ' + esc(label(c.last_call)) : 'Not called yet') + '</td></tr>';
+        + '<td class="dt hide-sm">' + lastCallText(c) + '</td></tr>';
+    });
+    a.other.forEach(function (o) {
+      var num = (+o.bad_mobile ? '' : o.mobile) || o.phone, tel = telHref(num), isMob = num && num === o.mobile;
+      h += '<tr class="oth"><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(o.contact || '(no name)') + '</a>'
+        + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '') + '</td>'
+        + '<td class="ch">' + (isMob ? '📱 Mobile' : '☎️ Phone') + '</td>'
+        + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
+        + '<td class="st"><span class="tag t-up" title="This contact isn\'t in a Meez cadence. Info you get from them counts for the account.">Not in cadence' + (o.status ? ' · ' + esc(o.status) : '') + '</span></td>'
+        + '<td class="dt hide-sm">' + esc(o.role === 'Decisionmaker' ? 'Decision maker' : o.role || '') + '</td></tr>';
     });
     return h + '</table></div>';
   }
@@ -426,9 +463,11 @@
       ALL = (data.meez || []).map(function (c) {
         c.rep_email = String(c.rep_email || '').toLowerCase();
         c.next_date = dayStr(c.next_date); c.last_call = dayStr(c.last_call); c.seq_start = dayStr(c.seq_start);
+        c.hist = String(c.calls || '').split(';').filter(Boolean).map(function (x) { var p = x.split('|'); return { d: p[0], res: p[1] || '', src: p[2] || '' }; });
         classify(c); return c;
       });
       status = (data.meez_status || [])[0] || {};
+      OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
       fillReps();
       render();
       st.textContent = (status.updatedAt ? 'Updated ' + ago(status.updatedAt) : 'Loaded') + ' · refreshes every 15 min from Salesforce';
