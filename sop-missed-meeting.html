@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missed Meeting · SOPs · Seated Cold Call Hub</title>
+<link rel="stylesheet" href="hub.css">
+<style>
+  .crumb { font-size: 13px; margin-bottom: 14px; }
+  .crumb a { text-decoration: none; }
+  .head { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin-bottom: 22px; }
+  .goalline { background: linear-gradient(transparent 60%, #FCE7A6 60%); font-weight: 700; }
+  .btn { display: inline-flex; gap: 6px; align-items: center; background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; color: var(--blue); text-decoration: none; }
+  .btn:hover { border-color: var(--blue); }
+  .steps { background: var(--white); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .step { display: grid; grid-template-columns: 44px 190px minmax(0, 1fr) 220px; gap: 16px; padding: 18px 20px; border-top: 1px solid var(--border); align-items: start; }
+  .step:first-child { border-top: 0; }
+  .num { width: 34px; height: 34px; border-radius: 50%; background: #F7D774; color: #1A1A1A; display: grid; place-items: center; font-weight: 700; }
+  .step.final .num { background: #2B2A2E; color: #F7D774; }
+  .when b { display: block; font-size: 15px; }
+  .when span { font-size: 13px; color: var(--muted); }
+  .step ul { margin: 0; padding-left: 18px; }
+  .step li { margin: 0 0 5px; }
+  .noans { border: 1px solid #EACF95; background: #FFF8EE; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .noans .k { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: #B5700F; display: block; margin-bottom: 3px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .nonneg { background: #2B2A2E; color: #fff; border-radius: 12px; padding: 20px 22px; }
+  .nonneg h2, .check h2 { font-size: 19px; margin-bottom: 12px; }
+  .nonneg h2 { color: #F7D774; }
+  .nonneg ul { list-style: none; margin: 0; padding: 0; }
+  .nonneg li { padding-left: 20px; position: relative; margin-bottom: 9px; }
+  .nonneg li::before { content: "◆"; color: #F7D774; position: absolute; left: 0; font-size: 11px; top: 3px; }
+  .check { background: var(--white); border: 1px solid #EACF95; border-radius: 12px; padding: 20px 22px; }
+  .check label { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; cursor: pointer; }
+  .check input { width: 17px; height: 17px; margin-top: 3px; accent-color: var(--green); flex: none; }
+  .check input:checked + span { color: var(--muted); text-decoration: line-through; }
+  .foot { margin-top: 22px; font-size: 12.5px; color: var(--muted); }
+  @media (max-width: 860px) {
+    .step { grid-template-columns: 44px minmax(0, 1fr); }
+    .step ul, .step .noans { grid-column: 2; }
+    .two { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="hub-gate"><div class="card">
+  <h1>Cold Call Hub</h1>
+  <p>Sign in with your <strong>@seatedapp.io</strong> Google account.</p>
+  <div id="hub-gate-btn"></div>
+  <div id="hub-gate-msg"></div>
+</div></div>
+
+<header class="topbar">
+  <a class="title" href="home.html">Seated · Cold Call Hub</a>
+  <nav aria-label="Hub">
+    <a href="home.html">Home</a>
+    <a href="index.html">Prospect lookup</a>
+    <a href="my-day/">My day</a>
+    <a href="mymeez.html">My Meez</a>
+    <a href="tracker.html">Sales tracker</a>
+    <a href="how-it-works.html">How it works</a>
+    <span class="who" id="hub-who"></span>
+    <button type="button" onclick="hubSignOut()">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <p class="crumb"><a href="home.html#sops">← SOPs</a></p>
+  <div class="head">
+    <div>
+      <p class="eyebrow">Sales SOP · Rep cheat sheet</p>
+      <h1>Missed Meeting</h1>
+      <p class="lede">Every meeting you book gets confirmed before it starts and chased the moment it should begin. <span class="goalline">Goal: a higher meeting hold rate and fewer no-shows.</span></p>
+    </div>
+    <a class="btn" href="sops/Missed-Meeting-SOP.pdf" target="_blank" rel="noopener">⬇ Printable PDF</a>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="num">1</div>
+      <div class="when"><b>Upon booking</b><span>Automated</span></div>
+      <ul>
+        <li>The automated confirmation email goes to the prospect.</li>
+        <li>Check the calendar invite has the right <b>contact info, meeting link, date and time</b>.</li>
+      </ul>
+      <div></div>
+    </div>
+    <div class="step">
+      <div class="num">2</div>
+      <div class="when"><b>Morning of</b><span>Call</span></div>
+      <ul>
+        <li>Call to confirm attendance and that they've <b>accepted the calendar invite</b>.</li>
+        <li>Invite already accepted? Skip this and go to step 3.</li>
+      </ul>
+      <div class="noans"><span class="k">NO ANSWER?</span>Move on to the one-hour call.</div>
+    </div>
+    <div class="step">
+      <div class="num">3</div>
+      <div class="when"><b>One hour before</b><span>Call</span></div>
+      <ul>
+        <li>Call to reconfirm attendance and availability.</li>
+      </ul>
+      <div class="noans"><span class="k">NO ANSWER?</span>Leave a voicemail.</div>
+    </div>
+    <div class="step">
+      <div class="num">4</div>
+      <div class="when"><b>At start time</b><span>Prospect hasn't joined</span></div>
+      <ul>
+        <li>Call the prospect's <b>cell</b> immediately.</li>
+        <li>Call the <b>restaurant</b> and ask the gatekeeper (GK) to connect you with the point of contact (POC).</li>
+        <li>Ask the GK to call or text the POC while you hold.</li>
+        <li><b>Stay in the virtual meeting</b> the whole time.</li>
+      </ul>
+      <div class="noans"><span class="k">NO ANSWER?</span>Voicemail on the cell, then go through the GK.</div>
+    </div>
+    <div class="step final">
+      <div class="num">5</div>
+      <div class="when"><b>5–7 min after start</b><span>Still no prospect</span></div>
+      <ul>
+        <li>Exit the meeting.</li>
+        <li>Set the opportunity stage to <b>Missed Meeting</b> in Salesforce right away.</li>
+        <li>Document the outcome and every contact attempt.</li>
+        <li>Create a <b>follow-up task</b> to reconnect and reschedule.</li>
+      </ul>
+      <div></div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="nonneg">
+      <h2>Non-negotiables</h2>
+      <ul>
+        <li>Every meeting follows this confirmation procedure.</li>
+        <li>An unanswered confirmation call does <b>not</b> mean the meeting is canceled.</li>
+        <li>Every missed meeting has a documented next step and a follow-up task.</li>
+        <li>Salesforce accurately reflects the outcome of every scheduled meeting.</li>
+      </ul>
+    </div>
+    <div class="check">
+      <h2>Missed-meeting checklist</h2>
+      <p class="small muted">Before you leave a no-show behind:</p>
+      <label><input type="checkbox"><span>Stage set to <b>Missed Meeting</b> in Salesforce</span></label>
+      <label><input type="checkbox"><span>Outcome documented on the opportunity</span></label>
+      <label><input type="checkbox"><span>Every attempt logged: cell, voicemail, restaurant, GK</span></label>
+      <label><input type="checkbox"><span>Follow-up task created to reconnect and reschedule</span></label>
+    </div>
+  </div>
+
+  <p class="foot">Seated · Sales SOPs · Updated December 11, 2026 · See who has meetings to rebook in <a href="collateral.html#missed">Missed meetings &amp; follow-ups</a>.</p>
+</main>
+<script src="hub-auth.js"></script>
+</body>
+</html>
