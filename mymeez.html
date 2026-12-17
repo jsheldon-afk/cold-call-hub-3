@@ -6,104 +6,151 @@
 <title>Seated · My Meez</title>
 <link rel="stylesheet" href="hub.css">
 <style>
-  .hello { margin-bottom: 18px; }
-  .hello h1 { letter-spacing: -.02em; margin: 6px 0 8px; }
-  .mm-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin: 0 0 18px; }
-  .mm-bar label { font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:6px; }
-  .mm-bar select, .mm-bar input { font:inherit; font-size:14px; color:var(--text); padding:7px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); }
-  .mm-bar input { min-width: 220px; }
-  .mm-note { color: var(--muted); font-size: 13px; margin-left:auto; }
+  /* My Meez: a rep's calling day. Barlow (two widths) for a call-floor scoreboard feel; hub palette.
+     Color means one thing each: green = called, red = overdue / missed, purple = callbacks, blue = mobiles / selection,
+     grey = capacity only (what's left on a track), never an activity. */
+  :root { --done:#0F6E56; --done-lt:#E1F5EE; --late:#A3321E; --late-lt:#FBE9E5; --cb:#3C3489; --cb-lt:#EEEDFE;
+          --mob:#185FA5; --rest:#7FA9D6; --track:#E4E1D9; --ink:#1A1A1A; }
+  main { max-width: 1180px; }
+  main, main input, main select, main button { font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .num, .mm-head h1, .sec h2, .day h2, .tabs b, .hr-big, .led-big { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-variant-numeric: tabular-nums; }
 
-  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:18px; }
-  .kpi { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:12px 14px; cursor:pointer; text-align:left; font:inherit; color:inherit; border-top:4px solid var(--border); }
-  .kpi:hover { box-shadow: 0 1px 6px rgba(0,0,0,.06); }
-  .kpi.on { outline: 2px solid var(--text); outline-offset: -2px; }
-  .kpi b { display:block; font-size:28px; line-height:1.1; font-variant-numeric:tabular-nums; }
-  .kpi span { font-size:12.5px; color:var(--muted); }
-  .kpi small { display:block; font-size:12px; margin-top:2px; }
-  .k-today { border-top-color: var(--blue); }  .k-today b { color: var(--blue-dk); }
-  .k-over { border-top-color: var(--red); }    .k-over b { color: var(--red); }
-  .k-cb { border-top-color: var(--purple); }   .k-cb b { color: var(--purple); }
-  .k-miss { border-top-color: #B3261E; }       .k-miss b { color: #B3261E; }
-  .k-up { border-top-color: var(--orange); }   .k-up b { color: var(--orange); }
-  .k-all { border-top-color: var(--green); }   .k-all b { color: var(--green); }
+  /* header */
+  .mm-head { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 24px; margin: 4px 0 22px; }
+  .mm-head h1 { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -.01em; margin: 0; }
+  .mm-head .date { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+  .mm-tools { margin-left:auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:10px; max-width: 560px; }
+  .mm-tools select, .mm-tools input { font-size:14px; color:var(--ink); padding:8px 11px; border:1px solid var(--border); border-radius:8px; background:var(--white); }
+  .mm-tools input { min-width: 230px; }
+  .mm-tools select:focus-visible, .mm-tools input:focus-visible, main button:focus-visible, .day select:focus-visible { outline: 2px solid var(--mob); outline-offset: 2px; }
+  #mm-status { color: var(--muted); font-size: 13px; flex-basis: 100%; text-align: right; }
 
-  .sec { margin-bottom: 26px; }
-  .sec h2 { font-size:18px; display:flex; align-items:baseline; gap:10px; }
-  .sec h2 .ct { font-size:13px; color:var(--muted); font-weight:600; }
-  .sec .why { color:var(--muted); font-size:13px; margin:-4px 0 10px; }
-  .empty { background:var(--white); border:1px dashed var(--border); border-radius:12px; padding:16px; color:var(--muted); font-size:14px; }
+  /* the day panel */
+  .day { display:grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); background:var(--white); border:1px solid var(--border); border-radius:16px; margin-bottom: 26px; }
+  .day > section { padding: 20px 24px 22px; }
+  .day > section + section { border-left: 1px solid var(--border); }
+  .day h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 6px; letter-spacing: .01em; }
+  .led-top { display:flex; align-items:baseline; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 16px; }
+  .led-big { font-size: 64px; font-weight: 700; line-height: .9; }
+  .led-top .what { font-size: 18px; font-weight: 600; }
+  .led-top .sub { color: var(--muted); font-size: 14px; flex-basis: 100%; }
+  .led-top .sub b { color: var(--late); font-weight: 600; }
+  .lane { display:grid; grid-template-columns: 150px minmax(0,1fr) 70px; align-items:center; gap: 12px; margin-top: 10px; }
+  .lane .nm { font-size: 14px; font-weight: 600; }
+  .lane .ct { font-size: 15px; text-align: right; font-weight: 600; }
+  .lane .ct span { color: var(--muted); font-weight: 400; }
+  .cells { display:grid; gap: 3px 2px; }
+  .cells i { height: 20px; border-radius: 1.5px; background: var(--track); min-width: 0; }
+  .cells i.d { background: var(--done); }
+  .cells i.l { background: var(--late-lt); box-shadow: inset 0 -3px 0 var(--late); }
+  .legend { display:flex; flex-wrap:wrap; gap: 6px 16px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display:inline-block; width:8px; height:12px; border-radius:1.5px; margin-right:6px; vertical-align:-1px; background: var(--track); }
+  .legend i.d { background: var(--done); } .legend i.l { background: var(--late-lt); box-shadow: inset 0 -3px 0 var(--late); }
+  .acc-line { margin-top: 14px; font-size: 14px; }
+  .acc-line b { font-family:'Barlow Semi Condensed',sans-serif; font-size: 17px; }
 
-  .acc { background:var(--white); border:1px solid var(--border); border-radius:12px; margin-bottom:8px; overflow:hidden; }
-  .acc-h { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:10px 14px; }
-  .acc-h .nm { font-weight:700; color:var(--text); text-decoration:none; }
-  .acc-h .nm:hover { text-decoration:underline; }
-  .acc-h .meta { color:var(--muted); font-size:12.5px; }
-  .acc-h .tags { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
-  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
-  .t-today { background:var(--blue-lt); color:var(--blue-dk); }
-  .t-done { background:var(--green-lt); color:var(--green); }
-  .t-over { background:var(--red-lt); color:var(--red); }
-  .t-cb { background:var(--purple-lt); color:var(--purple); }
-  .t-miss { background:#FCEBEB; color:#B3261E; }
-  .t-up { background:var(--orange-lt); color:var(--orange); }
-  .t-now { background:#E1F5EE; color:#0F6E56; }
-  .t-fin { background:#EBEEF8; color:#3B4A85; }
-  .t-dm { background:var(--purple-lt); color:var(--purple); }
-  table.ct { width:100%; border-collapse:collapse; font-size:13.5px; border-top:1px solid var(--border); }
-  table.ct td { padding:7px 14px; vertical-align:top; }
-  table.ct tr + tr td { border-top:1px solid #F0EEE8; }
-  table.ct .who a { color:var(--text); font-weight:600; text-decoration:none; }
-  table.ct .who a:hover { text-decoration:underline; }
-  table.ct .who .ttl { color:var(--muted); font-size:12px; }
-  table.ct .ch { white-space:nowrap; font-weight:600; }
-  table.ct .ph { white-space:nowrap; font-variant-numeric:tabular-nums; }
-  table.ct .ph a { color:var(--blue); text-decoration:none; }
-  table.ct .st { white-space:nowrap; }
-  table.ct .dt { white-space:nowrap; color:var(--muted); font-size:12.5px; }
-  table.ct .hist { color:var(--muted); font-size:12px; margin-top:2px; }
-  table.ct .hist b { color:var(--text); font-weight:600; }
-  table.ct tr.oth td { background:#FBFAF7; }
-  .why-line { padding:0 14px 9px; font-size:13px; color:var(--red); }
-  .why-line.cb { color:var(--purple); }
-  .steps { display:inline-flex; gap:3px; vertical-align:middle; margin-right:6px; }
-  .steps i { width:9px; height:9px; border-radius:50%; border:1.5px solid var(--blue); display:inline-block; }
-  .steps i.f { background:var(--blue); }
+  .hr-pick { display:flex; align-items:center; gap: 8px; font-size: 15px; }
+  .hr-pick select { font-size: 15px; font-weight: 600; color: var(--ink); padding: 6px 10px; border:1px solid var(--border); border-radius: 8px; background: var(--white); }
+  .hr-pick .z { color: var(--muted); font-size: 13px; }
+  .hr-read { display:flex; align-items:baseline; gap: 10px; margin: 12px 0 2px; flex-wrap: wrap; }
+  .hr-big { font-size: 52px; font-weight: 700; line-height: .9; color: var(--mob); }
+  .hr-read .what { font-size: 16px; font-weight: 600; }
+  .hr-split { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .hr-split .m { color: var(--mob); font-weight: 600; } .hr-split .r { color: #4C7DB0; font-weight: 600; }
+  .chart { display:grid; grid-template-columns: repeat(15, minmax(0,1fr)); gap: 3px; align-items: end; height: 118px; }
+  .chart button { all: unset; box-sizing: border-box; height: 100%; display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer; border-radius: 4px 4px 0 0; position: relative; }
+  .chart button:focus-visible { outline: 2px solid var(--mob); outline-offset: 2px; }
+  .chart .st { display:flex; flex-direction:column; border-radius: 3px 3px 0 0; overflow:hidden; }
+  .chart .st .r { background: var(--rest); } .chart .st .m { background: var(--mob); }
+  .chart button.past .st { opacity: .38; }
+  .chart button.on::after { content:''; position:absolute; left:-2px; right:-2px; top:0; bottom:-2px; border:2px solid var(--ink); border-radius: 5px 5px 0 0; pointer-events:none; }
+  .chart button:hover .st { filter: brightness(1.08); }
+  .ticks { display:grid; grid-template-columns: repeat(15, minmax(0,1fr)); gap: 3px; margin-top: 6px; font-size: 11.5px; color: var(--muted); text-align: center; }
+  .ticks .now { color: var(--ink); font-weight: 700; }
+  .hr-note { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 12px 0 0; max-width: 60ch; }
 
-  table.team { width:100%; border-collapse:collapse; background:var(--white); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:14px; }
-  table.team th, table.team td { padding:9px 12px; text-align:right; white-space:nowrap; }
-  table.team th:first-child, table.team td:first-child { text-align:left; }
-  table.team thead th { font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); background:#FAF9F6; border-bottom:1px solid var(--border); }
-  table.team tbody tr { border-top:1px solid var(--border); cursor:pointer; }
-  table.team tbody tr:hover { background:#FAF9F6; }
-  table.team .bad { color:var(--red); font-weight:800; }
-  .more { font:inherit; font-size:13px; border:1px solid var(--border); background:var(--white); border-radius:8px; padding:7px 12px; cursor:pointer; }
-  .help { margin-top:18px; color:var(--muted); font-size:12.5px; line-height:1.55; max-width:86ch; }
-  .help b { color:var(--text); }
-  .today { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:14px 16px; margin-bottom:18px; }
-  .today h2 { font-size:16px; margin:0 0 10px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
-  .today h2 .ct { font-size:13px; color:var(--muted); font-weight:600; }
-  .t-nums { display:flex; flex-wrap:wrap; gap:10px 28px; margin-bottom:14px; }
-  .t-nums div b { display:block; font-size:34px; line-height:1.05; font-variant-numeric:tabular-nums; }
-  .t-nums div span { font-size:13px; color:var(--muted); }
-  .t-nums > div { min-width:150px; }
-  .t-nums .of { font-size:16px; color:var(--muted); font-weight:600; }
-  .bar { height:6px; background:#ECEAE4; border-radius:999px; margin-top:6px; overflow:hidden; }
-  .bar i { display:block; height:100%; background:#0F6E56; border-radius:999px; }
-  .t-hr { border-top:1px solid var(--border); padding-top:12px; }
-  .t-hr .row { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 14px; }
-  .t-hr select { font:inherit; font-size:14px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); color:var(--text); }
-  .t-hr .big { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; color:#0F6E56; }
-  .t-hr .sub { color:var(--muted); font-size:13px; }
-  .hours { display:flex; gap:4px; margin-top:12px; overflow-x:auto; padding-bottom:2px; }
-  .hours button { flex:1 0 46px; font:inherit; border:1px solid var(--border); background:#FAF9F6; border-radius:8px; padding:5px 2px; cursor:pointer; text-align:center; color:var(--text); }
-  .hours button b { display:block; font-size:15px; font-variant-numeric:tabular-nums; }
-  .hours button span { font-size:11px; color:var(--muted); }
-  .hours button.on { background:#E1F5EE; border-color:#0F6E56; }
-  .hours button.past { opacity:.55; }
-  .t-note { color:var(--muted); font-size:12px; margin-top:8px; }
-  @media (max-width:720px){ table.ct .hide-sm { display:none; } .mm-note { margin-left:0; } }
+  /* filter tabs */
+  .tabs { display:flex; flex-wrap:wrap; gap: 4px 2px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+  .tabs button { font-size: 15px; white-space: nowrap; flex: none; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px 9px; margin-bottom: -1px; cursor: pointer; display:flex; align-items:baseline; gap: 8px; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+  .tabs b { font-size: 18px; font-weight: 700; color: var(--ink); }
+  .tabs .late b { color: var(--late); } .tabs .cbk b { color: var(--cb); }
+  .tabs small { font-size: 12.5px; color: var(--late); font-weight: 500; }
+
+  /* sections and account cards */
+  .sec { margin-bottom: 30px; }
+  .sec h2 { font-size: 24px; font-weight: 700; display:flex; align-items:baseline; gap: 10px; margin: 0 0 4px; }
+  .sec h2 .ct { font-family: 'Barlow', sans-serif; font-size: 14px; color: var(--muted); font-weight: 500; }
+  .sec .why { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .empty { border: 1px dashed var(--border); border-radius: 12px; padding: 16px 18px; color: var(--muted); font-size: 14px; }
+
+  .acc { background: var(--white); border: 1px solid var(--border); border-left: 4px solid var(--track); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .acc.s-late { border-left-color: var(--late); } .acc.s-due { border-left-color: var(--mob); } .acc.s-cb { border-left-color: var(--cb); } .acc.s-done { border-left-color: var(--done); }
+  .acc-h { display:flex; flex-wrap:wrap; align-items:center; gap: 4px 14px; padding: 12px 16px 6px; }
+  .acc-h .nm { font-weight: 700; font-size: 17px; color: var(--ink); text-decoration: none; }
+  .acc-h .nm:hover { text-decoration: underline; }
+  .acc-h .meta { display:flex; flex-wrap:wrap; gap: 2px 14px; color: var(--muted); font-size: 13.5px; }
+  .acc-h .tags { margin-left: auto; display:flex; gap: 6px; flex-wrap: wrap; }
+  .tag { display:inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .t-today { background: var(--blue-lt); color: var(--blue-dk); }
+  .t-done { background: var(--done-lt); color: var(--done); }
+  .t-over, .t-miss { background: var(--late-lt); color: var(--late); }
+  .t-cb, .t-dm { background: var(--cb-lt); color: var(--cb); }
+  .t-up { background: var(--orange-lt); color: var(--orange); }
+  .t-now { background: var(--done-lt); color: var(--done); }
+  .t-fin { background: #EBEEF8; color: #3B4A85; }
+  .why-line { padding: 0 16px 10px; font-size: 14px; color: var(--late); }
+  .why-line.cb { color: var(--cb); }
+  table.ct { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--border); }
+  table.ct td { padding: 9px 16px; vertical-align: top; }
+  table.ct tr + tr td { border-top: 1px solid #F0EEE8; }
+  table.ct .who a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  table.ct .who a:hover { text-decoration: underline; }
+  table.ct .who .ttl { color: var(--muted); font-size: 13px; }
+  table.ct .ch { white-space: nowrap; font-weight: 600; }
+  table.ct .ph { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.ct .ph a { color: var(--mob); text-decoration: none; font-weight: 500; }
+  table.ct .st { white-space: nowrap; }
+  table.ct .dt { white-space: nowrap; color: var(--muted); font-size: 13px; }
+  table.ct .hist { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  table.ct .hist b { color: var(--ink); font-weight: 600; }
+  table.ct tr.oth td { background: #FBFAF7; }
+  .steps { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
+  .steps i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--mob); display: inline-block; }
+  .steps i.f { background: var(--mob); }
+  .more { font-size: 14px; border: 1px solid var(--border); background: var(--white); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+
+  table.team { width:100%; border-collapse:collapse; background:var(--white); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:14.5px; }
+  table.team th, table.team td { padding: 10px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.team th:first-child, table.team td:first-child { text-align: left; }
+  table.team thead th { font-size: 13px; font-weight: 600; color: var(--muted); background: #FAF9F6; border-bottom: 1px solid var(--border); }
+  table.team tbody tr { border-top: 1px solid var(--border); cursor: pointer; }
+  table.team tbody tr:hover { background: #FAF9F6; }
+  table.team .bad { color: var(--late); font-weight: 700; }
+
+  .help { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13.5px; line-height: 1.6; max-width: 80ch; }
+  .help p { margin: 0 0 6px; max-width: none; }
+  .help b { color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .day { grid-template-columns: 1fr; }
+    .day > section + section { border-left: 0; border-top: 1px solid var(--border); }
+  }
+  @media (max-width: 640px) {
+    .mm-head h1 { font-size: 32px; }
+    .mm-tools { margin-left: 0; } .mm-tools input { min-width: 0; flex: 1; } #mm-status { text-align: left; }
+    .day > section { padding: 16px; }
+    .lane { grid-template-columns: 1fr auto; } .lane .cells { grid-column: 1 / -1; grid-row: 2; }
+    .ticks span:nth-child(even) { visibility: hidden; }
+    table.ct .hide-sm { display: none; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .tabs button { white-space: nowrap; }
+  }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="hub-gate"><div class="card">
@@ -129,34 +176,32 @@
 </header>
 
 <main>
-  <div class="hello">
-    <p class="eyebrow" id="today"></p>
-    <h1 id="mm-title">My Meez</h1>
-    <p class="lede">The accounts Meez is working for you: what's due today, what's behind, your callbacks, and what's coming up. Grouped by restaurant, since you work the account, not the number.</p>
-  </div>
-
-  <div class="mm-bar">
-    <label>Rep <select id="mm-rep"></select></label>
-    <input id="mm-q" type="search" placeholder="Find a restaurant or contact">
-    <span class="mm-note" id="mm-status">Loading…</span>
+  <div class="mm-head">
+    <div>
+      <h1 id="mm-title">My Meez</h1>
+      <p class="date" id="today"></p>
+    </div>
+    <div class="mm-tools">
+      <label for="mm-rep" class="sr-only" style="position:absolute;left:-9999px">Rep</label>
+      <select id="mm-rep" aria-label="Rep"></select>
+      <input id="mm-q" type="search" placeholder="Find a restaurant or contact" aria-label="Find a restaurant or contact">
+      <span id="mm-status">Loading…</span>
+    </div>
   </div>
 
   <div id="mm-team" hidden></div>
   <div id="mm-rep-view">
-    <div class="today" id="mm-today"></div>
-    <div class="kpis" id="mm-kpis"></div>
+    <div class="day" id="mm-today"></div>
+    <nav class="tabs" id="mm-kpis" aria-label="Show"></nav>
     <div id="mm-body"></div>
   </div>
 
   <div class="help">
-    <b>Due today</b>: on today's Meez list (your Nooks prospecting list). It turns green once a call is logged today.
-    <b>Behind</b>: a cadence call that was due on an earlier day and hasn't been made since. Work these first.
-    <b>Callbacks</b>: owners you reached, on the date of your Nooks reminder. <b>Missed</b> = the reminder date passed with no call logged.
-    <b>No reminder</b> = you reached the owner but there's no Nooks reminder for them, so set one.
-    <b>Next list Meez builds</b>: due, but not on today's list (today's list was full, or the restaurant is closed today). Meez schedules it in a coming morning; nothing for you to do. <b>Waiting for a list slot</b>: the same, for 2+ workdays: your list has had no room for it.
-    <b>Coming up</b>: cadence calls scheduled for the next workdays. Dots show the step: ● done, ○ to go, out of 4.
-    The red or purple line under a restaurant says why it's in that section. <b>Not in cadence</b> rows are other numbers on the account that Meez has never called, like an owner's mobile; <b>Cadence done</b> rows already went through Meez and finished. Anything you learn from either counts for the account. Gatekeepers aren't listed.
-    Something look wrong? Ask in <b>#meez-help-me</b> in Slack.
+    <p><b>Left to call</b> is everything on your Nooks list today: calls due today plus calls from earlier days you haven't made yet (red, oldest first). It's the same list as the bars at the top.</p>
+    <p><b>Callbacks</b> are owners you reached, on the date of your Nooks reminder. <b>Missed</b> means the date passed with no call logged; <b>no reminder</b> means you reached the owner but never set one.</p>
+    <p><b>Next list Meez builds</b>: due, but not on today's list because it was full or the restaurant is closed. Meez handles it; nothing for you to do. <b>Waiting for a list slot</b>: the same for 2+ workdays.</p>
+    <p>Dots show the cadence step: filled is done, open is to go, out of 4. <b>Not in cadence</b> rows are numbers Meez has never called, like an owner's mobile; <b>Cadence done</b> rows already went through Meez. Gatekeepers aren't listed.</p>
+    <p>Something look wrong? Ask in <b>#meez-help-me</b> in Slack.</p>
   </div>
 </main>
 
@@ -179,7 +224,8 @@
   // ---------- dates (all New York) ----------
   function nyDay(dt) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(dt); }
   var TODAY = nyDay(new Date());
-  document.getElementById('today').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  var TODAY_LONG = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  document.getElementById('today').textContent = TODAY_LONG;
   function pd(s) { var p = String(s).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
   function iso(d) { return d.toISOString().slice(0, 10); }
   function workdaysBetween(a, b) { // workdays after a, up to and including b
@@ -288,13 +334,13 @@
     if (b) {
       var since = (b.hist || []).filter(function (h) { return h.d >= b.next_date; }).length;
       return '<div class="why-line">Call ' + (Math.min(MAX_STEPS, (+b.attempt || 0) + 1)) + ' of ' + MAX_STEPS + ' was due ' + esc(shortDay(b.next_date))
-        + ' · ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue · ' + since + ' call' + (since === 1 ? '' : 's') + ' logged since</div>';
+        + ', ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue, ' + (since ? since + ' call' + (since === 1 ? '' : 's') + ' logged since' : 'no call since') + '</div>';
     }
     var w = a.cs.filter(function (c) { return c.k === 'held' && c.wait >= 2; })[0];
     if (w && !a.cs.some(function (c) { return c.k === 'due' || c.k === 'done'; })) return '<div class="why-line">Due since ' + esc(shortDay(w.next_date)) + ', but Meez hasn\'t had room for it on your list for ' + w.wait + ' workdays'
       + (a.other.some(function (o) { return o.mobile && o.role === 'Decisionmaker' && !(+o.bad_mobile) && !(+o.do_not_call); }) ? ' · the owner\'s mobile below isn\'t in cadence' : '') + '</div>';
     var m = a.cs.filter(function (c) { return c.k === 'cb_miss'; })[0];
-    if (m) return '<div class="why-line cb">Callback was set for ' + esc(shortDay(m.next_date)) + ' · ' + m.late + ' workday' + (m.late === 1 ? '' : 's') + ' ago · no call logged since</div>';
+    if (m) return '<div class="why-line cb">Callback was set for ' + esc(shortDay(m.next_date)) + ', ' + m.late + ' workday' + (m.late === 1 ? '' : 's') + ' ago, no call logged since</div>';
     if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
     return '';
   }
@@ -302,9 +348,10 @@
     var tags = [];
     if (a.cs.some(function (c) { return +c.callable_now === 1 && (c.k === 'due' || c.k === 'behind'); })) tags.push('<span class="tag t-now" title="Restaurant is open (or opens within the hour), so you can call now">Callable now</span>');
     if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
-    var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).join(' · ');
-    var h = '<div class="acc"><div class="acc-h"><a class="nm" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">' + esc(a.name || '(no name)') + '</a>'
-      + '<span class="meta">' + esc(meta) + '</span><span class="tags">' + tags.join('') + '</span></div>' + whyLine(a) + '<table class="ct">';
+    var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
+    var stc = a.has('behind') || a.has('cb_miss') || a.has('cb_none') ? 's-late' : a.has('due') ? 's-due' : a.has('cb_today') || a.has('cb_up') ? 's-cb' : a.has('done') || a.has('cb_done') ? 's-done' : '';
+    var h = '<div class="acc ' + stc + '"><div class="acc-h"><a class="nm" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">' + esc(a.name || '(no name)') + '</a>'
+      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('') + '</span></div>' + whyLine(a) + '<table class="ct">';
     a.cs.forEach(function (c) {
       var tel = telHref(c.phone), hist = c.hist || [];
       h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>'
@@ -346,10 +393,10 @@
   var byCb = function (a, b) { return (a.cbDate < b.cbDate ? -1 : a.cbDate > b.cbDate ? 1 : 0) || b.gmv - a.gmv; };
   var byGmv = function (a, b) { return b.gmv - a.gmv; };
 
-  function kpi(cls, key, n, lab, sub) {
-    return '<button class="kpi ' + cls + (focus === key ? ' on' : '') + '" data-focus="' + key + '"><b>' + n + '</b><span>' + lab + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+  function tab(key, lab, n, cls, sub) {
+    return '<button type="button" class="' + (cls || '') + (focus === key ? ' on' : '') + '" data-focus="' + key + '" aria-pressed="' + (focus === key) + '">' + lab
+      + (n == null ? '' : ' <b>' + n + '</b>') + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
   }
-
 
   // ---------- Today's list + callable by hour ----------
   // Today's list = what Nooks shows: Call Status Active, Call Priority set, Next Call Date today or earlier.
@@ -376,33 +423,56 @@
 
   function renderToday(rows) {
     var list = rows.filter(onList);
-    var mob = list.filter(function (c) { return c.channel === 'Mobile'; }), rest = list.filter(function (c) { return c.channel === 'Restaurant'; });
-    var accN = function (cs) { var m = {}; cs.forEach(function (c) { m[c.account_id] = 1; }); return Object.keys(m).length; };
-    var called = list.filter(function (c) { return c.last_call === TODAY; }).length;
     var isDone = function (c) { return c.last_call === TODAY; };
-    var mobDone = mob.filter(isDone).length, restDone = rest.filter(isDone).length;
+    var byLane = function (cs) {   // called first, then overdue, then due today: the track fills from the left
+      var rank = function (c) { return isDone(c) ? 0 : c.next_date < TODAY ? 1 : 2; };
+      return cs.slice().sort(function (a, b) { return rank(a) - rank(b); });
+    };
+    var mob = byLane(list.filter(function (c) { return c.channel === 'Mobile'; }));
+    var rest = byLane(list.filter(function (c) { return c.channel === 'Restaurant'; }));
+    var accN = function (cs) { var m = {}; cs.forEach(function (c) { m[c.account_id] = 1; }); return Object.keys(m).length; };
+    var called = list.filter(isDone).length, left = list.length - called;
+    var late = list.filter(function (c) { return !isDone(c) && c.next_date < TODAY; }).length;
     var accAll = {}; list.forEach(function (c) { accAll[c.account_id] = (accAll[c.account_id] !== false) && isDone(c); });
     var accDone = Object.keys(accAll).filter(function (k) { return accAll[k]; }).length;
-    var prog = function (n, of, lab, tip) {
-      var pct = of ? Math.round(100 * n / of) : 0;
-      return '<div' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + n + ' <span class="of">/ ' + of + '</span></b><span>' + lab + ' · ' + pct + '%</span><div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+    var lane = function (cs, name) {
+      var d = cs.filter(isDone).length;
+      return '<div class="lane"><span class="nm">' + name + '</span><span class="cells" style="grid-template-columns:repeat(' + Math.max(1, Math.ceil(cs.length / Math.max(1, Math.ceil(cs.length / 70)))) + ',minmax(0,1fr))" role="img" aria-label="' + d + ' of ' + cs.length + ' called">'
+        + cs.map(function (c) { return '<i class="' + (isDone(c) ? 'd' : c.next_date < TODAY ? 'l' : '') + '"></i>'; }).join('')
+        + '</span><span class="ct num">' + d + '<span> / ' + cs.length + '</span></span></div>';
     };
+
     var nowH = new Date().getHours(), h = hourSel == null ? Math.min(Math.max(nowH, HOURS[0]), HOURS[HOURS.length - 1]) : hourSel;
-    var at = function (hr) { var t = hr === nowH && hourSel == null ? Date.now() : hourAt(hr); return list.filter(function (c) { return callableAt(c, t); }); };
-    var cur = at(h);
-    var cm = cur.filter(function (c) { return c.channel === 'Mobile'; }).length, cr = cur.length - cm;
-    var left = cur.filter(function (c) { return c.last_call !== TODAY; }).length;
+    var at = function (hr) { var t = hr === nowH ? Math.max(Date.now(), hourAt(hr)) : hourAt(hr); return list.filter(function (c) { return callableAt(c, t); }); };
+    var byHour = HOURS.map(function (x) { var cs = at(x), m = cs.filter(function (c) { return c.channel !== 'Restaurant'; }).length; return { h: x, n: cs.length, m: m, r: cs.length - m, cs: cs }; });
+    var max = Math.max.apply(null, byHour.map(function (b) { return b.n; }).concat([1]));
+    var cur = byHour[HOURS.indexOf(h)] || byHour[0];
+    var curLeft = cur.cs.filter(function (c) { return !isDone(c); }).length;
     var opts = HOURS.map(function (x) { return '<option value="' + x + '"' + (x === h ? ' selected' : '') + '>' + hourLabel(x) + (x === nowH ? ' (now)' : '') + '</option>'; }).join('');
-    var strip = HOURS.map(function (x) {
-      return '<button type="button" data-hour="' + x + '" class="' + (x === h ? 'on ' : '') + (x < nowH ? 'past' : '') + '" title="' + hourLabel(x) + ' ' + ZONE + '"><b>' + at(x).length + '</b><span>' + hourLabel(x).replace(' ', '') + '</span></button>';
+    var bars = byHour.map(function (b) {
+      var pm = 100 * b.m / max, pr = 100 * b.r / max;
+      return '<button type="button" data-hour="' + b.h + '" class="' + (b.h === h ? 'on ' : '') + (b.h < nowH ? 'past' : '') + '" aria-label="' + hourLabel(b.h) + ': ' + b.n + ' callable"'
+        + ' title="' + hourLabel(b.h) + ': ' + b.n + ' callable (' + b.m + ' mobiles, ' + b.r + ' restaurant lines)"><span class="st" style="height:' + (pm + pr) + '%">'
+        + '<span class="r" style="flex:' + b.r + ' 0 0"></span><span class="m" style="flex:' + b.m + ' 0 0"></span></span></button>';
     }).join('');
+    var ticks = HOURS.map(function (x) { return '<span class="' + (x === nowH ? 'now' : '') + '">' + (x === nowH ? 'now' : (x % 12 || 12) + (x < 12 ? 'a' : 'p')) + '</span>'; }).join('');
+
     document.getElementById('mm-today').innerHTML =
-      '<h2>Today\'s list <span class="ct">' + called + ' of ' + list.length + ' contacts called so far · ' + (list.length - called) + ' to go</span></h2>'
-      + '<div class="t-nums">' + prog(mobDone, mob.length, '📱 mobiles called') + prog(restDone, rest.length, '☎️ restaurant lines called') + prog(accDone, accN(list), 'accounts fully worked', 'Every contact on the account that\'s on today\'s list has a call logged today') + '</div>'
-      + '<div class="t-hr"><div class="row"><label class="sub">Callable at <select id="mm-hour">' + opts + '</select> ' + esc(ZONE) + '</label>'
-      + '<span class="big">' + cur.length + '</span><span class="sub">callable contacts · ' + cm + ' mobiles + ' + cr + ' restaurant lines · ' + accN(cur) + ' accounts · ' + left + ' not called yet today</span></div>'
-      + '<div class="hours">' + strip + '</div>'
-      + '<div class="t-note">What the Callable Now filter in Nooks should show at each hour, in your time. Restaurant lines count from an hour before the restaurant opens until it closes; mobiles all day. An account drops off once you\'ve had a DM conversation there today.</div></div>';
+      '<section aria-label="Today\'s list">'
+      + '<h2>Today\'s list</h2>'
+      + '<div class="led-top"><span class="led-big">' + left + '</span><span class="what">contacts left to call</span>'
+      + '<span class="sub">' + called + ' of ' + list.length + ' called so far' + (late ? ', <b>' + late + ' overdue</b> from earlier days' : '') + '</span></div>'
+      + lane(mob, '📱 Mobiles') + lane(rest, '☎️ Restaurant lines')
+      + '<div class="acc-line"><b>' + accDone + '</b> of ' + accN(list) + ' accounts fully worked today</div>'
+      + '<div class="legend"><span><i class="d"></i>Called today</span><span><i class="l"></i>Overdue from an earlier day</span><span><i></i>Due today</span></div>'
+      + '</section>'
+      + '<section aria-label="Callable by hour">'
+      + '<div class="hr-pick"><label for="mm-hour">Callable at</label><select id="mm-hour">' + opts + '</select><span class="z">' + esc(ZONE) + '</span></div>'
+      + '<div class="hr-read"><span class="hr-big">' + cur.n + '</span><span class="what">contacts callable</span></div>'
+      + '<p class="hr-split"><span class="m">' + cur.m + ' mobiles</span> and <span class="r">' + cur.r + ' restaurant lines</span> on ' + accN(cur.cs) + ' accounts. ' + curLeft + ' not called yet today.</p>'
+      + '<div class="chart">' + bars + '</div><div class="ticks">' + ticks + '</div>'
+      + '<p class="hr-note">What Nooks\' Callable Now filter shows at each hour, in your time. Mobiles are callable all day; restaurant lines from an hour before the restaurant opens until it closes. An account drops off once you\'ve had a DM conversation there today.</p>'
+      + '</section>';
   }
 
   function renderRep() {
@@ -423,23 +493,26 @@
     var up = A(function (a) { return a.has('up') && a.nextUp && a.nextUp <= horizon && !a.has('due') && !a.has('behind'); });
     var cadence = A(function (a) { return a.cs.some(function (c) { return c.status === 'Active'; }); });
 
+    var toCall = A(function (a) { return a.has('due') || a.has('behind'); });
+    var lateAcc = toCall.filter(function (a) { return a.has('behind'); }).length;
+    var byToCall = function (a, b) { return (b.has('behind') ? 1 : 0) - (a.has('behind') ? 1 : 0) || b.late - a.late || a.prio - b.prio || b.gmv - a.gmv; };
+
     document.getElementById('mm-kpis').innerHTML =
-      kpi('k-today', 'today', dueLeft.length, 'Due today, left to call', dueAcc.length + ' accounts on today\'s list')
-      + kpi('k-over', 'behind', behind.length, 'Behind', 'cadence calls from earlier days')
-      + kpi('k-cb', 'callbacks', cbLeft.length, 'Callbacks left today', cbToday.length + ' scheduled today')
-      + kpi('k-miss', 'missed', cbMiss.length, 'Missed or no reminder', 'callbacks to fix')
-      + kpi('k-up', 'upcoming', up.length, 'Coming up', 'next 5 workdays')
-      + kpi('k-all', 'all', cadence.length, 'In cadence', 'accounts Meez is working');
+      tab('', 'Overview')
+      + tab('tocall', 'Left to call', toCall.length, lateAcc ? 'late' : '', lateAcc ? lateAcc + ' overdue' : '')
+      + tab('callbacks', 'Callbacks today', cbLeft.length, 'cbk')
+      + tab('missed', 'Missed or no reminder', cbMiss.length, cbMiss.length ? 'late' : '')
+      + tab('upcoming', 'Coming up', up.length + cbUp.length)
+      + tab('all', 'Everything in cadence', cadence.length);
 
     var S = {
-      behind: section('behind', 'Behind', 'Cadence calls that were due on an earlier day and haven\'t been made. Oldest first.', behind, byLate),
-      missed: section('missed', 'Missed callbacks & no reminder', 'You reached the owner. Call them back, and set a Nooks reminder for any time you agree.', cbMiss, byCb),
+      tocall: section('tocall', 'Left to call today', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
+      missed: section('missed', 'Missed callbacks and no reminder', 'You reached the owner. Call them back, and set a Nooks reminder for any time you agree.', cbMiss, byCb),
       callbacks: section('callbacks', 'Callbacks today', '', cbToday, byGmv),
-      today: section('today', 'Due today', 'Today\'s Meez list, in Nooks Call Priority order. Mobiles and the restaurant line are due the same day.', dueAcc, byPrio),
-      upcoming: section('upcoming', 'Coming up', 'Cadence calls and callbacks in the next 5 workdays.', up.concat(cbUp), byNext),
+      upcoming: section('upcoming', 'Coming up', 'Cadence calls and callbacks in the next 5 workdays. Accounts called today get their next date when Meez runs tomorrow morning.', up.concat(cbUp), byNext),
       all: section('all', 'Everything in cadence', 'Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
     };
-    var order = focus ? [focus] : ['behind', 'missed', 'callbacks', 'today', 'upcoming'];
+    var order = focus ? [focus] : ['tocall', 'callbacks', 'missed'];
     document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
   }
 
@@ -472,7 +545,8 @@
     document.getElementById('mm-rep-view').hidden = team;
     document.getElementById('mm-q').hidden = team;
     var o = document.getElementById('mm-rep').selectedOptions[0];
-    document.getElementById('mm-title').textContent = team ? 'Meez · Team' : sel === '*' ? 'Meez · Everyone' : (sel === me ? 'My Meez' : 'Meez · ' + (o ? o.textContent : ''));
+    var nm = o ? o.textContent.replace(' (you)', '') : '';
+    document.getElementById('mm-title').textContent = team ? 'The team today' : sel === '*' ? 'Everyone today' : (sel === me ? 'Your day' : nm.split(' ')[0] + '\u2019s day');
     if (team) renderTeam(); else renderRep();
   }
 
