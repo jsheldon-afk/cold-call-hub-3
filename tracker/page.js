@@ -474,6 +474,16 @@
 
   // ---- Tables ----
   const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
+  // Restaurant name that opens its Salesforce Opportunity in a new tab (plain text if there's no valid Id).
+  const SF_OPP = 'https://seatedapp.lightning.force.com/lightning/r/Opportunity/';
+  const oppCell = (id, text) => {
+    const td = document.createElement('td'); td.className = 'st-name';
+    if (!/^006[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/.test(String(id || ''))) { td.textContent = text; return td; }
+    const a = document.createElement('a'); a.className = 'st-opplink';
+    a.href = SF_OPP + id + '/view'; a.target = '_blank'; a.rel = 'noopener';
+    a.title = 'Open the opportunity in Salesforce'; a.textContent = text;
+    td.append(a); return td;
+  };
   function barCell(v, mark) {
     const td = document.createElement('td'); td.className = 'st-barcell';
     const t = document.createElement('span'); t.className = 'st-barval'; t.textContent = pct(v);
@@ -620,7 +630,7 @@
     if (!mine.length) return emptyRow(tb, 14, 'No closed-won deals yet this month.');
     tb.replaceChildren(...mine.map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.id;
-      tr.append(cell(date(r.closeDate)), cell(r.restaurant || '—', 'st-name'), cell(r.parentAccount || '—'),
+      tr.append(cell(date(r.closeDate)), oppCell(r.id, r.restaurant || '—'), cell(r.parentAccount || '—'),
         cell(r.restaurantType || '—'), cell(money(r.monthlyPredicted), 'n'), payCell(r.payOn), cell(r.onboardingStatus || '—'),
         cell(rate(r.takeRate), 'n'), cell(num(r.ratePoints, 2), 'n'), cell(signed(r.extraShown), 'n st-ok'),
         cell(signed(r.cuts), 'n' + (r.cuts < -1e-9 ? ' st-bad' : '')), cell(num(r.dealPoints, 2), 'n st-strong'),
@@ -652,7 +662,7 @@
     tb.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.id;
       if (r.rep === chosen()) tr.className = 'st-mine';
-      tr.append(cell(date(r.closeDate)), cell(r.rep || '—'), cell(r.restaurant || '—', 'st-name'), cell(r.parentAccount || '—'),
+      tr.append(cell(date(r.closeDate)), cell(r.rep || '—'), oppCell(r.id, r.restaurant || '—'), cell(r.parentAccount || '—'),
         cell(r.restaurantType || '—'), cell(money(r.monthlyPredicted), 'n'), payCell(r.payOn), cell(r.onboardingStatus || '—'),
         cell(rate(r.takeRate), 'n'), cell(num(r.dealPoints, 2), 'n st-strong'));
       return tr;
