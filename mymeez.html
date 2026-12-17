@@ -79,6 +79,24 @@
   .more { font:inherit; font-size:13px; border:1px solid var(--border); background:var(--white); border-radius:8px; padding:7px 12px; cursor:pointer; }
   .help { margin-top:18px; color:var(--muted); font-size:12.5px; line-height:1.55; max-width:86ch; }
   .help b { color:var(--text); }
+  .today { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:14px 16px; margin-bottom:18px; }
+  .today h2 { font-size:16px; margin:0 0 10px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .today h2 .ct { font-size:13px; color:var(--muted); font-weight:600; }
+  .t-nums { display:flex; flex-wrap:wrap; gap:10px 28px; margin-bottom:14px; }
+  .t-nums div b { display:block; font-size:34px; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .t-nums div span { font-size:13px; color:var(--muted); }
+  .t-hr { border-top:1px solid var(--border); padding-top:12px; }
+  .t-hr .row { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 14px; }
+  .t-hr select { font:inherit; font-size:14px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); color:var(--text); }
+  .t-hr .big { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; color:#0F6E56; }
+  .t-hr .sub { color:var(--muted); font-size:13px; }
+  .hours { display:flex; gap:4px; margin-top:12px; overflow-x:auto; padding-bottom:2px; }
+  .hours button { flex:1 0 46px; font:inherit; border:1px solid var(--border); background:#FAF9F6; border-radius:8px; padding:5px 2px; cursor:pointer; text-align:center; color:var(--text); }
+  .hours button b { display:block; font-size:15px; font-variant-numeric:tabular-nums; }
+  .hours button span { font-size:11px; color:var(--muted); }
+  .hours button.on { background:#E1F5EE; border-color:#0F6E56; }
+  .hours button.past { opacity:.55; }
+  .t-note { color:var(--muted); font-size:12px; margin-top:8px; }
   @media (max-width:720px){ table.ct .hide-sm { display:none; } .mm-note { margin-left:0; } }
 </style>
 </head>
@@ -120,6 +138,7 @@
 
   <div id="mm-team" hidden></div>
   <div id="mm-rep-view">
+    <div class="today" id="mm-today"></div>
     <div class="kpis" id="mm-kpis"></div>
     <div id="mm-body"></div>
   </div>
@@ -150,7 +169,7 @@
   // Meez's holidays (engine/meez_config.json sequence.holidays): not counted as workdays.
   var HOLIDAYS = {}; ['2026-11-26', '2026-11-27', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-05-31', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'].forEach(function (d) { HOLIDAYS[d] = 1; });
   var token = null, started = false, ALL = [], OTHER = {}, me = '', sel = '', focus = '', status = {};
-  var shown = {};
+  var shown = {}, hourSel = null;   // hourSel: hour of the day (viewer's clock) picked in "Callable at"; null = now
 
   // ---------- dates (all New York) ----------
   function nyDay(dt) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(dt); }
@@ -323,9 +342,57 @@
     return '<button class="kpi ' + cls + (focus === key ? ' on' : '') + '" data-focus="' + key + '"><b>' + n + '</b><span>' + lab + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
   }
 
+
+  // ---------- Today's list + callable by hour ----------
+  // Today's list = what Nooks shows: Call Status Active, Call Priority set, Next Call Date today or earlier.
+  // Callable at a time mirrors Salesforce's Callable Now (Live): mobiles always; restaurant lines inside today's
+  // Callable From / Until window (blank = callable, from = until = closed today); the whole account drops out once it
+  // had a DM conversation today.
+  function ts(v) {
+    if (v === '' || v == null) return null;
+    var t = Date.parse(String(v).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+    return isNaN(t) ? null : t;
+  }
+  function onList(c) { return c.status === 'Active' && c.priority !== '' && c.priority != null && c.next_date && c.next_date <= TODAY; }
+  function callableAt(c, t) {
+    if (dayStr(c.dm_conv_date) === TODAY && t >= Date.now() - 36e5) return false;
+    if (c.channel !== 'Restaurant') return true;
+    var f = ts(c.callable_from), u = ts(c.callable_until);
+    if (f == null || u == null) return true;
+    return t >= f && t < u;
+  }
+  var HOURS = []; for (var hh = 7; hh <= 21; hh++) HOURS.push(hh);
+  function hourAt(h) { var d = new Date(); d.setHours(h, 0, 0, 0); return d.getTime(); }
+  function hourLabel(h) { return (h % 12 || 12) + (h < 12 ? ' AM' : ' PM'); }
+  var ZONE = (function () { try { return new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date()).filter(function (p) { return p.type === 'timeZoneName'; })[0].value; } catch (e) { return ''; } })();
+
+  function renderToday(rows) {
+    var list = rows.filter(onList);
+    var mob = list.filter(function (c) { return c.channel === 'Mobile'; }), rest = list.filter(function (c) { return c.channel === 'Restaurant'; });
+    var accN = function (cs) { var m = {}; cs.forEach(function (c) { m[c.account_id] = 1; }); return Object.keys(m).length; };
+    var called = list.filter(function (c) { return c.last_call === TODAY; }).length;
+    var nowH = new Date().getHours(), h = hourSel == null ? Math.min(Math.max(nowH, HOURS[0]), HOURS[HOURS.length - 1]) : hourSel;
+    var at = function (hr) { var t = hr === nowH && hourSel == null ? Date.now() : hourAt(hr); return list.filter(function (c) { return callableAt(c, t); }); };
+    var cur = at(h);
+    var cm = cur.filter(function (c) { return c.channel === 'Mobile'; }).length, cr = cur.length - cm;
+    var left = cur.filter(function (c) { return c.last_call !== TODAY; }).length;
+    var opts = HOURS.map(function (x) { return '<option value="' + x + '"' + (x === h ? ' selected' : '') + '>' + hourLabel(x) + (x === nowH ? ' (now)' : '') + '</option>'; }).join('');
+    var strip = HOURS.map(function (x) {
+      return '<button type="button" data-hour="' + x + '" class="' + (x === h ? 'on ' : '') + (x < nowH ? 'past' : '') + '" title="' + hourLabel(x) + ' ' + ZONE + '"><b>' + at(x).length + '</b><span>' + hourLabel(x).replace(' ', '') + '</span></button>';
+    }).join('');
+    document.getElementById('mm-today').innerHTML =
+      '<h2>Today\'s list <span class="ct">' + called + ' of ' + list.length + ' called so far</span></h2>'
+      + '<div class="t-nums"><div><b>' + mob.length + '</b><span>📱 mobiles</span></div><div><b>' + rest.length + '</b><span>☎️ restaurant lines</span></div><div><b>' + accN(list) + '</b><span>accounts</span></div></div>'
+      + '<div class="t-hr"><div class="row"><label class="sub">Callable at <select id="mm-hour">' + opts + '</select> ' + esc(ZONE) + '</label>'
+      + '<span class="big">' + cur.length + '</span><span class="sub">callable contacts · ' + cm + ' mobiles + ' + cr + ' restaurant lines · ' + accN(cur) + ' accounts · ' + left + ' not called yet today</span></div>'
+      + '<div class="hours">' + strip + '</div>'
+      + '<div class="t-note">What the Callable Now filter in Nooks should show at each hour, in your time. Restaurant lines count from an hour before the restaurant opens until it closes; mobiles all day. An account drops off once you\'ve had a DM conversation there today.</div></div>';
+  }
+
   function renderRep() {
     var q = document.getElementById('mm-q').value.trim().toLowerCase();
     var rows = ALL.filter(function (c) { return sel === '*' || c.rep_email === sel; });
+    renderToday(rows);
     if (q) rows = rows.filter(function (c) { return (c.account + ' ' + c.contact + ' ' + c.phone).toLowerCase().indexOf(q) >= 0; });
     var accs = byAccount(rows);
     var A = function (f) { return accs.filter(f); };
@@ -491,8 +558,11 @@
   }
 
   document.getElementById('mm-rep').addEventListener('change', function (ev) { sel = ev.target.value; focus = ''; shown = {}; render(); });
+  document.addEventListener('change', function (ev) { if (ev.target.id === 'mm-hour') { hourSel = +ev.target.value; render(); } });
   var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
   document.addEventListener('click', function (ev) {
+    var hb = ev.target.closest('[data-hour]');
+    if (hb) { hourSel = +hb.getAttribute('data-hour'); render(); return; }
     var k = ev.target.closest('[data-focus]');
     if (k) { var f = k.getAttribute('data-focus'); focus = focus === f ? '' : f; render(); return; }
     var m = ev.target.closest('[data-more]');

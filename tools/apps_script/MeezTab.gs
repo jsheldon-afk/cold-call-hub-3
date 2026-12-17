@@ -28,7 +28,7 @@ function setupMeezTab() {
 var MEEZ_TAB = 'meez';
 var MEEZ_COLS = ['rep_email', 'rep', 'account_id', 'account', 'market', 'gmv', 'contact_id', 'contact', 'title', 'role',
   'phone', 'channel', 'status', 'attempt', 'priority', 'next_date', 'seq_start', 'seq_count', 'last_call',
-  'callable_now', 'dm_connect', 'assigned', 'calls'];
+  'callable_now', 'dm_connect', 'assigned', 'calls', 'callable_from', 'callable_until', 'dm_conv_date'];
 // Other contacts on the same accounts that Meez is NOT calling (e.g. an owner's mobile added after the cadence started).
 var MEEZ_OTHER_TAB = 'meez_other';
 var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call'];
@@ -39,7 +39,8 @@ function refreshMeezTab(e) {
   var soql = "SELECT Id, Name, Title, Contact_Role__c, MobilePhone, Phone, Call_Status__c, Call_Channel__c, " +
     "Call_Attempt__c, Call_Priority__c, Next_Call_Date__c, Sequence_Start_Date__c, Sequence_Count__c, " +
     "Last_Call_Date__c, Callable_Now_Live__c, DM_Connect__c, AccountId, Account.Name, Account.Seated_Market__c, " +
-    "Account.Monthly_Revenue_Prediction__c, Account.Owner.Name, Account.Owner.Email, Account.Distribution_Date__c " +
+    "Account.Monthly_Revenue_Prediction__c, Account.Owner.Name, Account.Owner.Email, Account.Distribution_Date__c, " +
+    "Callable_From__c, Callable_Until__c, Account.Last_DM_Conversation__c " +
     "FROM Contact WHERE Call_Status__c IN ('Active','Callback')";
   var recs = MEEZ_QUERY(soql) || [];
   var calls = meezCalls_();
@@ -57,7 +58,10 @@ function refreshMeezTab(e) {
       g(r, 'Call_Channel__c'), g(r, 'Call_Status__c'), g(r, 'Call_Attempt__c'), g(r, 'Call_Priority__c'),
       g(r, 'Next_Call_Date__c'), g(r, 'Sequence_Start_Date__c'), g(r, 'Sequence_Count__c'),
       g(r, 'Last_Call_Date__c'), r.Callable_Now_Live__c ? 1 : 0, r.DM_Connect__c ? 1 : 0,
-      g(r, 'Account.Distribution_Date__c'), (calls[r.Id] || []).join(';')
+      g(r, 'Account.Distribution_Date__c'), (calls[r.Id] || []).join(';'),
+      // Today's restaurant-line window (Meez writes it each morning; blank on mobiles / unknown hours) and the
+      // account's last DM conversation date: what Callable Now (Live) uses, so the page can show callable by hour.
+      g(r, 'Callable_From__c'), g(r, 'Callable_Until__c'), g(r, 'Account.Last_DM_Conversation__c')
     ];
   });
   var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk');
