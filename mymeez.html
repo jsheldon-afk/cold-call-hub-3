@@ -48,6 +48,7 @@
   .t-miss { background:#FCEBEB; color:#B3261E; }
   .t-up { background:var(--orange-lt); color:var(--orange); }
   .t-now { background:#E1F5EE; color:#0F6E56; }
+  .t-fin { background:#EBEEF8; color:#3B4A85; }
   .t-dm { background:var(--purple-lt); color:var(--purple); }
   table.ct { width:100%; border-collapse:collapse; font-size:13.5px; border-top:1px solid var(--border); }
   table.ct td { padding:7px 14px; vertical-align:top; }
@@ -150,7 +151,7 @@
     <b>No reminder</b> = you reached the owner but there's no Nooks reminder for them, so set one.
     <b>Next list Meez builds</b>: due, but not on today's list (today's list was full, or the restaurant is closed today). Meez schedules it in a coming morning; nothing for you to do. <b>Waiting for a list slot</b>: the same, for 2+ workdays: your list has had no room for it.
     <b>Coming up</b>: cadence calls scheduled for the next workdays. Dots show the step: ● done, ○ to go, out of 4.
-    The red or purple line under a restaurant says why it's in that section. <b>Not in cadence</b> rows are other numbers on the account that Meez isn't calling, like an owner's mobile: anything you learn from them counts for the account.
+    The red or purple line under a restaurant says why it's in that section. <b>Not in cadence</b> rows are other numbers on the account that Meez has never called, like an owner's mobile; <b>Cadence done</b> rows already went through Meez and finished. Anything you learn from either counts for the account. Gatekeepers aren't listed.
     Something look wrong? Ask in <b>#meez-help-me</b> in Slack.
   </div>
 </main>
@@ -312,13 +313,16 @@
     });
     var digits = function (p) { return String(p || '').replace(/\D/g, '').slice(-10); };
     var inCad = {}; a.cs.forEach(function (c) { if (digits(c.phone)) inCad[digits(c.phone)] = 1; });
-    a.other.filter(function (o) { return !(o.status === 'Done' && (inCad[digits(o.phone)] || inCad[digits(o.mobile)])); }).forEach(function (o) {
+    // Gatekeepers aren't Meez contacts (Meez only calls decision-maker mobiles and the restaurant line), so they're left out.
+    a.other.filter(function (o) { return o.role !== 'Gatekeeper' && !(o.status === 'Done' && (inCad[digits(o.phone)] || inCad[digits(o.mobile)])); }).forEach(function (o) {
       var num = (+o.bad_mobile ? '' : o.mobile) || o.phone, tel = telHref(num), isMob = num && num === o.mobile;
       h += '<tr class="oth"><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(o.contact || '(no name)') + '</a>'
         + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '') + '</td>'
         + '<td class="ch">' + (isMob ? '📱 Mobile' : '☎️ Phone') + '</td>'
         + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
-        + '<td class="st"><span class="tag t-up" title="This contact isn\'t in a Meez cadence. Info you get from them counts for the account.">Not in cadence' + (o.status ? ' · ' + esc(o.status) : '') + '</span></td>'
+        + '<td class="st">' + (o.status
+          ? '<span class="tag t-fin" title="This contact already went through Meez and finished (' + esc(o.status) + '). Info you get from them counts for the account.">Cadence ' + esc(String(o.status).toLowerCase()) + '</span>'
+          : '<span class="tag t-up" title="This contact has never been in a Meez cadence. Info you get from them counts for the account.">Not in cadence</span>') + '</td>'
         + '<td class="dt hide-sm">' + esc(o.role === 'Decisionmaker' ? 'Decision maker' : o.role || '') + '</td></tr>';
     });
     return h + '</table></div>';
