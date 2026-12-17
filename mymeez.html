@@ -321,7 +321,7 @@
         + '<td class="ch">' + (isMob ? '📱 Mobile' : '☎️ Phone') + '</td>'
         + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
         + '<td class="st">' + (o.status
-          ? '<span class="tag t-fin" title="This contact already went through Meez and finished (' + esc(o.status) + '). Info you get from them counts for the account.">Cadence ' + esc(String(o.status).toLowerCase()) + '</span>'
+          ? '<span class="tag t-fin" title="This contact already went through Meez (' + esc(o.status) + '). Info you get from them counts for the account.">' + (o.status === 'Done' ? 'Cadence done' : o.status === 'Opp' ? 'On an opp' : 'Meez: ' + esc(o.status)) + '</span>'
           : '<span class="tag t-up" title="This contact has never been in a Meez cadence. Info you get from them counts for the account.">Not in cadence</span>') + '</td>'
         + '<td class="dt hide-sm">' + esc(o.role === 'Decisionmaker' ? 'Decision maker' : o.role || '') + '</td></tr>';
     });
