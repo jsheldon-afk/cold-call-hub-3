@@ -1572,23 +1572,22 @@ function render() {
   var haveLA = laSrc.length > 0;          // at least one real look-alike / famous local name
   var haveBest = bestPool.length > 0;     // a second distinct marquee name beyond the look-alikes
   var ndPieces = [];
+  var ifNo = '';
+  if (haveLA && haveBest) ifNo = ndFill("[If no:] What about {lookalikes} and {bestNd} — you’ve heard of those businesses, right?");
+  else if (haveLA) ifNo = ndFill("[If no:] What about {lookalikes} — you’ve heard of those, right?");
   if (best.length >= 2) {
-    ndPieces.push(ndFill("I am sure you are familiar with {p1} and {p2} — they’re pretty close to you, right?"));
-    ndPieces.push("Great — so we actually partner with them.");
+    ndPieces.push(ndFill("Cool — so we’re a restaurant concierge service, and we’re currently working with restaurants like {p1} and {p2}. You know those restaurants, **right?**"));
   } else if (best.length === 1) {
-    ndPieces.push(ndFill("I am sure you are familiar with {p1} — pretty close to you, right?"));
-    ndPieces.push("Great — so we actually partner with them.");
-  }
-  ndPieces.push("But we have a bit of a problem… we have more diners looking for great places to eat than we have restaurants to recommend.");
-  if (best.length >= 1) {
-    // We already dropped real nearby partners — only add more names if they’re genuinely real.
-    if (haveLA && haveBest) ndPieces.push(ndFill("Some other restaurants we’re working with in the area include {lookalikes} and {bestNd}."));
-    else if (haveLA) ndPieces.push(ndFill("A couple of others we’re working with nearby include {lookalikes}."));
-    // else: no extra real names — say nothing rather than overclaim.
+    ndPieces.push(ndFill("Cool — so we’re a restaurant concierge service, and we’re currently working with restaurants like {p1}. You know that restaurant, **right?**"));
+  } else if (haveLA) {
+    ndPieces.push(ndFill("Cool — so we’re a restaurant concierge service, and we’re currently working with restaurants like {lookalikes}" + (haveBest ? " and {bestNd}" : "") + ". You’ve heard of those businesses, **right?**"));
+    ifNo = '';
   } else {
-    // No real nearby partners at all — don’t imply a dense local roster.
-    if (haveLA) ndPieces.push(ndFill("We’re already working with spots like {lookalikes} in the {city} area, and we’re actively expanding our network here — which is exactly why I wanted to reach out to you directly."));
-    else ndPieces.push(ndFill("We’re actively expanding our restaurant network in and around {city}, and we’re looking to add standout spots like yours — which is exactly why I wanted to reach out directly."));
+    ndPieces.push(ndFill("Cool — so we’re a restaurant concierge service, and we’re actively expanding our restaurant network in and around {city}."));
+  }
+  if (ifNo) ndPieces.push(ifNo);
+  if (best.length >= 1 || haveLA) {
+    ndPieces.push("Great — so we actually partner with them, and as their concierge service we send new diners to their businesses every day. But specifically, they’ve asked us to fill the empty tables on slower days of the week, like Mondays and Tuesdays.");
   }
   var ndOwnerV3 = ndPieces.join("\n\n");
 
@@ -1679,17 +1678,18 @@ function render() {
   var ownerContent = scriptNotice + scriptRow('👔 Owner Script', FS('owner_script_beta',
       "It’s [Your Name] over at Seated — how are you today?\n\n"
     + "You’re the owner of {name}, right? Pleasure to meet you. Quick question — are you guys open for lunch and dinner every day?\n\n"
-    + "Cool — so we’re a restaurant concierge service, and the reason I’m calling is that we manage a nationwide diner network of over 60 million diners, with a strong presence in your area. In {city} we have {members} we’re currently connected with who are actively looking to discover new restaurants. [pause]\n\n"
     + "{ndOwnerV3}\n\n"
-    + "So we did our research and {name} has some pretty incredible reviews — people are raving about the food and service, which is pretty cool, right?\n\n"
-    + "Great — so we wanted to see if you might be interested in joining the diner network. But before I explain how, can I ask you a few quick questions to learn more about your restaurant:\n\n"
+    + "In {city} we have {members} we’re currently connected with who are actively looking to discover new restaurants. [pause]\n\n"
+    + "But we have a bit of a problem… **We have more diners looking for great places to eat than we have restaurants to recommend.**\n\n"
+    + "So we did our research and {name} has some pretty incredible reviews — people are raving about the food and service, which is **pretty cool, right?**\n\n"
+    + "Great — so we were actually thinking your business might be a good fit to join the diner network, but we’re not 100% sure yet. Can I ask you a few quick questions to learn more about your restaurant?\n\n"
     + "**“What does a typical week look like for you in terms of covers — are there nights you’re looking to drive more traffic?”**\n[Listen for patterns in the book. Understand where the gaps are so you can frame the pitch around real need.]\n\n"
     + "**“Are you doing anything right now to drive covers — OpenTable promotions, social, anything like that?”**\n[Listen for gaps in their strategy. If nothing, that’s your opening. If a competitor, that’s a comparison opportunity.]\n\n"
     + "[If they’re actively trying to drive covers:] Got it — do you feel like that’s working?\n\n"
     + "Great — so it sounds like you’re actively trying different ways to get more folks through the door. I love that you’re doing [add contextual example]… that makes sense.\n\n"
     + "Here’s the thing: when you’re doing [contextual example], you’re hoping to get in front of the right people at the right time — that makes sense, right?\n\n"
     + "Perfect. So here at Seated, we already have the right people looking for restaurants at the right time, and based on everything you told me, I think your business would showcase really well in our network.\n\n"
-    + "So here’s what I’d like to do. I’d love to get you in front of a computer for just 15 minutes and walk you through how your restaurant would appear on the Seated app and our partner networks — not an example, but actually your business.\n\n"
+    + "So here’s what I’d like to do. I’d love to get you in front of a computer for just 15 minutes, learn a little more about your business, and if it makes sense, walk you through how your restaurant would appear on the Seated app and our partner networks — not an example, but actually your business.\n\n"
     + "Then I’ll show you how diners navigate that network and choose where they’re dining next. The most important thing, though, is how we drive traffic on different days of the week. Most of our restaurant partners aren’t looking to increase tables on the weekend — but of course want to increase on a Tuesday afternoon. Makes sense, right?\n\n"
     + "So I actually have some time later today or tomorrow — what works better for you?\n\n"
     + "**Confirmation Steps:**\n\n"
@@ -1728,7 +1728,8 @@ function render() {
     + "Perfect. And I’m sorry, what was your name?\n\n"
     + "[Gatekeeper Name] — perfect, thank you so much for your help, I really appreciate it.\n\n"
     + "One last question: what is the owner’s name who’ll be calling me back, so I know?\n\n"
-    + "Great, thank you! You’ve been so helpful — I’ll definitely let [Owner Name] know.\n\n"
+    + "Great — and when do they usually come into the business?\n\n"
+    + "You’ve been so helpful — I’ll definitely let [Owner Name] know.\n\n"
     + "Okay, thanks again!"),
       '', ownerNDNames);
 
