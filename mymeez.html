@@ -86,6 +86,10 @@
   .t-nums { display:flex; flex-wrap:wrap; gap:10px 28px; margin-bottom:14px; }
   .t-nums div b { display:block; font-size:34px; line-height:1.05; font-variant-numeric:tabular-nums; }
   .t-nums div span { font-size:13px; color:var(--muted); }
+  .t-nums > div { min-width:150px; }
+  .t-nums .of { font-size:16px; color:var(--muted); font-weight:600; }
+  .bar { height:6px; background:#ECEAE4; border-radius:999px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:#0F6E56; border-radius:999px; }
   .t-hr { border-top:1px solid var(--border); padding-top:12px; }
   .t-hr .row { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 14px; }
   .t-hr select { font:inherit; font-size:14px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); color:var(--text); }
@@ -375,6 +379,14 @@
     var mob = list.filter(function (c) { return c.channel === 'Mobile'; }), rest = list.filter(function (c) { return c.channel === 'Restaurant'; });
     var accN = function (cs) { var m = {}; cs.forEach(function (c) { m[c.account_id] = 1; }); return Object.keys(m).length; };
     var called = list.filter(function (c) { return c.last_call === TODAY; }).length;
+    var isDone = function (c) { return c.last_call === TODAY; };
+    var mobDone = mob.filter(isDone).length, restDone = rest.filter(isDone).length;
+    var accAll = {}; list.forEach(function (c) { accAll[c.account_id] = (accAll[c.account_id] !== false) && isDone(c); });
+    var accDone = Object.keys(accAll).filter(function (k) { return accAll[k]; }).length;
+    var prog = function (n, of, lab, tip) {
+      var pct = of ? Math.round(100 * n / of) : 0;
+      return '<div' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + n + ' <span class="of">/ ' + of + '</span></b><span>' + lab + ' · ' + pct + '%</span><div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+    };
     var nowH = new Date().getHours(), h = hourSel == null ? Math.min(Math.max(nowH, HOURS[0]), HOURS[HOURS.length - 1]) : hourSel;
     var at = function (hr) { var t = hr === nowH && hourSel == null ? Date.now() : hourAt(hr); return list.filter(function (c) { return callableAt(c, t); }); };
     var cur = at(h);
@@ -385,8 +397,8 @@
       return '<button type="button" data-hour="' + x + '" class="' + (x === h ? 'on ' : '') + (x < nowH ? 'past' : '') + '" title="' + hourLabel(x) + ' ' + ZONE + '"><b>' + at(x).length + '</b><span>' + hourLabel(x).replace(' ', '') + '</span></button>';
     }).join('');
     document.getElementById('mm-today').innerHTML =
-      '<h2>Today\'s list <span class="ct">' + called + ' of ' + list.length + ' called so far</span></h2>'
-      + '<div class="t-nums"><div><b>' + mob.length + '</b><span>📱 mobiles</span></div><div><b>' + rest.length + '</b><span>☎️ restaurant lines</span></div><div><b>' + accN(list) + '</b><span>accounts</span></div></div>'
+      '<h2>Today\'s list <span class="ct">' + called + ' of ' + list.length + ' contacts called so far · ' + (list.length - called) + ' to go</span></h2>'
+      + '<div class="t-nums">' + prog(mobDone, mob.length, '📱 mobiles called') + prog(restDone, rest.length, '☎️ restaurant lines called') + prog(accDone, accN(list), 'accounts fully worked', 'Every contact on the account that\'s on today\'s list has a call logged today') + '</div>'
       + '<div class="t-hr"><div class="row"><label class="sub">Callable at <select id="mm-hour">' + opts + '</select> ' + esc(ZONE) + '</label>'
       + '<span class="big">' + cur.length + '</span><span class="sub">callable contacts · ' + cm + ' mobiles + ' + cr + ' restaurant lines · ' + accN(cur) + ' accounts · ' + left + ' not called yet today</span></div>'
       + '<div class="hours">' + strip + '</div>'
