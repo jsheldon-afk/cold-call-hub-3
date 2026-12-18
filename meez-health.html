@@ -295,11 +295,23 @@
     var weeks = Object.keys(d.removals || {}).sort().slice(-7), known = {}, max = 1, totals = {}, all = 0; REASONS.forEach(function (r) { known[r[0]] = 1; });
     var per = weeks.map(function (w) { var o = {}, t = 0; Object.keys(d.removals[w]).forEach(function (k) { var kk = known[k] ? k : 'Other'; o[kk] = (o[kk] || 0) + d.removals[w][k]; t += d.removals[w][k]; totals[kk] = (totals[kk] || 0) + d.removals[w][k]; }); max = Math.max(max, t); all += t; return o; });
     var cols = weeks.map(function (w, i) { return '<div class="vcol">' + vstack(REASONS.map(function (r) { return { n: g(per[i], r[0]), color: V(r[1]), tip: 'Week of ' + wk(w) + '\n' + r[0] + ': ' + n(g(per[i], r[0])) }; }), max) + '</div>'; }).join('');
+    // The same weeks as a rate: removals per 100 dials that week, so a spike in bad numbers shows even when call volume moves.
+    var WD = d.wkdials || {}, BAD = ['Bad Mobile', 'Bad number (disposition)'], MIN = 200, rateChart = '';
+    if (Object.keys(WD).length) {
+      var rk = function (i, k) { var dl = WD[weeks[i]] || 0; return dl >= MIN ? 100 * g(per[i], k) / dl : 0; };
+      var rtot = weeks.map(function (w, i) { return REASONS.reduce(function (a, r) { return a + rk(i, r[0]); }, 0); }), rmax = Math.max.apply(null, rtot.concat([0.1]));
+      var badAll = 0, dialAll = 0; weeks.forEach(function (w, i) { if ((WD[w] || 0) >= MIN) { dialAll += WD[w]; BAD.forEach(function (k) { badAll += g(per[i], k); }); } });
+      var rcols = weeks.map(function (w, i) { var dl = WD[w] || 0;
+        return '<div class="vcol">' + vstack(REASONS.map(function (r) { return { n: rk(i, r[0]), color: V(r[1]), tip: 'Week of ' + wk(w) + '\n' + r[0] + ': ' + per100(g(per[i], r[0]), dl) + ' per 100 dials\n' + n(g(per[i], r[0])) + ' of ' + n(dl) + ' dials' }; }), rmax, dl >= MIN ? rtot[i].toFixed(1) : '') + '</div>'; }).join('');
+      rateChart = '<p class="sub" style="margin:22px 0 8px"><b>Per 100 dials</b> that week. Bad numbers averaged ' + per100(badAll, dialAll) + ' per 100 dials.</p><div class="vchart">' + rcols + '</div><div class="xax">'
+        + weeks.map(function (w, i) { var dl = WD[w] || 0, b = BAD.reduce(function (a, k) { return a + g(per[i], k); }, 0);
+          return '<span><b style="color:var(--ink);font-weight:600">' + wk(w) + '</b><br>' + (dl >= MIN ? 'Bad numbers ' + per100(b, dl) + '<br>' + n(dl) + ' dials' : 'Too few dials') + '</span>'; }).join('') + '</div>';
+    }
     var top = REASONS.slice().sort(function (a, b) { return (totals[b[0]] || 0) - (totals[a[0]] || 0); })[0];
     var says = all ? n(all) + ' removals in this period, ' + per100(all, (d.tot || {}).dials || 0) + ' per 100 dials. The most common reason is "' + top[0].replace('Temp reject: ', '') + '" (' + pct(totals[top[0]] || 0, all) + ').' : 'Nothing removed in this period.';
-    return card('What\'s leaving, and why', says, 'Per week: accounts temp rejected (by reason) and contacts taken off for a bad number. Credited to the rep who last called the account.',
+    return card('What\'s leaving, and why', says, 'Per week: accounts temp rejected (by reason) and contacts taken off for a bad number, as a count and per 100 dials. Bad numbers are the yellow and pink segments. Weeks with under 200 dials show no rate. Credited to the rep who last called the account.',
       legend(REASONS.map(function (r) { return [r[0], V(r[1]), n(totals[r[0]] || 0)]; }))
-      + (weeks.length ? '<div class="vchart">' + cols + '</div><div class="xax">' + weeks.map(function (w) { return '<span>' + wk(w) + '</span>'; }).join('') + '</div>' : '<div class="empty">No data yet.</div>'));
+      + (weeks.length ? '<p class="sub" style="margin:10px 0 8px"><b>Count</b> per week</p><div class="vchart">' + cols + '</div><div class="xax">' + weeks.map(function (w) { return '<span>' + wk(w) + '</span>'; }).join('') + '</div>' + rateChart : '<div class="empty">No data yet.</div>'));
   }
   function repTable() {
     var rows = Object.keys(REPS).map(function (em) { var d = REPS[em].d, due = dueAll(d); return { em: em, rep: REPS[em].rep, cad: inCad(d), o3: overdue3(d), o10: g(d.overdue, 'Mobile|10+') + g(d.overdue, 'Restaurant|10+'), due: due,
