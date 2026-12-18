@@ -321,7 +321,9 @@
   // Rep requests to Meez (add to cadence, take off, temp reject). The page never writes to Salesforce: a request is
   // saved to the meez_requests tab by the Apps Script web app at REQ_URL (tools/apps_script/MeezRequests.gs), and Meez
   // applies it on its next morning run. Empty REQ_URL = the request buttons are hidden.
-  var REQ_URL = '';
+  var REQ_URL = 'https://script.google.com/macros/s/AKfycbySqX8wTeeKNrcqBtqwQwwFEFdXfd2U3lpsYKoFbK7YrK_379ZtbET32Aqe9IUs2Vx0/exec';
+  // While Meez is still in test mode the buttons show only for these people. Empty list = everyone.
+  var REQ_ONLY = ['jsheldon@seatedapp.io'];
   var TR_REASONS = ['Unable to connect to a human', 'GK Connect, Unable to Reach DM', 'DM Connect, Not Interested', 'DM Connect, Timing Not Right', 'Language Barrier', 'Temp Closed', 'Fully Booked (Lilia, 4 Charles, etc.)', 'Churned Partner'];
   var REQS = [], reqBusy = {}, reqErr = '';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
@@ -857,7 +859,7 @@
     return '<span class="tag ' + (r.status === 'Applied' ? 't-done' : 't-miss') + '" title="' + esc(r.detail || '') + '">' + esc(r.status) + (r.detail ? ': ' + esc(String(r.detail).slice(0, 70)) : '') + '</span>';
   }
   function reqButtons(a, T) {
-    if (!REQ_URL) return '';
+    if (!REQ_URL || (REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0)) return '';
     var h = '', c = T.c, n = T.named, live = function (r) { return r && r.status === 'Requested'; };
     if (n && !n.status && (n.mobile || n.phone) && !(+n.do_not_call)) {
       var r1 = reqFor('add_contact', a.id, n.contact_id);
