@@ -104,6 +104,12 @@
   .why-line.cb { color: var(--cb); }
   table.ct { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--border); }
   table.ct td { padding: 9px 16px; vertical-align: top; }
+  /* same column positions on every account card */
+  .acc table.ct { table-layout: fixed; }
+  .acc table.ct td.who { width: 28%; overflow-wrap: anywhere; } .acc table.ct td.ch { width: 15%; } .acc table.ct td.ph { width: 16%; }
+  .acc table.ct td.st { width: 23%; } .acc table.ct td.dt { width: 18%; }
+  .acc table.ct td.st .tag { white-space: normal; }
+  table.ct .ph s { color: var(--muted); }
   table.ct tr + tr td { border-top: 1px solid #F0EEE8; }
   table.ct .who a { color: var(--ink); font-weight: 600; text-decoration: none; }
   table.ct .who a:hover { text-decoration: underline; }
@@ -443,12 +449,13 @@
     var inCad = {}; a.cs.forEach(function (c) { if (digits(c.phone)) inCad[digits(c.phone)] = 1; });
     // Gatekeepers aren't Meez contacts (Meez only calls decision-maker mobiles and the restaurant line), so they're left out.
     a.other.filter(function (o) { return o.role !== 'Gatekeeper' && !(o.status === 'Done' && (inCad[digits(o.phone)] || inCad[digits(o.mobile)])); }).forEach(function (o) {
-      var num = (+o.bad_mobile ? '' : o.mobile) || o.phone, tel = telHref(num), isMob = num && num === o.mobile;
+      var badMob = !!(o.mobile && +o.bad_mobile);
+      var num = (badMob ? '' : o.mobile) || o.phone, tel = telHref(num), isMob = !!o.mobile;
       h += '<tr class="oth"><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(o.contact || '(no name)') + '</a>'
         + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '') + '</td>'
         + '<td class="ch">' + (isMob ? '📱 Mobile' : '☎️ Phone') + '</td>'
-        + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
-        + '<td class="st">' + (o.status
+        + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : badMob ? '<s title="Marked Bad Mobile in Salesforce">' + esc(o.mobile) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
+        + '<td class="st">' + (badMob ? '<span class="tag t-miss" title="Bad Mobile is checked on this contact in Salesforce, so Meez won\'t call it. Uncheck it if the number is good.">Bad mobile</span>' : o.status
           ? '<span class="tag t-fin" title="This contact already went through Meez (' + esc(o.status) + '). Info you get from them counts for the account.">' + (o.status === 'Done' ? 'Cadence done' : o.status === 'Opp' ? 'On an opp' : 'Meez: ' + esc(o.status)) + '</span>'
           : '<span class="tag t-up" title="This contact has never been in a Meez cadence. Info you get from them counts for the account.">Not in cadence</span>') + '</td>'
         + '<td class="dt hide-sm">' + esc(o.role === 'Decisionmaker' ? 'Decision maker' : o.role || '') + '</td></tr>';
