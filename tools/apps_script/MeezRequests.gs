@@ -12,7 +12,7 @@
  *
  * Setup (once, by the sheet owner):
  *   1. Add this file to the Sales Tracker Data Apps Script project.
- *   2. Project Settings > Script Properties > MEEZ_REQUESTS_TOKEN = a long random string (the same value goes to the
+ *   2. Run setupMeezRequests() once: it makes the tab and a private MEEZ_REQUESTS_TOKEN (the same value goes to the
  *      Meez run as MEEZ_HUB_REQUESTS_TOKEN). It is what lets Meez read the open requests and write results back.
  *   3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. (The Google token is what keeps
  *      requests to Seated people, and MEEZ_REQUESTS_TOKEN keeps the Meez side private; without either the URL does nothing.)
@@ -97,4 +97,13 @@ function doGet(e) {
   var rows = mrqRows_(mrqSheet_()).filter(function (r) { return r.status === 'Requested'; });
   rows.forEach(function (r) { delete r._row; });
   return mrqJson_({ ok: true, requests: rows });
+}
+
+/** Run once: makes the meez_requests tab and, if there is none yet, a private token for the Meez run.
+ *  The token is never logged. Read it in Project Settings > Script Properties (MEEZ_REQUESTS_TOKEN). */
+function setupMeezRequests() {
+  mrqSheet_();
+  var p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('MEEZ_REQUESTS_TOKEN')) p.setProperty('MEEZ_REQUESTS_TOKEN', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  console.log('meez_requests tab ready; MEEZ_REQUESTS_TOKEN is set.');
 }
