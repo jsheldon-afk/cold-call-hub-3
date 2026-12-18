@@ -19,6 +19,7 @@
  *              Restaurant|gkcb  gatekeeper callbacks: every call after a "GK Got Callback Time" call on a restaurant
  *                               line, until a DM callback takes over
  *              <Channel>|x      extra calls: a 5th or later cadence day with no callback set
+ *  wkdials   per week: dials (the denominator for removals per 100 dials)
  *  removals  per week: contacts taken off (Bad Mobile, Do Not Call, Inactive, bad-number dispositions) and accounts
  *            temp rejected, by reason
  * Window: MZH_DAYS back. Each contact and account is credited to the rep who last called it (else its owner).
@@ -88,7 +89,7 @@ function mzhCompute_(contacts, calls, rejects, today, toNy) {
   var R = function (email, name) {
     email = String(email || '').toLowerCase();
     if (!email || name === MZH_POOL) return null;
-    if (!reps[email]) reps[email] = { rep: name || email, d: { stock: {}, overdue: {}, flow: {}, dur: {}, gap: {}, steps: {}, removals: {}, tot: { dials: 0, conv: 0, dm: 0, meet: 0 } } };
+    if (!reps[email]) reps[email] = { rep: name || email, d: { stock: {}, overdue: {}, flow: {}, dur: {}, gap: {}, steps: {}, removals: {}, wkdials: {}, tot: { dials: 0, conv: 0, dm: 0, meet: 0 } } };
     return reps[email].d;
   };
   var inc = function (o, k, n) { o[k] = (o[k] || 0) + (n == null ? 1 : n); };
@@ -123,6 +124,7 @@ function mzhCompute_(contacts, calls, rejects, today, toNy) {
       if (k.cat.dmcb) mode = 'dmcb'; else if (k.cat.gkcb && ch === 'Restaurant' && !mode) mode = 'gkcb';
       d.steps[key] = d.steps[key] || { dials: 0, conv: 0, dm: 0, meet: 0 };
       var s = d.steps[key]; s.dials++; d.tot.dials++;
+      inc(d.wkdials, week(k.day));
       if (k.cat.conv) { s.conv++; d.tot.conv++; }
       if (k.cat.dm) { s.dm++; d.tot.dm++; }
       if (k.cat.meet) { s.meet++; d.tot.meet++; }
