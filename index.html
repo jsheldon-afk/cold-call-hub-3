@@ -280,6 +280,21 @@
   body.locked .topbar, body.locked .search-bar, body.locked .main { filter:blur(4px); pointer-events:none; user-select:none; }
 
   /* MANUAL MATCH MODAL */
+  #sme-modal { position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:520; display:none; align-items:center; justify-content:center; padding:16px; }
+  #sme-modal .sme-card { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:22px; max-width:620px; width:100%; max-height:92vh; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,0.15); }
+  #sme-modal h2 { font-size:16px; color:var(--blue); margin-bottom:4px; }
+  #sme-modal .sme-intro { font-size:12px; color:var(--muted); margin-bottom:14px; line-height:1.5; }
+  #sme-modal label { display:block; font-size:11px; font-weight:700; color:var(--text); margin:10px 0 4px; text-transform:uppercase; letter-spacing:.04em; }
+  #sme-modal input, #sme-modal textarea { width:100%; box-sizing:border-box; border:1px solid var(--border); border-radius:6px; padding:8px 10px; font:13px/1.5 inherit; font-family:inherit; color:var(--text); }
+  #sme-modal textarea { min-height:280px; resize:vertical; }
+  #sme-modal .sme-row { display:flex; gap:10px; } #sme-modal .sme-row > div { flex:1; }
+  #sme-modal .sme-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap; }
+  #sme-modal .sme-btn { border-radius:6px; padding:8px 14px; font-size:13px; font-weight:700; cursor:pointer; border:1px solid var(--border); background:var(--blue-lt); color:var(--blue); }
+  #sme-modal .sme-btn.primary { background:#1E7B4F; border-color:#1E7B4F; color:#fff; }
+  #sme-modal .sme-btn:disabled { opacity:.6; cursor:default; }
+  #sme-modal .sme-status { font-size:12px; margin-top:10px; line-height:1.5; min-height:18px; }
+  #sme-modal .sme-status.ok { color:#1E7B4F; } #sme-modal .sme-status.err { color:#C0392B; }
+  .sme-inline { margin:10px 12px 12px; }
   #manual-modal { position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:500; display:none; align-items:center; justify-content:center; padding:16px; }
   #manual-modal .m-card { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:24px; max-width:400px; width:100%; box-shadow:0 8px 24px rgba(0,0,0,0.15); }
   #manual-modal h2 { font-size:16px; color:var(--blue); margin-bottom:4px; }
@@ -322,6 +337,7 @@
     <a href="home.html" class="signout-btn" style="text-decoration:none; background:#2E2A52; color:#fff; font-weight:800; border-color:#2E2A52; box-shadow:0 2px 6px rgba(46,42,82,.28);" title="Hub home: My day, How it works, Collateral Builder, 1:1 tracker">🏠 Home</a>
     <a href="partners.html" id="pi-top" target="_blank" rel="noopener" class="signout-btn" style="text-decoration:none;" title="Partner revenue, take rates, demo briefs and market intelligence">📊 Market Intelligence</a>
     <a href="collateral.html" id="ccb-top" target="_blank" rel="noopener" class="signout-btn" style="text-decoration:none;" title="Open the Collateral Builder filled in with this restaurant">✉️ Build Collateral</a>
+    <button id="sme-top" class="signout-btn" style="display:none; background:#1E7B4F; color:#fff; font-weight:800; border-color:#1E7B4F;" onclick="openSendEmail()" title="Draft the follow-up email for a prospect who asked you to send more info">📧 Send Me an Email</button>
     <button id="manual-btn" class="signout-btn" style="display:none;" onclick="openManual()">✏️ Not in list?</button>
     <button id="export-csv-btn" class="signout-btn" style="display:none;" onclick="exportUrlsCsv()">⬇ Export URLs CSV</button>
     <button id="signout-btn" class="signout-btn" style="display:none;" onclick="signOut()">Sign out</button>
@@ -1755,7 +1771,7 @@ function render() {
     { t: "What’s Seated?", q: "“Who is this?” · “Never heard of Seated” · “Is this a sales call?” · “What’s Seated?”", a: FS('obj_whats_seated', "Totally fair — the company I work for is called Seated, a restaurant concierge service. We send diners to restaurants on their off-peak hours through our network of over 60 million diners. For example, we’re working with restaurants like {p1} and {p2}. You know those restaurants, **right?**\n\nYeah — so that’s us. We look for the best restaurants in town to add to our network so our diners have the best options. We were considering including {name}, but I needed to schedule a quick 15-minute meeting with you to learn more about your restaurant and see if it would be a good mutual fit. **Are mornings or afternoons usually better for you?**") },
     { t: "Don’t do Partnerships", q: "“We don’t do partnerships”", a: FS('obj_dont_partnerships', "**Say:** “Got it — this is probably a little different than what you typically get calls about, so let me take a step back. We’re a restaurant discovery platform, but you can think of us like a private concierge. We feature great restaurants around you like {p1} and {p2} and send in luxury renters and corporate diners throughout the week to boost traffic.\n\nOut of curiosity — are you looking for ways to bring in some new diners, and could you handle a few additional covers throughout the week?”") },
     { t: "Not interested?", q: "“Not interested?”", a: FS('obj_not_interested', "I hear you — but there’s ACTUALLY nothing to not be interested in. I’m sure you get a lot of people calling and trying to sell you some sort of monthly subscription, **right?**\n\nTotally — so this is not that. [Pause]\n\nI work for Seated, a restaurant concierge service. We currently have over 60 million diners on our app and through our partnership network. Our goal is to send these diners to restaurants that need more diners on slower nights — not Fridays or Saturdays. Makes sense, **right?**\n\n[Move back to the script.]") },
-    { t: "Send me an email", q: "“Send me an email”", a: FS('obj_send_email', "Perfect — what’s the best email to send that to?\n[Collect the email address.]\n\nOkay, cool — so I can send you this email, but at the end of the day it won’t make much sense without some context. I’m sure you get a lot of people calling and trying to sell you some sort of monthly subscription, **right?**\n\nTotally — so this is not that. I work for Seated, a restaurant concierge service. We currently have over 60 million diners, and our goal is to send our diners to the best restaurants in the area. We were actually considering including {name}, but I need to schedule a meeting with you to learn more about the business, show you how it works, and see if it would be a good fit. **Make sense?**") },
+    { t: "Send me an email", q: "“Send me an email”", a: FS('obj_send_email', "Perfect — what’s the best email to send that to?\n[Collect the email address.]\n\nOkay, cool — so I can send you this email, but at the end of the day it won’t make much sense without some context. I’m sure you get a lot of people calling and trying to sell you some sort of monthly subscription, **right?**\n\nTotally — so this is not that. I work for Seated, a restaurant concierge service. We currently have over 60 million diners, and our goal is to send our diners to the best restaurants in the area. We were actually considering including {name}, but I need to schedule a meeting with you to learn more about the business, show you how it works, and see if it would be a good fit. **Make sense?**") + '<div class="sme-inline"><button class="signout-btn" style="background:#1E7B4F;color:#fff;font-weight:800;border-color:#1E7B4F;" onclick="openSendEmail()">📧 Draft the follow-up email</button></div>' },
     { t: "How’d you get my #?", q: "“How did you get my number?”", a: FS('obj_got_number', "**Say:** “Ah, yeah — I have an intern… they’re kind of incredible at finding people online, and I told them I needed to connect with you about sending in guests because your restaurant seemed like a great fit…”\n\n[Pivot straight to a question — e.g. “Anyway, what nights during the week would be looking to increase your occupancy?”]") },
     { t: "What does it cost?", q: "“How much does this cost?” · “My margins are too thin”", a: FS('obj_cost', "So that’s the best part — there’s extremely low risk and only high reward, because we don’t have any upfront costs or contracts. We only make money if you’re making money, and that’s why we’re looking to partner with you. Sounds pretty good, **right?**\n\n**“But how much does it cost?”**\nGot it — so it really depends on the market you’re located in and the restaurants around you. The way it works: we encourage diners to choose your restaurant over the other restaurants in town by offering them rewards they can use at places like Amazon or Uber. Diners love this program because they get to try brand-new restaurants and earn points to use at their favorite stores. Pretty cool, **right?**\n\n**“How much do I offer?”**\nSo it’s whatever you’re comfortable with. Most businesses offer less of an incentive on the weekends than they do during the week, but every restaurant is different — and that’s why it’s important to schedule a meeting to show you how this works and the impact it could have for your business. I actually have some time later today or tomorrow — **does 3 PM today or 10 AM tomorrow work better for you?**") },
     { t: "Too Expensive", q: "“Too expensive”", a: FS('obj_too_expensive', "**Say:** “Got it — most of our partners are also pretty concerned about paying for things, especially when margins are so tight in restaurants. Could you stand to do a bit more volume throughout the week?”\n\n[Can always do more]\n“Okay — the reason I ask is because many of our partners are dealing with really expensive rent and tons of other fixed costs. Seated is designed to be an easy way to fill in empty seats and drive incremental traffic, so you end up a bit more profitable each day — and there’s actually no upfront cost. Why don’t we schedule a quick time to chat? If you like what you hear — great; if not, at least you’ll know what we’re offering. Could we chat tomorrow around 10 AM?”") },
@@ -1809,6 +1825,28 @@ function render() {
   if (piTop) { piTop.href = piHref; piTop.title = 'Open Market Intelligence for ' + (p.name || 'this prospect'); }
   var ccbTop = document.getElementById('ccb-top');
   if (ccbTop) { ccbTop.href = ccbHref; ccbTop.title = 'Open the Collateral Builder filled in with ' + (p.name || 'this restaurant'); }
+
+  // "Send Me an Email" — the follow-up for prospects who ask us to send more info.
+  // Same facts the call scripts use: nearby namedroppers (only within ND_MAX_MI),
+  // Dinova companies, Bilt buildings, and the market's member count.
+  (function() {
+    var near = (nd.best || []).filter(function(b){ return b && b.name && typeof b._d === 'number' && b._d <= ND_MAX_MI; })
+                              .map(function(b){ return b.name; });
+    var partnersLine = near.length >= 2 ? ('We already send guests to ' + near[0] + ' and ' + near[1] + ' near you, and ')
+                     : near.length === 1 ? ('We already send guests to ' + near[0] + ' near you, and ')
+                     : '';
+    var dinIns = (nd.dinova && nd.dinova.insert) || '';
+    var hood = p.neighborhood || '';
+    window.__smeCtx = {
+      id: p.id || '', name: p.name || 'your restaurant', city: cityV, nbhd: hood || cityV,
+      members: membersV || '', companies: dinIns ? ('companies like Bank of America and ' + dinIns) : 'companies like Bank of America',
+      bilt: !!(nd.bilt && (nd.bilt.lead || nd.bilt.buildings || nd.bilt.safe)),
+      partnersLine: partnersLine,
+      subjectTpl: scriptVal('email_info_subject'), bodyTpl: scriptVal('email_info_body')
+    };
+    var smeTop = document.getElementById('sme-top');
+    if (smeTop) { smeTop.style.display = ''; smeTop.title = 'Draft the follow-up email for ' + (p.name || 'this prospect'); }
+  })();
 
   // Awards callout — accolades the prospect has earned (credibility / opener fuel)
   var awardsHtml = '';
@@ -1985,6 +2023,164 @@ window.setPanelTab = setPanelTab;
 window.setObjAud = setObjAud;
 
 }); // end DOMContentLoaded
+</script>
+<div id="sme-modal" onclick="if(event.target===this)closeSendEmail()">
+  <div class="sme-card">
+    <h2>📧 Send Me an Email</h2>
+    <div class="sme-intro">For prospects who say "just send me some info." Fill in who it's going to, tweak anything you want, and it saves to <b>your Gmail drafts</b> so you can review and send from Gmail.</div>
+    <div class="sme-row">
+      <div><label for="sme-to">Send to (email)</label><input id="sme-to" type="email" placeholder="owner@restaurant.com" autocomplete="off"></div>
+      <div><label for="sme-owner">Owner first name</label><input id="sme-owner" type="text" placeholder="e.g. Maria" oninput="smeRefresh()"></div>
+    </div>
+    <div class="sme-row">
+      <div><label for="sme-repname">Your name</label><input id="sme-repname" type="text" oninput="smeRefresh()"></div>
+      <div><label for="sme-repcell">Your cell</label><input id="sme-repcell" type="tel" placeholder="(555) 555-5555" oninput="smeRefresh()"></div>
+    </div>
+    <label for="sme-subject">Subject</label><input id="sme-subject" type="text">
+    <label for="sme-body">Email</label><textarea id="sme-body" oninput="this.dataset.edited='1'"></textarea>
+    <div class="sme-status" id="sme-status"></div>
+    <div class="sme-actions">
+      <button class="sme-btn" onclick="closeSendEmail()">Cancel</button>
+      <button class="sme-btn" onclick="smeCopy()">Copy text</button>
+      <button class="sme-btn primary" id="sme-save" onclick="smeSaveDraft()">Save to my Gmail drafts</button>
+    </div>
+  </div>
+</div>
+<script>
+// ── "Send Me an Email": build the follow-up and save it to the rep's Gmail drafts ──
+// Asks for Gmail "compose" access only when a rep first saves a draft (that scope can
+// create drafts; it can't read their inbox). If the Gmail API call fails for any
+// reason, falls back to a pre-filled Gmail compose window, which Gmail saves as a draft.
+(function() {
+  var GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.compose';
+  var gmailToken = null, gmailTokenExp = 0, gmailClient = null;
+  var DEFAULT_SUBJECT = 'Following up from our call';
+  var DEFAULT_BODY =
+    'Hi {owner},\n\n' +
+    "Thanks for the time earlier. Here's the short version.\n\n" +
+    "Seated puts restaurants in front of a curated group of diners they wouldn't otherwise reach: employees at {companies}{biltClause}, and {members} Seated members in {city}. They're already choosing where to eat on our platforms.\n\n" +
+    "Right now we have more diners looking for great places to eat than we have restaurants to recommend. {partnersLine}{nameCap}'s reviews stood out as a great fit.\n\n" +
+    'Which nights of the week do you usually have a few seats sitting empty?\n\n' +
+    '{repName}\n{repCell}';
+
+  function el(id) { return document.getElementById(id); }
+  function repEmail() {
+    try {
+      var keys = ['seated_cch_auth', 'seated_home_auth'];
+      for (var i = 0; i < keys.length; i++) {
+        var a = JSON.parse(localStorage.getItem(keys[i]) || 'null');
+        if (a && a.profile && a.profile.email) return a.profile;
+      }
+    } catch (e) {}
+    return {};
+  }
+  function fill(t, v) { for (var k in v) if (v.hasOwnProperty(k)) t = t.split('{' + k + '}').join(v[k] == null ? '' : v[k]); return t; }
+  function vals() {
+    var c = window.__smeCtx || {};
+    var owner = el('sme-owner').value.trim();
+    var name = c.name || 'your restaurant';
+    return {
+      owner: owner || 'there', name: name, nameCap: name.charAt(0).toUpperCase() + name.slice(1),
+      city: c.city || 'your area', nbhd: c.nbhd || 'you',
+      members: c.members || 'thousands of', companies: c.companies || 'companies like Bank of America',
+      biltClause: c.bilt ? ', Bilt residents in apartment buildings near you' : '',
+      partnersLine: c.partnersLine || '',
+      repName: el('sme-repname').value.trim(), repCell: el('sme-repcell').value.trim()
+    };
+  }
+  window.smeRefresh = function() {
+    var c = window.__smeCtx || {}, v = vals();
+    el('sme-subject').value = fill(c.subjectTpl || DEFAULT_SUBJECT, v);
+    if (el('sme-body').dataset.edited !== '1') el('sme-body').value = fill(c.bodyTpl || DEFAULT_BODY, v).replace(/\n+$/, '');
+    try { localStorage.setItem('seated_sme_rep', JSON.stringify({ name: v.repName, cell: v.repCell })); } catch (e) {}
+  };
+  window.openSendEmail = function() {
+    if (!window.__smeCtx) { alert('Open a prospect first.'); return; }
+    var saved = {}; try { saved = JSON.parse(localStorage.getItem('seated_sme_rep') || '{}') || {}; } catch (e) {}
+    var prof = repEmail();
+    if (window.__smeCtx.id !== el('sme-modal').dataset.acct) {       // new prospect: start clean
+      el('sme-to').value = ''; el('sme-owner').value = ''; el('sme-body').dataset.edited = '';
+      el('sme-modal').dataset.acct = window.__smeCtx.id;
+    }
+    el('sme-repname').value = saved.name || prof.name || '';
+    el('sme-repcell').value = saved.cell || '';
+    status('', '');
+    smeRefresh();
+    el('sme-modal').style.display = 'flex';
+    el(el('sme-to').value ? 'sme-owner' : 'sme-to').focus();
+  };
+  window.closeSendEmail = function() { el('sme-modal').style.display = 'none'; };
+  function status(msg, cls) { var s = el('sme-status'); s.innerHTML = msg; s.className = 'sme-status ' + (cls || ''); }
+  window.smeCopy = function() {
+    var txt = el('sme-subject').value + '\n\n' + el('sme-body').value;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+      function(){ status('Copied the subject and email.', 'ok'); },
+      function(){ status('Could not copy. Select the text and copy it by hand.', 'err'); });
+  };
+
+  function b64utf8(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function b64url(str) { return b64utf8(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function mime(to, subject, body) {
+    var lines = [];
+    if (to) lines.push('To: ' + to);
+    lines.push('Subject: =?UTF-8?B?' + b64utf8(subject) + '?=');
+    lines.push('MIME-Version: 1.0');
+    lines.push('Content-Type: text/plain; charset="UTF-8"');
+    lines.push('Content-Transfer-Encoding: base64');
+    lines.push('');
+    lines.push(b64utf8(body.replace(/\r?\n/g, '\r\n')).replace(/(.{76})/g, '$1\r\n'));
+    return lines.join('\r\n');
+  }
+  function getGmailToken() {
+    return new Promise(function(resolve, reject) {
+      if (gmailToken && gmailTokenExp > Date.now()) return resolve(gmailToken);
+      if (!(window.google && google.accounts && google.accounts.oauth2)) return reject(new Error('Google sign-in not loaded'));
+      var prof = repEmail();
+      gmailClient = google.accounts.oauth2.initTokenClient({
+        client_id: (typeof OAUTH_CLIENT_ID !== 'undefined' ? OAUTH_CLIENT_ID : ''),
+        scope: GMAIL_SCOPE, hd: 'seatedapp.io', hint: prof.email || '',
+        callback: function(r) {
+          if (r && r.access_token) { gmailToken = r.access_token; gmailTokenExp = Date.now() + ((r.expires_in || 3600) - 120) * 1000; resolve(gmailToken); }
+          else reject(new Error((r && (r.error_description || r.error)) || 'Gmail access was not granted'));
+        },
+        error_callback: function(e) { reject(new Error((e && (e.message || e.type)) || 'Gmail access popup closed')); }
+      });
+      gmailClient.requestAccessToken({ prompt: '' });
+    });
+  }
+  function gmailCompose(to, subject, body) {
+    var prof = repEmail();
+    return 'https://mail.google.com/mail/?view=cm&fs=1' + (prof.email ? '&authuser=' + encodeURIComponent(prof.email) : '') +
+      '&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  }
+  window.smeSaveDraft = function() {
+    var to = el('sme-to').value.trim(), subject = el('sme-subject').value.trim(), body = el('sme-body').value;
+    if (to && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) { status('That email address doesn\u2019t look right.', 'err'); el('sme-to').focus(); return; }
+    if (/\[|\]/.test(body)) { status('Fill in the [bracketed] parts before saving.', 'err'); return; }
+    var btn = el('sme-save'); btn.disabled = true; status('Saving to your Gmail drafts\u2026', '');
+    var prof = repEmail();
+    getGmailToken().then(function(tok) {
+      return fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: { raw: b64url(mime(to, subject, body)) } })
+      }).then(function(res) {
+        if (res.status === 401) { gmailToken = null; }
+        if (!res.ok) return res.text().then(function(t){ throw new Error('Gmail ' + res.status + ': ' + t.slice(0, 160)); });
+        return res.json();
+      });
+    }).then(function(d) {
+      var mid = d && d.message && d.message.id;
+      var base = 'https://mail.google.com/mail/' + (prof.email ? '?authuser=' + encodeURIComponent(prof.email) : '');
+      var link = base + '#drafts' + (mid ? '?compose=' + mid : '');
+      status('✓ Saved to your Gmail drafts' + (to ? ' (to ' + to.replace(/</g,'&lt;') + ')' : '') + '. <a href="' + link + '" target="_blank" rel="noopener">Open it in Gmail</a> to review and send.', 'ok');
+    }).catch(function(e) {
+      if (window.console) console.warn('Send Me an Email: Gmail draft failed, opening compose instead', e);
+      window.open(gmailCompose(to, subject, body), '_blank', 'noopener');
+      status('Couldn\u2019t save the draft directly (' + String(e.message || e).replace(/</g,'&lt;') + '), so I opened it in a Gmail compose window instead. Gmail keeps it in your drafts.', 'err');
+    }).then(function() { btn.disabled = false; });
+  };
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && el('sme-modal') && el('sme-modal').style.display === 'flex') closeSendEmail(); });
+})();
 </script>
 </body>
 </html>
