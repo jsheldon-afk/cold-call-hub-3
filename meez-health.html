@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seated · Meez health</title>
+<link rel="stylesheet" href="hub.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  /* Meez health: is the cadence moving, what's stuck, what's leaving, where meetings happen.
+     Outcome colors are one fixed set (validated with the dataviz palette check); grey is only ever a plan / capacity mark. */
+  :root { --ink:#1A1A1A; --late:#A3321E; --o-meeting:#008a17; --o-callback:#6a4ce2; --o-ni:#f47230; --o-through:#257de0; --o-rep:#ee7fac; --o-removed:#f2a600;
+          --seq1:#cfe0f5; --seq2:#8fb8ea; --seq3:#4f8fd9; --seq4:#1f5fae; --red1:#f3c9c0; --red2:#e39a8b; --red3:#cf6a57; --red4:#a3321e; --plan:#B9B5AA; }
+  main { max-width: 1180px; }
+  main, main select, main button { font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  h1, h2, .tile b, .big { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-variant-numeric: tabular-nums; }
+  .hh { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 24px; margin: 4px 0 20px; }
+  .hh h1 { font-size: 40px; font-weight: 700; line-height: 1; margin: 0; }
+  .hh p { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+  .hh .tools { margin-left:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  .hh select { font-size:14px; padding:8px 11px; border:1px solid var(--border); border-radius:8px; background:var(--white); color:var(--ink); }
+  .hh a { color:#185FA5; font-weight:600; font-size:14px; text-decoration:none; }
+  #mh-status { color: var(--muted); font-size: 13px; flex-basis:100%; text-align:right; }
+  .tiles { display:grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap:10px; margin-bottom: 18px; }
+  .tile { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:12px 14px; }
+  .tile span { display:block; font-size:13px; color:var(--muted); }
+  .tile b { display:block; font-size:32px; line-height:1.1; font-weight:700; }
+  .tile b.bad { color: var(--late); }
+  .tile small { font-size:12.5px; color:var(--muted); }
+  .card { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:18px 22px 20px; margin-bottom:16px; }
+  .card h2 { font-size:22px; font-weight:700; margin:0 0 2px; }
+  .card .says { font-size:15px; margin:0 0 4px; max-width:90ch; }
+  .card .def { font-size:13px; color:var(--muted); margin:0 0 14px; max-width:100ch; }
+  .two { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; }
+  .two .card { margin-bottom:0; } .two { margin-bottom:16px; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; color:var(--ink); margin: 0 0 10px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+  .legend .n { color: var(--muted); }
+  /* horizontal stacked rows */
+  .hrow { display:grid; grid-template-columns: 130px minmax(0,1fr) 70px; align-items:center; gap:12px; margin-top:8px; font-size:14px; }
+  .hrow .nm { font-weight:600; } .hrow .tt { text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  .hbar { display:flex; gap:2px; height:22px; }
+  .hbar i { display:block; min-width:2px; } .hbar i:first-child { border-radius:4px 0 0 4px; } .hbar i:last-child { border-radius:0 4px 4px 0; }
+  .sub { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
+  .sub b { color: var(--ink); }
+  /* vertical bars */
+  .vchart { display:flex; align-items:flex-end; gap:6px; height:170px; border-bottom:1px solid var(--border); position:relative; }
+  .vcol { flex:1 1 0; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; }
+  .vcol .v { font-size:12px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .vcol .b { width:min(100%, 44px); display:flex; flex-direction:column-reverse; gap:2px; }
+  .vcol .b i { display:block; min-height:2px; } .vcol .b i:last-child { border-radius:4px 4px 0 0; }
+  .vcol.pair { flex-direction:row; align-items:flex-end; justify-content:center; gap:3px; }
+  .vcol.pair > div { width:min(46%, 30px); height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; }
+  .vcol.pair .b { width:100%; }
+  .vcol.plan .b i { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .xax { display:flex; gap:6px; margin-top:5px; font-size:12px; color:var(--muted); text-align:center; }
+  .xax span { flex:1 1 0; min-width:0; } .xax .p { color: var(--ink); font-weight:700; }
+  table.t { width:100%; border-collapse:collapse; font-size:14px; }
+  table.t th, table.t td { padding:8px 10px; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  table.t th:first-child, table.t td:first-child { text-align:left; }
+  table.t thead th { font-size:12.5px; font-weight:600; color:var(--muted); border-bottom:1px solid var(--border); }
+  table.t tbody tr { border-top:1px solid #F0EEE8; } table.t tbody tr[data-rep] { cursor:pointer; } table.t tbody tr[data-rep]:hover { background:#FAF9F6; }
+  table.t .bad { color: var(--late); font-weight:700; }
+  .scroll { overflow-x:auto; }
+  #tip { position:fixed; z-index:80; pointer-events:none; background:var(--ink); color:#fff; font-size:12.5px; line-height:1.4; padding:6px 9px; border-radius:6px; max-width:280px; display:none; white-space:pre-line; }
+  .empty { border:1px dashed var(--border); border-radius:12px; padding:16px 18px; color:var(--muted); font-size:14px; background:var(--white); }
+  main button:focus-visible, main select:focus-visible { outline:2px solid #185FA5; outline-offset:2px; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0,1fr)); } .two { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); } .hrow { grid-template-columns: 1fr auto; } .hrow .hbar { grid-column:1 / -1; grid-row:2; } .card { padding:14px; } .hh h1 { font-size:32px; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="title" href="home.html">Seated · Cold Call Hub</a>
+  <nav aria-label="Hub">
+    <a href="home.html">Home</a>
+    <a href="index.html">Prospect lookup</a>
+    <a href="my-day/">My day</a>
+    <a href="mymeez.html">My Meez</a>
+    <a href="tracker.html">Sales tracker</a>
+    <a href="dialpace.html">Dial pace</a>
+    <a href="how-it-works.html">How it works</a>
+    <span class="who" id="hub-who"></span>
+    <button type="button" onclick="hubSignOut()">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <div class="hh">
+    <div><h1 id="mh-title">Meez health</h1><p id="mh-sub">Last 45 days</p></div>
+    <div class="tools"><a href="mymeez.html">My Meez</a><select id="mh-rep" aria-label="Whose numbers" hidden></select><span id="mh-status">Loading…</span></div>
+  </div>
+  <div id="mh-body"></div>
+  <div id="tip" role="tooltip"></div>
+</main>
+<script>
+(function () {
+  var SHEET_ID = '1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk';
+  var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
+  var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+  var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
+  // Managers see the whole team and can pick any rep. Reps see their own numbers. Anyone with no Meez lists of their own
+  // (leaders, ops) gets the team view.
+  var MANAGERS = ['jsheldon@seatedapp.io', 'jsclafani@seatedapp.io', 'goakes@seatedapp.io', 'trozencwaig@seatedapp.io', 'kgarcia@seatedapp.io'];
+  var token = null, started = false, me = '', sel = '', REPS = {}, updated = '';
+  var OUT = [['meeting', 'Meeting booked', '--o-meeting'], ['callback', 'DM reached, callback', '--o-callback'], ['not_interested', 'Not interested', '--o-ni'],
+    ['called_through', 'Called through, no one reached', '--o-through'], ['ended_by_rep', 'Ended by the rep', '--o-rep'], ['removed', 'Bad number or removed', '--o-removed']];
+  var REASONS = [['Temp reject: Unable to connect to a human', '--o-through'], ['Temp reject: GK Connect, Unable to Reach DM', '--o-callback'], ['Temp reject: DM Connect, Not Interested', '--o-ni'],
+    ['Bad Mobile', '--o-removed'], ['Bad number (disposition)', '--o-rep'], ['Other', '--o-meeting']];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function n(v) { return (+v || 0).toLocaleString('en-US'); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : '–'; }
+  function per100(a, b) { return b ? (100 * a / b).toFixed(1) : '–'; }
+  function wk(d) { var p = d.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); }
+
+  // ---------- Google token + Sheets read (shares the tracker's token) ----------
+  function storedToken() {
+    for (var i = 0; i < TOKEN_KEYS.length; i++) {
+      try { var a = JSON.parse(localStorage.getItem(TOKEN_KEYS[i]) || 'null'); if (a && a.accessToken && a.expiresAt > Date.now()) return a.accessToken; } catch (e) {}
+    }
+    return null;
+  }
+  function gsi() {
+    return new Promise(function (ok, no) {
+      if (window.google && google.accounts && google.accounts.oauth2) return ok();
+      var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = ok; sc.onerror = function () { no(new Error('Google sign-in didn’t load.')); }; document.head.appendChild(sc);
+    });
+  }
+  function askToken() {
+    return gsi().then(function () {
+      return new Promise(function (ok, no) {
+        var done = false;
+        function settle(isOk, arg) { if (done) return; done = true; clearTimeout(timer); (isOk ? ok : no)(arg); }
+        var timer = setTimeout(function () { settle(false, new Error('Google didn’t respond — a popup may be blocked. Allow popups, then try again.')); }, 60000);
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope: SCOPE, hd: 'seatedapp.io',
+          callback: function (r) {
+            if (r && r.access_token) {
+              token = r.access_token;
+              try { localStorage.setItem('seated_tracker_auth', JSON.stringify({ accessToken: token, expiresAt: Date.now() + ((+r.expires_in || 3600) - 120) * 1000 })); } catch (e) {}
+              settle(true, token);
+            } else settle(false, new Error('Sign-in didn’t finish.'));
+          },
+          error_callback: function () { settle(false, new Error('Sign-in was cancelled or blocked.')); }
+        });
+        client.requestAccessToken({ prompt: '' });
+      });
+    });
+  }
+  function api(path) {
+    return fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + path, { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { if (!r.ok) { var e = new Error('Sheets ' + r.status); e.status = r.status; throw e; } return r.json(); });
+  }
+  function toRows(values) {
+    if (!values || !values.length) return [];
+    var head = values[0];
+    return values.slice(1).map(function (v) { var o = {}; head.forEach(function (h, i) { if (h) o[h] = v[i] == null ? '' : v[i]; }); return o; });
+  }
+
+  // ---------- data ----------
+  function add(into, from) {
+    Object.keys(from || {}).forEach(function (k) {
+      if (typeof from[k] === 'number') into[k] = (into[k] || 0) + from[k];
+      else if (from[k] && typeof from[k] === 'object') { into[k] = into[k] || {}; add(into[k], from[k]); }
+    });
+    return into;
+  }
+  function scope() {
+    if (sel === '*') { var t = {}; Object.keys(REPS).forEach(function (em) { add(t, REPS[em].d); }); return t; }
+    return (REPS[sel] && REPS[sel].d) || {};
+  }
+  function median(hist) {   // hist: {"value": count}
+    var ks = Object.keys(hist || {}).map(Number).sort(function (a, b) { return a - b; }), tot = ks.reduce(function (s, k) { return s + hist[k]; }, 0), run = 0;
+    if (!tot) return null;
+    for (var i = 0; i < ks.length; i++) { run += hist[ks[i]]; if (run >= tot / 2) return ks[i]; }
+    return null;
+  }
+  function g(o, k) { return (o && o[k]) || 0; }
+  function overdue3(d) { var s = 0; ['Mobile', 'Restaurant'].forEach(function (ch) { ['3-5', '6-10', '10+'].forEach(function (b) { s += g(d.overdue, ch + '|' + b); }); }); return s; }
+  function dueAll(d) { var s = 0; Object.keys(d.overdue || {}).forEach(function (k) { s += d.overdue[k]; }); return s; }
+  function inCad(d) { var s = 0; ['Mobile', 'Restaurant'].forEach(function (ch) { for (var i = 0; i < 4; i++) s += g(d.stock, ch + '|step' + i); }); return s; }
+
+  // ---------- chart pieces ----------
+  function tipAttr(t) { return ' data-tip="' + esc(t) + '"'; }
+  function hbar(segs) {   // [{n, color, tip}]
+    var tot = segs.reduce(function (s, x) { return s + x.n; }, 0) || 1;
+    return '<div class="hbar">' + segs.filter(function (x) { return x.n > 0; }).map(function (x) { return '<i style="flex:' + x.n + ' 0 0;background:' + x.color + '"' + tipAttr(x.tip) + '></i>'; }).join('') + '</div>';
+  }
+  function vstack(segs, max, label) {   // one column: stacked segments
+    var tot = segs.reduce(function (s, x) { return s + x.n; }, 0);
+    return '<div class="v">' + (label != null ? label : (tot ? n(tot) : '')) + '</div><div class="b" style="height:' + (max ? Math.max(tot ? 2 : 0, 100 * tot / max) : 0) * 0.86 + '%">'
+      + segs.filter(function (x) { return x.n > 0; }).map(function (x) { return '<i style="flex:' + x.n + ' 0 0;background:' + x.color + '"' + tipAttr(x.tip) + '></i>'; }).join('') + '</div>';
+  }
+  function legend(items) { return '<div class="legend">' + items.map(function (x) { return '<span><i style="background:' + x[1] + '"></i>' + esc(x[0]) + (x[2] != null ? ' <span class="n">' + x[2] + '</span>' : '') + '</span>'; }).join('') + '</div>'; }
+  function card(title, says, def, body) { return '<section class="card"><h2>' + title + '</h2><p class="says">' + says + '</p><p class="def">' + def + '</p>' + body + '</section>'; }
+  var V = function (name) { return 'var(' + name + ')'; };
+
+  // ---------- sections ----------
+  function tiles(d) {
+    var due = dueAll(d), o3 = overdue3(d), md = median(d.dur), mg = median(d.gap), t = d.tot || {};
+    var T = function (lab, val, small, bad) { return '<div class="tile"><span>' + lab + '</span><b class="' + (bad ? 'bad' : '') + '">' + val + '</b><small>' + small + '</small></div>'; };
+    return '<div class="tiles">'
+      + T('Contacts in cadence', n(inCad(d)), n(g(d.stock, 'Mobile|callback') + g(d.stock, 'Restaurant|callback')) + ' more in callback')
+      + T('Overdue 3+ workdays', n(o3), pct(o3, due) + ' of what\'s due', due && o3 / due > 0.25)
+      + T('Workdays to finish a round', md == null ? '–' : md, 'median · plan is 7', md != null && md > 9)
+      + T('Workdays between calls', mg == null ? '–' : mg, 'median · plan is 2', mg != null && mg > 3)
+      + T('Meetings booked', n(t.meet), 'from ' + n(t.dials) + ' dials')
+      + T('Meetings per 100 dials', per100(t.meet, t.dials), per100(t.dm, t.dials) + ' DM conversations per 100')
+      + '</div>';
+  }
+  function pipeline(d) {
+    var seq = ['--seq1', '--seq2', '--seq3', '--seq4'], rows = '', tot = {};
+    ['Mobile', 'Restaurant'].forEach(function (ch) {
+      var segs = [0, 1, 2, 3].map(function (i) { var c = g(d.stock, ch + '|step' + i); return { n: c, color: V(seq[i]), tip: (ch === 'Mobile' ? 'Mobiles' : 'Restaurant lines') + '\n' + i + ' of 4 calls made: ' + n(c) }; });
+      tot[ch] = segs.reduce(function (s, x) { return s + x.n; }, 0);
+      rows += '<div class="hrow"><span class="nm">' + (ch === 'Mobile' ? '📱 Mobiles' : '☎️ Restaurant lines') + '</span>' + hbar(segs) + '<span class="tt">' + n(tot[ch]) + '</span></div>';
+    });
+    var listed = g(d.stock, 'Mobile|listed') + g(d.stock, 'Restaurant|listed'), nextup = g(d.stock, 'Mobile|nextup') + g(d.stock, 'Restaurant|nextup');
+    var s3 = g(d.stock, 'Mobile|step3') + g(d.stock, 'Restaurant|step3'), s0 = g(d.stock, 'Mobile|step0') + g(d.stock, 'Restaurant|step0'), all = tot.Mobile + tot.Restaurant;
+    var says = all ? pct(s0, all) + ' of contacts in cadence haven\'t had their first call yet, and ' + pct(s3, all) + ' are on their last call. ' + n(nextup) + ' are due but didn\'t fit on today\'s list.' : 'Nothing in cadence.';
+    return card('Where contacts are in the cadence', says, 'Contacts Meez is calling now, by how many of the 4 calls have been made. A healthy cadence is spread across the steps; a pile at 0 means lists aren\'t getting worked.',
+      legend([['Not called yet', V('--seq1')], ['1 call made', V('--seq2')], ['2 calls', V('--seq3')], ['3 calls, last one to go', V('--seq4')]]) + rows
+      + '<p class="sub">On today\'s list <b>' + n(listed) + '</b> · Next up (due, list was full) <b>' + n(nextup) + '</b> · Callbacks <b>' + n(g(d.stock, 'cb|ok') + g(d.stock, 'cb|missed') + g(d.stock, 'cb|none')) + '</b>, of which missed <b>' + n(g(d.stock, 'cb|missed')) + '</b> and no reminder <b>' + n(g(d.stock, 'cb|none')) + '</b></p>');
+  }
+  function stuck(d) {
+    var B = ['today', '1-2', '3-5', '6-10', '10+'], L = ['Due today', '1–2 late', '3–5 late', '6–10 late', '10+ late'], C = ['--seq2', '--red1', '--red2', '--red3', '--red4'];
+    var max = 1; B.forEach(function (b) { max = Math.max(max, g(d.overdue, 'Mobile|' + b), g(d.overdue, 'Restaurant|' + b)); });
+    var cols = B.map(function (b, i) {
+      var m = g(d.overdue, 'Mobile|' + b), r = g(d.overdue, 'Restaurant|' + b);
+      return '<div class="vcol pair"><div>' + vstack([{ n: m, color: V(C[i]), tip: 'Mobiles, ' + L[i].toLowerCase() + ': ' + n(m) }], max) + '</div><div>' + vstack([{ n: r, color: V(C[i]), tip: 'Restaurant lines, ' + L[i].toLowerCase() + ': ' + n(r) }], max) + '</div></div>';
+    }).join('');
+    var due = dueAll(d), o3 = overdue3(d), o10 = g(d.overdue, 'Mobile|10+') + g(d.overdue, 'Restaurant|10+');
+    var says = due ? n(o3) + ' of ' + n(due) + ' due contacts (' + pct(o3, due) + ') are 3 or more workdays late; ' + n(o10) + ' are more than 10 late.' : 'Nothing due.';
+    return card('What\'s stuck', says, 'Contacts due today or earlier, by how many workdays late the call is. In each pair the left bar is mobiles, the right bar restaurant lines. Old overdue calls take list slots, so newer accounts wait in Next up.',
+      '<div class="vchart">' + cols + '</div><div class="xax">' + L.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>');
+  }
+  function flow(d) {
+    var weeks = Object.keys(d.flow || {}).sort().slice(-7), max = 1, totals = {}, started = 0, ended = 0;
+    weeks.forEach(function (w) { var f = d.flow[w], e = 0; OUT.forEach(function (o) { e += g(f, o[0]); totals[o[0]] = (totals[o[0]] || 0) + g(f, o[0]); }); max = Math.max(max, e, g(f, 'started')); started += g(f, 'started'); ended += e; });
+    var cols = weeks.map(function (w) {
+      var f = d.flow[w];
+      return '<div class="vcol pair"><div class="plan">' + vstack([{ n: g(f, 'started'), color: V('--ink'), tip: 'Week of ' + wk(w) + '\nRounds started: ' + n(g(f, 'started')) }], max) + '</div><div>'
+        + vstack(OUT.map(function (o) { return { n: g(f, o[0]), color: V(o[2]), tip: 'Week of ' + wk(w) + '\n' + o[1] + ': ' + n(g(f, o[0])) }; }), max) + '</div></div>';
+    }).join('');
+    var says = weeks.length ? n(started) + ' contact rounds started and ' + n(ended) + ' ended in this period. ' + pct(totals.meeting || 0, ended) + ' of the ones that ended booked a meeting; ' + pct(totals.called_through || 0, ended) + ' were called through with no one reached.' : 'No rounds yet.';
+    return card('Started vs. finished, and how rounds end', says, 'Per week, by contact. Dark bar: rounds started. Colored bar: rounds that ended, split by how. A round is one contact\'s 4-call cadence. Rounds Meez stopped because another contact on the account connected aren\'t counted as ended.',
+      legend([['Started', V('--ink')]].concat(OUT.map(function (o) { return [o[1], V(o[2]), n(totals[o[0]] || 0)]; })))
+      + (weeks.length ? '<div class="vchart">' + cols + '</div><div class="xax">' + weeks.map(function (w) { return '<span>' + wk(w) + '</span>'; }).join('') + '</div>' : '<div class="empty">No data yet.</div>'));
+  }
+  function hist(title, h, keys, labels, plan, color, saysFn, def) {
+    var max = 1; keys.forEach(function (k) { max = Math.max(max, g(h, k)); });
+    var cols = keys.map(function (k, i) { return '<div class="vcol"' + '>' + vstack([{ n: g(h, k), color: V(color), tip: labels[i] + ' workdays: ' + n(g(h, k)) }], max) + '</div>'; }).join('');
+    return card(title, saysFn(), def, '<div class="vchart">' + cols + '</div><div class="xax">' + keys.map(function (k, i) { return '<span class="' + (String(k) === String(plan) ? 'p' : '') + '">' + labels[i] + (String(k) === String(plan) ? ' plan' : '') + '</span>'; }).join('') + '</div>');
+  }
+  function speed(d) {
+    var dk = []; for (var i = 0; i <= 15; i++) dk.push(String(i));
+    var md = median(d.dur), mg = median(d.gap), totD = 0, late = 0; dk.forEach(function (k) { totD += g(d.dur, k); if (+k > 9) late += g(d.dur, k); });
+    var gk = ['1', '2', '3', '4', '5', '6'], totG = 0, onG = 0; gk.forEach(function (k) { totG += g(d.gap, k); if (+k <= 2) onG += g(d.gap, k); });
+    return '<div class="two">'
+      + hist('How long a round takes', d.dur, dk, dk.map(function (k) { return k === '15' ? '15+' : k; }), 7, '--seq3',
+          function () { return totD ? 'A round takes a median of ' + md + ' workdays from first call to last; ' + pct(late, totD) + ' take 10 or more.' : 'No finished rounds yet.'; },
+          'Workdays from a contact\'s round start to its end. 4 calls two workdays apart should take 7. Short rounds ended early (meeting, a no, a bad number).')
+      + hist('Days between calls', d.gap, gk, ['1', '2', '3', '4', '5', '6+'], 2, '--seq3',
+          function () { return totG ? pct(onG, totG) + ' of follow-up calls happen within the planned 2 workdays; the median gap is ' + mg + '.' : 'No follow-up calls yet.'; },
+          'Workdays from one call to the next call on the same contact, inside a round. The plan is 2.')
+      + '</div>';
+  }
+  function meetings(d) {
+    var body = '', all = 0, by = {};
+    ['Mobile', 'Restaurant'].forEach(function (ch) { for (var i = 1; i <= 5; i++) { var s = (d.steps || {})[ch + '|' + i] || {}; all += s.meet || 0; by[i] = (by[i] || 0) + (s.meet || 0); } });
+    var max = 1; Object.keys(d.steps || {}).forEach(function (k) { max = Math.max(max, d.steps[k].meet || 0); });
+    var labs = ['1st call', '2nd', '3rd', '4th', '5+ / callbacks'];
+    var charts = ['Mobile', 'Restaurant'].map(function (ch) {
+      var cols = [1, 2, 3, 4, 5].map(function (i) { var s = (d.steps || {})[ch + '|' + i] || {};
+        return '<div class="vcol">' + vstack([{ n: s.meet || 0, color: V('--o-meeting'), tip: labs[i - 1] + ' on ' + (ch === 'Mobile' ? 'mobiles' : 'restaurant lines') + '\nMeetings: ' + n(s.meet) + '\nDials: ' + n(s.dials) + '\nConversations: ' + n(s.conv) + '\nDM conversations: ' + n(s.dm) + '\nMeetings per 100 dials: ' + per100(s.meet || 0, s.dials || 0) }], max) + '</div>'; }).join('');
+      return '<div><p class="sub" style="margin:0 0 8px"><b>' + (ch === 'Mobile' ? '📱 Mobiles' : '☎️ Restaurant lines') + '</b></p><div class="vchart">' + cols + '</div><div class="xax">' + labs.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div>';
+    }).join('');
+    var rows = ''; ['Mobile', 'Restaurant'].forEach(function (ch) { [1, 2, 3, 4, 5].forEach(function (i) { var s = (d.steps || {})[ch + '|' + i] || {};
+      rows += '<tr><td>' + (ch === 'Mobile' ? 'Mobile' : 'Restaurant line') + ', ' + labs[i - 1] + '</td><td>' + n(s.dials) + '</td><td>' + n(s.conv) + '</td><td>' + n(s.dm) + '</td><td>' + n(s.meet) + '</td><td>' + per100(s.dm || 0, s.dials || 0) + '</td><td>' + per100(s.meet || 0, s.dials || 0) + '</td></tr>'; }); });
+    var c2 = by[1] + by[2], says = all ? pct(by[1], all) + ' of meetings are booked on the first call and ' + pct(c2, all) + ' by the second. ' + pct(by[4], all) + ' come on the 4th call, and ' + pct(by[5], all) + ' after that (callbacks).' : 'No meetings booked in this period.';
+    return card('Where meetings get booked', says, 'Meetings booked by which call in the round it was (the nth day the contact was called since its round started). 5+ is mostly callbacks after a DM conversation. Hover a bar for dials and conversations.',
+      '<div class="two" style="margin-bottom:14px">' + charts + '</div><div class="scroll"><table class="t"><thead><tr><th>Call</th><th>Dials</th><th>Conversations</th><th>DM conversations</th><th>Meetings</th><th>DM per 100 dials</th><th>Meetings per 100 dials</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
+  }
+  function removals(d) {
+    var weeks = Object.keys(d.removals || {}).sort().slice(-7), known = {}, max = 1, totals = {}, all = 0; REASONS.forEach(function (r) { known[r[0]] = 1; });
+    var per = weeks.map(function (w) { var o = {}, t = 0; Object.keys(d.removals[w]).forEach(function (k) { var kk = known[k] ? k : 'Other'; o[kk] = (o[kk] || 0) + d.removals[w][k]; t += d.removals[w][k]; totals[kk] = (totals[kk] || 0) + d.removals[w][k]; }); max = Math.max(max, t); all += t; return o; });
+    var cols = weeks.map(function (w, i) { return '<div class="vcol">' + vstack(REASONS.map(function (r) { return { n: g(per[i], r[0]), color: V(r[1]), tip: 'Week of ' + wk(w) + '\n' + r[0] + ': ' + n(g(per[i], r[0])) }; }), max) + '</div>'; }).join('');
+    var top = REASONS.slice().sort(function (a, b) { return (totals[b[0]] || 0) - (totals[a[0]] || 0); })[0];
+    var says = all ? n(all) + ' removals in this period, ' + per100(all, (d.tot || {}).dials || 0) + ' per 100 dials. The most common reason is "' + top[0].replace('Temp reject: ', '') + '" (' + pct(totals[top[0]] || 0, all) + ').' : 'Nothing removed in this period.';
+    return card('What\'s leaving, and why', says, 'Per week: accounts temp rejected (by reason) and contacts taken off for a bad number. Credited to the rep who last called the account.',
+      legend(REASONS.map(function (r) { return [r[0], V(r[1]), n(totals[r[0]] || 0)]; }))
+      + (weeks.length ? '<div class="vchart">' + cols + '</div><div class="xax">' + weeks.map(function (w) { return '<span>' + wk(w) + '</span>'; }).join('') + '</div>' : '<div class="empty">No data yet.</div>'));
+  }
+  function repTable() {
+    var rows = Object.keys(REPS).map(function (em) { var d = REPS[em].d, due = dueAll(d); return { em: em, rep: REPS[em].rep, cad: inCad(d), o3: overdue3(d), o10: g(d.overdue, 'Mobile|10+') + g(d.overdue, 'Restaurant|10+'), due: due,
+      nu: g(d.stock, 'Mobile|nextup') + g(d.stock, 'Restaurant|nextup'), cbm: g(d.stock, 'cb|missed') + g(d.stock, 'cb|none'), md: median(d.dur), mg: median(d.gap), t: d.tot || {} }; })
+      .filter(function (r) { return r.cad || r.t.dials; }).sort(function (a, b) { return b.o3 - a.o3; });
+    var h = rows.map(function (r) { return '<tr data-rep="' + esc(r.em) + '"><td><b>' + esc(r.rep) + '</b></td><td>' + n(r.cad) + '</td><td class="' + (r.due && r.o3 / r.due > 0.25 ? 'bad' : '') + '">' + n(r.o3) + '</td><td class="' + (r.o10 ? 'bad' : '') + '">' + n(r.o10) + '</td><td>' + n(r.nu) + '</td><td class="' + (r.cbm ? 'bad' : '') + '">' + n(r.cbm) + '</td><td>' + (r.md == null ? '–' : r.md) + '</td><td>' + (r.mg == null ? '–' : r.mg) + '</td><td>' + n(r.t.dials) + '</td><td>' + n(r.t.meet) + '</td><td>' + per100(r.t.meet || 0, r.t.dials || 0) + '</td></tr>'; }).join('');
+    return card('By rep', 'Sorted by the most contacts 3+ workdays overdue. Click a rep to see their charts.', 'Red marks more than a quarter of due contacts 3+ days late, anything 10+ days late, and missed callbacks.',
+      '<div class="scroll"><table class="t"><thead><tr><th>Rep</th><th>In cadence</th><th>Overdue 3+</th><th>Overdue 10+</th><th>Next up</th><th>Callbacks missed</th><th>Days to finish</th><th>Days between calls</th><th>Dials</th><th>Meetings</th><th>Meetings / 100 dials</th></tr></thead><tbody>' + h + '</tbody></table></div>');
+  }
+
+  function isManager() { return MANAGERS.indexOf(me) >= 0 || !REPS[me]; }
+  function render() {
+    var body = document.getElementById('mh-body'), pick = document.getElementById('mh-rep');
+    if (!Object.keys(REPS).length) { body.innerHTML = '<div class="empty">Meez health isn\'t set up yet. It appears once the health job has run in the Sales Tracker Data sheet.</div>'; return; }
+    if (isManager()) {
+      pick.hidden = false;
+      pick.innerHTML = '<option value="*">Whole team</option>' + Object.keys(REPS).sort(function (a, b) { return REPS[a].rep < REPS[b].rep ? -1 : 1; }).map(function (em) { return '<option value="' + esc(em) + '">' + esc(REPS[em].rep) + '</option>'; }).join('');
+      if (!sel) sel = '*';
+      pick.value = sel;
+    } else { pick.hidden = true; sel = me; }
+    var d = scope();
+    document.getElementById('mh-title').textContent = sel === '*' ? 'Meez health' : (sel === me ? 'Your Meez health' : REPS[sel].rep.split(' ')[0] + '\u2019s Meez health');
+    document.getElementById('mh-sub').textContent = (sel === '*' ? 'Whole team' : REPS[sel] ? REPS[sel].rep : '') + ', last 45 days';
+    body.innerHTML = tiles(d) + '<div class="two">' + pipeline(d) + stuck(d) + '</div>' + (sel === '*' && isManager() ? repTable() : '') + flow(d) + speed(d) + meetings(d) + removals(d);
+  }
+  function load() {
+    var st = document.getElementById('mh-status');
+    return api('/values/mz_health?valueRenderOption=UNFORMATTED_VALUE').then(function (r) {
+      REPS = {};
+      toRows(r.values).forEach(function (row) { try { REPS[String(row.rep_email).toLowerCase()] = { rep: row.rep, d: JSON.parse(row.data) }; updated = row.updatedAt; } catch (e) {} });
+      render();
+      st.textContent = updated ? 'Updated ' + new Date(updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ', refreshes hourly from Salesforce' : '';
+    }).catch(function (e) {
+      if (e && e.status === 401) { token = null; TOKEN_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} }); run(); }
+      else if (e && e.status === 400) { REPS = {}; render(); st.textContent = ''; }
+      else st.textContent = (e && e.message) || 'Could not load Meez health.';
+    });
+  }
+  function run() {
+    token = token || storedToken();
+    if (token) return load();
+    askToken().then(load).catch(function (e) { document.getElementById('mh-status').textContent = e.message; });
+  }
+  document.getElementById('mh-rep').addEventListener('change', function (ev) { sel = ev.target.value; render(); });
+  document.addEventListener('click', function (ev) { var tr = ev.target.closest('tr[data-rep]'); if (tr && isManager()) { sel = tr.getAttribute('data-rep'); render(); window.scrollTo(0, 0); } });
+  var tip = document.getElementById('tip');
+  document.addEventListener('mousemove', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block';
+    tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, ev.clientX + 12) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+  });
+  window.onHubSignedIn = function (profile) {
+    if (started) return; started = true;
+    me = String((profile && profile.email) || '').toLowerCase();
+    run();
+    setInterval(function () { if (token) load(); }, 15 * 60 * 1000);
+  };
+})();
+</script>
+<script src="hub-auth.js"></script>
+</body>
+</html>
