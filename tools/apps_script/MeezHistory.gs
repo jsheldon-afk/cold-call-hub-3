@@ -93,8 +93,8 @@ function mhTask_(t) {
     var parsed = mhNooks_(desc); row.note = parsed.note; row.summary = parsed.summary;
   } else if ((m = subj.match(/^Call:\s*(.*)$/))) {        // SalesLoft call
     row.kind = 'call'; row.title = m[1].split('|').map(function (s) { return s.trim(); }).filter(String).join(' / ') || 'Call';
-    row.link = mhUrl_(desc, /Recording:\s*(\S+)/);
-    row.note = mhClip_(desc.replace(/Recording:\s*\S+/, ''), 400);
+    row.link = mhUrl_(desc, /(https?:\/\/\S*recording\S*)/i) || mhUrl_(desc, /Recording:\s*(\S+)/);
+    row.note = mhClip_(desc.replace(/Recording:\s*\S+/, '').replace(/https?:\/\/\S+/g, '').replace(/\[NOOKS\]|\(recording\)/gi, ''), 400);
   } else if (st === 'Email' || /^Email:/.test(subj)) {
     row.kind = 'email'; row.title = subj.replace(/^Email:\s*/, '');
     row.link = mhUrl_(desc, /(https:\/\/app\.salesloft\.com\/\S+)/);
