@@ -133,6 +133,80 @@
   .help p { margin: 0 0 6px; max-width: none; }
   .help b { color: var(--ink); }
 
+  /* account panel */
+  .acc-h .nm { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 17px; color: var(--ink); text-align: left; }
+  .acc-h .nm:hover { text-decoration: underline; color: var(--mob); }
+  .acc-h .hbtn { font: inherit; font-size: 13px; font-weight: 600; color: var(--mob); background: var(--blue-lt); border: 0; border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+  .acc-h .hbtn:hover { background: #DCEBFB; }
+  #mm-drawer { position: fixed; inset: 0; z-index: 60; }
+  #mm-drawer[hidden] { display: none; }
+  #mm-drawer .scrim { position: absolute; inset: 0; background: rgba(26, 26, 26, .28); }
+  #mm-dr-body { position: absolute; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); background: var(--bg); overflow-y: auto; box-shadow: -12px 0 32px rgba(26, 26, 26, .16); padding: 0 0 48px; overscroll-behavior: contain; }
+  @media (prefers-reduced-motion: no-preference) { #mm-dr-body { animation: drIn .18s ease-out; } @keyframes drIn { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } } }
+  body.dr-on { overflow: hidden; }
+  .dr-h { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: flex-start; background: var(--white); border-bottom: 1px solid var(--border); padding: 18px 24px 14px; }
+  .dr-h h2 { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-size: 30px; font-weight: 700; line-height: 1.05; margin: 0 0 6px; }
+  .dr-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 14px; margin: 0; max-width: none; }
+  .dr-meta a { color: var(--mob); font-weight: 600; text-decoration: none; }
+  .dr-x { margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--white); font-size: 16px; cursor: pointer; color: var(--ink); }
+  .dr-x:hover { background: #F0EEE8; }
+  #mm-dr-body > *:not(.dr-h) { margin-left: 24px; margin-right: 24px; }
+  .dr-next { margin-top: 18px; background: var(--white); border: 1px solid var(--border); border-left: 5px solid var(--track); border-radius: 12px; padding: 14px 18px; }
+  .dr-next b { display: block; font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; }
+  .dr-next span { color: var(--muted); font-size: 14.5px; }
+  .dr-next .ch2 { font-family: 'Barlow', sans-serif; font-size: 16px; font-weight: 500; color: var(--muted); }
+  .dr-next.s-late { border-left-color: var(--late); } .dr-next.s-late b { color: var(--late); }
+  .dr-next.s-due { border-left-color: var(--mob); } .dr-next.s-cb { border-left-color: var(--cb); } .dr-next.s-cb b { color: var(--cb); }
+  .dr-next.s-done { border-left-color: var(--done); } .dr-next.s-done b { color: var(--done); }
+  #mm-dr-body h3 { font-size: 13.5px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  #mm-dr-body .sm { color: var(--muted); font-size: 13.5px; margin: 0; }
+  .dr-two { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; margin-top: 12px; }
+  .dr-two > section, .dr-up, .dr-ppl { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .bp { margin: 0 0 4px; font-size: 16px; } .bp a { color: var(--mob); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  ul.ai { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+  ul.ai li { margin-bottom: 3px; }
+  p.rn { margin: 6px 0 0; font-size: 14px; background: #FFF8E6; border-radius: 8px; padding: 6px 10px; max-width: none; }
+  p.rn span { display: block; font-size: 12px; font-weight: 600; color: var(--orange); }
+  .dr-counts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 12px 24px 0; background: var(--white); border: 1px solid var(--border); border-radius: 12px; }
+  .dr-counts div { padding: 10px 12px; } .dr-counts div + div { border-left: 1px solid var(--border); }
+  .dr-counts dt { font-size: 12.5px; color: var(--muted); } .dr-counts dd { margin: 0; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .dr-up, .dr-ppl { margin-top: 12px; }
+  .dr-up ul { list-style: none; margin: 0; padding: 0; font-size: 14.5px; }
+  .dr-up li { padding: 4px 0; } .dr-up .d { display: inline-block; min-width: 92px; font-weight: 600; color: var(--cb); }
+  .dr-ppl .st .tag { white-space: normal; }
+  .dr-ppl table.ct { border-top: 0; } .dr-ppl table.ct td { padding: 6px 4px; }
+  .dr-tl { margin-top: 22px; }
+  .tl-h { display: flex; align-items: baseline; gap: 10px; }
+  .tl-h h3 { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 22px !important; color: var(--ink) !important; font-weight: 700 !important; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+  .chips button { font: inherit; font-size: 13.5px; border: 1px solid var(--border); background: var(--white); border-radius: 999px; padding: 5px 12px; cursor: pointer; color: var(--ink); }
+  .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  h4.mo { font-size: 14px; font-weight: 700; margin: 18px 0 8px; color: var(--ink); }
+  ol.tl { list-style: none; margin: 0; padding: 0 0 0 2px; position: relative; }
+  ol.tl::before { content: ''; position: absolute; left: 15px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+  ol.tl.sub::before { display: none; } ol.tl.sub { margin-top: 10px; }
+  .ev { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+  .ev .ic { position: relative; z-index: 1; width: 30px; height: 30px; border-radius: 50%; background: var(--white); border: 1px solid var(--border); display: grid; place-items: center; font-size: 14px; }
+  .ev .bd { background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; min-width: 0; }
+  .ev.run .bd, .ev:not(.theirs):not(.open).k-call .bd { background: #FBFAF7; }
+  .ev.theirs .bd { border-color: #BFD8F2; box-shadow: inset 3px 0 0 var(--mob); }
+  .ev.theirs .ic { background: var(--blue-lt); border-color: #BFD8F2; }
+  .ev.k-opp .bd { box-shadow: inset 3px 0 0 var(--done); } .ev.k-note .bd { box-shadow: inset 3px 0 0 var(--orange); }
+  .ev.open .bd { border-style: dashed; }
+  .ev .hd { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+  .ev .hd b { font-size: 15px; }
+  .ev .mt { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 13px; }
+  .ev .tx { margin: 4px 0 0; font-size: 14px; color: #3A3A3A; white-space: pre-line; max-width: none; overflow-wrap: anywhere; }
+  .ev .lk { display: inline-block; margin-top: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--mob); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+  .dr-empty { color: var(--muted); font-size: 14px; background: var(--white); border: 1px dashed var(--border); border-radius: 12px; padding: 14px 16px; }
+  #mm-drawer button:focus-visible, #mm-drawer a:focus-visible { outline: 2px solid var(--mob); outline-offset: 2px; }
+  @media (max-width: 640px) {
+    .dr-h { padding: 14px 16px 12px; } .dr-h h2 { font-size: 25px; }
+    #mm-dr-body > *:not(.dr-h) { margin-left: 14px; margin-right: 14px; }
+    .dr-two { grid-template-columns: 1fr; }
+    .dr-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-left: 14px; margin-right: 14px; }
+    .dr-counts div:nth-child(4) { border-left: 0; } .dr-counts div:nth-child(n+4) { border-top: 1px solid var(--border); }
+  }
   @media (max-width: 900px) {
     .day { grid-template-columns: 1fr; }
     .day > section + section { border-left: 0; border-top: 1px solid var(--border); }
@@ -196,11 +270,14 @@
     <div id="mm-body"></div>
   </div>
 
+  <div id="mm-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="dr-title"><div class="scrim" data-close></div><div id="mm-dr-body"></div></div>
+
   <div class="help">
     <p><b>Left to call</b> is everything on your Nooks list today: calls due today plus calls from earlier days you haven't made yet (red, oldest first). It's the same list as the bars at the top.</p>
     <p><b>Callbacks</b> are owners you reached, on the date of your Nooks reminder. <b>Missed</b> means the date passed with no call logged; <b>no reminder</b> means you reached the owner but never set one.</p>
     <p><b>Next list Meez builds</b>: due, but not on today's list because it was full or the restaurant is closed. Meez handles it; nothing for you to do. <b>Waiting for a list slot</b>: the same for 2+ workdays.</p>
     <p>Dots show the cadence step: filled is done, open is to go, out of 4. <b>Not in cadence</b> rows are numbers Meez has never called, like an owner's mobile; <b>Cadence done</b> rows already went through Meez. Gatekeepers aren't listed.</p>
+    <p><b>History</b> (click a restaurant's name) shows everything on the account from the last 90 days: calls with your notes and the Nooks AI summary, emails, replies, texts, notes and demos, plus what to do next and who to ask for. Quiet calls (no answer, voicemail) fold into one line. It refreshes every 30 minutes.</p>
     <p>Something look wrong? Ask in <b>#meez-help-me</b> in Slack.</p>
   </div>
 </main>
@@ -211,7 +288,7 @@
   var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
-  var TABS = ['meez', 'meez_status', 'meez_other'];
+  var TABS = ['meez', 'meez_status', 'meez_other', 'mh_index'];
   var RELOAD_MS = 5 * 60 * 1000;
   var MAX_STEPS = 4;              // Meez cadence: 4 calls per line
   var SHOW = 25;                  // accounts shown per section before "Show more"
@@ -350,8 +427,8 @@
     if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
     var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
     var stc = a.has('behind') || a.has('cb_miss') || a.has('cb_none') ? 's-late' : a.has('due') ? 's-due' : a.has('cb_today') || a.has('cb_up') ? 's-cb' : a.has('done') || a.has('cb_done') ? 's-done' : '';
-    var h = '<div class="acc ' + stc + '"><div class="acc-h"><a class="nm" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">' + esc(a.name || '(no name)') + '</a>'
-      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('') + '</span></div>' + whyLine(a) + '<table class="ct">';
+    var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
+      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('') + '<button type="button" class="hbtn" data-acc="' + esc(a.id) + '">History</button></span></div>' + whyLine(a) + '<table class="ct">';
     a.cs.forEach(function (c) {
       var tel = telHref(c.phone), hist = c.hist || [];
       h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>'
@@ -560,6 +637,220 @@
     s.value = sel;
   }
 
+  // ---------- Account history panel ----------
+  // History comes from the mh_<rep> tabs MeezHistory.gs writes every 30 minutes: one row per call (with the rep's
+  // notes and the Nooks AI summary), email, reply, text, note, task and demo, newest first. Loaded per rep on demand.
+  var HINDEX = {}, HIST = {}, HLOAD = {}, openId = '', hFilter = 'all', hOpenRuns = {};
+  function histTab(email) { return (HINDEX[email] && HINDEX[email].tab) || ('mh_' + String(email).split('@')[0].replace(/[^a-z0-9]/g, '')); }
+  function loadHist(email) {
+    if (!email) return Promise.resolve(null);
+    if (HIST[email]) return Promise.resolve(HIST[email]);
+    if (HLOAD[email]) return HLOAD[email];
+    HLOAD[email] = api('/values/' + encodeURIComponent(histTab(email)) + '?valueRenderOption=UNFORMATTED_VALUE').then(function (r) {
+      var by = {}; toRows(r.values).forEach(function (e) { (by[e.account_id] = by[e.account_id] || []).push(e); });
+      HIST[email] = by; delete HLOAD[email]; return by;
+    }).catch(function (e) { delete HLOAD[email]; HIST[email] = { __error: (e && e.status === 400) ? 'none' : 'fail' }; return HIST[email]; });
+    return HLOAD[email];
+  }
+  var QUIET = /no answer|left vm|voicemail|busy|wrong|disconnect|hu immediately|hung up|not in service|bad number|no result/i;
+  function isConvo(e) { return e.kind === 'call' && !QUIET.test(e.title) && (!!e.summary || +e.dur >= 45); }
+  function isTheirs(e) { return e.dir === 'in' || isConvo(e); }
+  function eTime(e) { var t = Date.parse(String(e.at).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')); return isNaN(t) ? null : new Date(t); }
+  function eDay(e) { var d = eTime(e); return d ? nyDay(d) : String(e.at).slice(0, 10); }
+  function eClock(e) { var d = eTime(e); return d && /T/.test(e.at) && !/T17:00:00/.test(e.at) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''; }
+  function dur(s) { s = +s || 0; if (!s) return ''; return s < 60 ? s + ' sec' : Math.round(s / 60) + ' min'; }
+  // Restaurant-line contacts are named like "Reel Fish team -": call them the restaurant line.
+  function cname(n, channel) {
+    var t = String(n || '').replace(/\s*-+\s*$/, '').trim();
+    return !t || /\bteam$/i.test(t) || channel === 'Restaurant' && /team|restaurant|general/i.test(t) ? 'the restaurant line' : t;
+  }
+  function evDate(e) { var d = eDay(e); return d === TODAY ? 'Today' : pd(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); }
+  function bullets(s) { return String(s || '').split(/\n+/).map(function (x) { return x.replace(/^\s*[-•]\s*/, '').trim(); }).filter(Boolean); }
+  var KIND = { call: ['Call', '📞'], email: ['Email', '✉️'], reply: ['Reply', '↩︎'], text: ['Texts', '💬'], meeting: ['Meeting', '📅'],
+    voicemail: ['Voicemail', '📼'], note: ['Note', '📝'], task: ['Task', '☑︎'], opp: ['Demo', '🍽'] };
+  var FILTERS = [['all', 'Everything'], ['convo', 'Conversations'], ['call', 'Calls'], ['mail', 'Emails & replies'], ['text', 'Texts'], ['notes', 'Notes & tasks'], ['opp', 'Demos']];
+  function passes(e) {
+    switch (hFilter) {
+      case 'convo': return isTheirs(e) || e.kind === 'note';
+      case 'call': return e.kind === 'call' || e.kind === 'voicemail';
+      case 'mail': return e.kind === 'email' || e.kind === 'reply' || e.kind === 'meeting';
+      case 'text': return e.kind === 'text';
+      case 'notes': return e.kind === 'note' || e.kind === 'task';
+      case 'opp': return e.kind === 'opp' || e.kind === 'meeting';
+    }
+    return true;
+  }
+
+  function accountFor(id) {
+    var rows = ALL.filter(function (c) { return c.account_id === id; });
+    return rows.length ? byAccount(rows)[0] : null;
+  }
+  function stepOf(c) { return Math.min(MAX_STEPS, (+c.attempt || 0) + 1); }
+  function who(c) { var n = cname(c.contact, c.channel); return n === 'the restaurant line' ? n : esc(n) + ' <span class="ch2">(' + (c.channel === 'Mobile' ? 'mobile' : 'restaurant line') + ')</span>'; }
+  function nextAction(a, ev) {
+    var f = function (k) { return a.cs.filter(function (c) { return c.k === k; }); };
+    var demo = ev.filter(function (e) { return e.kind === 'opp' && e.open && e.due >= TODAY; })[0];
+    var x;
+    if ((x = f('cb_miss')[0])) return ['late', 'Call ' + who(x) + ' back now', 'The callback was set for ' + esc(shortDay(x.next_date)) + ' and nobody has called since. Set a new Nooks reminder for the time you agree.'];
+    if ((x = f('cb_none')[0])) return ['late', 'Set a Nooks reminder for ' + who(x), 'You reached them, but there\'s no callback date, so Meez can\'t remind you.'];
+    if ((x = f('cb_today')[0])) return ['cb', 'Call ' + who(x) + ' back today', 'This is the callback you set in Nooks.'];
+    if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0])) return ['late', 'Call ' + who(x) + ' now', 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' has been due since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
+    if ((x = f('due')).length) return ['due', 'Call ' + x.map(who).join(' and ') + ' today', 'Call ' + stepOf(x[0]) + ' of ' + MAX_STEPS + '. Mobile and restaurant line go the same day.'];
+    if (demo) return ['cb', 'Demo ' + esc(shortDay(demo.due)), esc(demo.title) + '. Confirm it the day before.'];
+    if ((x = f('done').concat(f('cb_done'))).length) return ['done', 'Called today', 'Meez schedules the next call when it runs tomorrow morning.'];
+    if ((x = f('cb_up')[0])) return ['cb', 'Call ' + who(x) + ' back ' + esc(label(x.next_date)), 'Callback set in Nooks.'];
+    if ((x = f('up').sort(function (p, q) { return p.next_date < q.next_date ? -1 : 1; })[0])) return ['', 'Next call ' + esc(label(x.next_date)), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' to ' + who(x) + '.'];
+    if ((x = f('held')[0])) return ['', 'Waiting for a spot on your list', 'Due since ' + esc(shortDay(x.next_date)) + '. Meez adds it when there\'s room or the restaurant is open.'];
+    return ['', 'Nothing scheduled', 'Meez picks this up on its next run.'];
+  }
+
+  // The decision maker we last spoke with; else the owner's mobile; else nobody yet (work the restaurant line).
+  function bestPerson(a, ev) {
+    var c = ev.filter(function (e) { return isConvo(e) && /\bDM\b/.test(e.title) && !/\bGK\b/.test(e.title) && cname(e.contact) !== 'the restaurant line'; })[0];
+    if (c) return { name: cname(c.contact), why: 'Spoke ' + label(eDay(c)).toLowerCase() + ': ' + c.title.replace(/^PR\s*[–-]\s*/, ''), id: c.contact_id };
+    var dm = a.cs.filter(function (x) { return x.channel === 'Mobile'; })[0] || a.other.filter(function (o) { return o.role === 'Decisionmaker' && o.mobile && !(+o.bad_mobile); })[0];
+    if (dm) return { name: cname(dm.contact), why: 'Decision maker\'s mobile' + (+dm.dm_connect ? ', reached before' : ', no conversation yet'), id: dm.contact_id };
+    return null;
+  }
+  function phoneFor(a, id) {
+    var c = a.cs.filter(function (x) { return x.contact_id === id; })[0];
+    if (c) return c.phone;
+    var o = a.other.filter(function (x) { return x.contact_id === id; })[0];
+    return o ? ((+o.bad_mobile ? '' : o.mobile) || o.phone) : '';
+  }
+
+  function evHTML(e, a) {
+    var k = KIND[e.kind] || KIND.task, cls = 'ev k-' + e.kind + (isTheirs(e) ? ' theirs' : '') + (e.open ? ' open' : '');
+    var title = e.kind === 'call' ? esc(e.title.replace(/^PR\s*[–-]\s*/, '')) : esc(e.title);
+    var h = '<li class="' + cls + '"><span class="ic" aria-hidden="true">' + k[1] + '</span><div class="bd"><div class="hd"><b>' + title + '</b>';
+    var meta = [esc(evDate(e))];
+    if (e.contact) meta.push(esc(cname(e.contact)));
+    if (e.kind === 'call' && e.dur) meta.push(dur(e.dur));
+    if (e.by && e.by !== (a && a.rep)) meta.push('by ' + esc(e.by));
+    var clock = eClock(e); if (clock) meta.push(clock);
+    if (e.open && e.due) meta.push('due ' + esc(label(e.due)));
+    h += '<span class="mt">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</span></div>';
+    if (e.note) h += '<p class="rn"><span>Rep note</span>' + esc(e.note) + '</p>';
+    var b = bullets(e.summary);
+    if (b.length) h += '<ul class="ai" aria-label="Nooks AI summary">' + b.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    if (e.body) h += '<p class="tx">' + esc(e.body) + '</p>';
+    if (e.link) h += '<a class="lk" target="_blank" rel="noopener" href="' + esc(/^https?:/.test(e.link) ? e.link : sfLink('Opportunity', e.link)) + '">'
+      + (/recording/i.test(e.link) ? 'Play recording' : /salesloft/.test(e.link) ? 'Open in Salesloft' : 'Open in Salesforce') + '</a>';
+    return h + '</div></li>';
+  }
+
+  function timelineHTML(ev, a) {
+    var list = ev.filter(function (e) { return !(e.open && e.due >= TODAY) && passes(e); });
+    if (!list.length) return '<p class="dr-empty">Nothing ' + (hFilter === 'all' ? 'logged on this account in the last 90 days.' : 'of this kind in the last 90 days.') + '</p>';
+    var out = '', curMonth = '', i = 0;
+    while (i < list.length) {
+      var e = list[i], d = eDay(e), mo = d.slice(0, 7);
+      if (mo !== curMonth) {
+        curMonth = mo;
+        out += (out ? '</ol>' : '') + '<h4 class="mo">' + pd(d + '').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(' ' + TODAY.slice(0, 4), '') + '</h4><ol class="tl">';
+      }
+      // Runs of quiet calls (no answer, voicemail, hang-ups) fold into one row.
+      if (e.kind === 'call' && !isConvo(e)) {
+        var j = i; while (j < list.length && list[j].kind === 'call' && !isConvo(list[j]) && eDay(list[j]).slice(0, 7) === mo) j++;
+        if (j - i >= 2) {
+          var run = list.slice(i, j), key = run[0].at + run.length, last = eDay(run[run.length - 1]), first = eDay(run[0]);
+          var outcomes = {}; run.forEach(function (r) { var t = r.title.replace(/^PR\s*[–-]\s*/, ''); outcomes[t] = (outcomes[t] || 0) + 1; });
+          var desc = Object.keys(outcomes).sort(function (p, q) { return outcomes[q] - outcomes[p]; }).map(function (t) { return outcomes[t] + '× ' + t; }).join(', ');
+          out += '<li class="ev run"><span class="ic" aria-hidden="true">📞</span><div class="bd"><div class="hd"><b>' + run.length + ' calls, no conversation</b><span class="mt"><span>'
+            + esc(shortDay(last)) + (last !== first ? '–' + esc(shortDay(first)) : '') + '</span></span></div><p class="tx">' + esc(desc) + '</p>'
+            + '<button type="button" class="lk" data-run="' + esc(key) + '" aria-expanded="' + (!!hOpenRuns[key]) + '">' + (hOpenRuns[key] ? 'Hide calls' : 'Show calls') + '</button>'
+            + (hOpenRuns[key] ? '<ol class="tl sub">' + run.map(function (r) { return evHTML(r, a); }).join('') + '</ol>' : '') + '</div></li>';
+          i = j; continue;
+        }
+      }
+      out += evHTML(e, a); i++;
+    }
+    return out + '</ol>';
+  }
+
+  function drawerHTML(a, ev, state) {
+    var na = nextAction(a, ev), bp = bestPerson(a, ev);
+    var convo = ev.filter(isConvo)[0];
+    var cnt = function (f) { return ev.filter(f).length; };
+    var nCalls = cnt(function (e) { return e.kind === 'call'; }), nConv = cnt(isConvo), nMail = cnt(function (e) { return e.kind === 'email'; }),
+      nRep = cnt(function (e) { return e.kind === 'reply'; }), nTxt = cnt(function (e) { return e.kind === 'text'; }), nNote = cnt(function (e) { return e.kind === 'note'; });
+    var upcoming = ev.filter(function (e) { return e.open && e.due >= TODAY; }).sort(function (p, q) { return p.due < q.due ? -1 : 1; });
+    a.cs.forEach(function (c) { if ((c.k === 'up' || c.k === 'cb_up') && c.next_date) upcoming.push({ kind: c.status === 'Callback' ? 'task' : 'call', title: (c.status === 'Callback' ? 'Callback: ' : 'Call ' + stepOf(c) + ' of ' + MAX_STEPS + ': ') + c.contact, due: c.next_date, synthetic: 1 }); });
+    upcoming.sort(function (p, q) { return p.due < q.due ? -1 : 1; });
+
+    var h = '<header class="dr-h"><div><h2 id="dr-title">' + esc(a.name || '(no name)') + '</h2><p class="dr-meta">'
+      + [a.market, money(a.gmv), a.rep ? 'owned by ' + a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('')
+      + '<a target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">Open in Salesforce</a></p></div>'
+      + '<button type="button" class="dr-x" data-close aria-label="Close">✕</button></header>';
+    h += '<div class="dr-next s-' + (na[0] || 'none') + '"><b>' + na[1] + '</b><span>' + na[2] + '</span></div>';
+
+    h += '<div class="dr-two">';
+    h += '<section><h3>Best person to reach</h3>' + (bp
+      ? '<p class="bp"><b>' + esc(bp.name) + '</b>' + (phoneFor(a, bp.id) ? ' <a href="' + esc(telHref(phoneFor(a, bp.id))) + '">' + esc(phoneFor(a, bp.id)) + '</a>' : '') + '</p><p class="sm">' + esc(bp.why) + '</p>'
+      : '<p class="sm">No decision maker on this account yet. Ask the restaurant line for the owner\'s name and mobile.</p>') + '</section>';
+    h += '<section><h3>What we know</h3>';
+    if (state === 'loading') h += '<p class="sm">Loading history…</p>';
+    else if (convo) {
+      var b = bullets(convo.summary);
+      h += '<p class="sm">' + esc(label(eDay(convo))) + ', ' + esc(convo.title.replace(/^PR\s*[–-]\s*/, '')) + (convo.contact ? ' with ' + esc(cname(convo.contact)) : '') + '</p>'
+        + (convo.note ? '<p class="rn"><span>Rep note</span>' + esc(convo.note) + '</p>' : '')
+        + (b.length ? '<ul class="ai">' + b.slice(0, 3).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (b.length > 3 ? '<p class="sm">' + (b.length - 3) + ' more in the call below.</p>' : '') : '');
+    } else h += '<p class="sm">No conversation logged yet. Every call so far was a no-answer, voicemail or hang-up.</p>';
+    h += '</section></div>';
+
+    if (state === 'ok' || state === 'empty') {
+      h += '<dl class="dr-counts"><div><dt>Calls</dt><dd>' + nCalls + '</dd></div><div><dt>Conversations</dt><dd>' + nConv + '</dd></div><div><dt>Emails</dt><dd>' + nMail + '</dd></div>'
+        + '<div><dt>Replies</dt><dd>' + nRep + '</dd></div><div><dt>Texts</dt><dd>' + nTxt + '</dd></div><div><dt>Notes</dt><dd>' + nNote + '</dd></div></dl>';
+    }
+    if (upcoming.length) h += '<section class="dr-up"><h3>Coming up</h3><ul>' + upcoming.map(function (e) {
+      return '<li><span class="d">' + esc(label(e.due)) + '</span>' + esc(e.title) + '</li>'; }).join('') + '</ul></section>';
+
+    h += '<section class="dr-ppl"><h3>People</h3><table class="ct">';
+    a.cs.concat(a.other.filter(function (o) { return o.role !== 'Gatekeeper'; })).forEach(function (c) {
+      var num = c.phone || ((+c.bad_mobile ? '' : c.mobile) || ''), tel = telHref(num);
+      h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>' + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '') + '</td>'
+        + '<td class="ph">' + (+c.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
+        + '<td class="st">' + (c.k ? (c.status === 'Active' ? steps(c) : '') + stateTag(c) : c.status ? '<span class="tag t-fin">' + (c.status === 'Done' ? 'Cadence done' : esc(c.status)) + '</span>' : '<span class="tag t-up">Not in cadence</span>') + '</td></tr>';
+    });
+    h += '</table></section>';
+
+    h += '<section class="dr-tl"><div class="tl-h"><h3>History</h3><span class="sm">last 90 days, newest first</span></div>';
+    if (state === 'loading') h += '<p class="dr-empty">Loading history…</p>';
+    else if (state === 'none') h += '<p class="dr-empty">Account history isn\'t set up yet. It appears once the history job has run in the Sales Tracker Data sheet.</p>';
+    else if (state === 'fail') h += '<p class="dr-empty">Couldn\'t load the history. Close and open the account again.</p>';
+    else {
+      h += '<div class="chips" role="group" aria-label="Show">' + FILTERS.map(function (f) { return '<button type="button" data-hf="' + f[0] + '" aria-pressed="' + (hFilter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>';
+      h += timelineHTML(ev, a);
+    }
+    return h + '</section>';
+  }
+
+  function renderDrawer() {
+    var dr = document.getElementById('mm-drawer'), body = document.getElementById('mm-dr-body');
+    if (!openId) { dr.hidden = true; document.body.classList.remove('dr-on'); return; }
+    var a = accountFor(openId);
+    if (!a) { body.innerHTML = '<header class="dr-h"><div><h2 id="dr-title">Account not in Meez</h2></div><button type="button" class="dr-x" data-close aria-label="Close">✕</button></header><p class="dr-empty">Meez isn\'t working this account right now.</p>'; dr.hidden = false; return; }
+    var H = HIST[a.email], state = !H ? 'loading' : H.__error ? H.__error : 'ok';
+    var ev = (H && !H.__error && H[a.id]) || [];
+    var keep = body.scrollTop;
+    body.innerHTML = drawerHTML(a, ev, state);
+    body.scrollTop = keep;
+    dr.hidden = false; document.body.classList.add('dr-on');
+    if (!H) loadHist(a.email).then(function () { if (openId === a.id) renderDrawer(); });
+  }
+  function openAccount(id) {
+    var first = openId !== id;
+    openId = id; if (first) { hFilter = 'all'; hOpenRuns = {}; }
+    try { history.replaceState(null, '', '#acc=' + id); } catch (e) {}
+    renderDrawer();
+    if (first) { document.getElementById('mm-dr-body').scrollTop = 0; document.getElementById('mm-drawer').querySelector('.dr-x').focus(); }
+  }
+  function closeAccount() {
+    var back = openId; openId = ''; renderDrawer();
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    var b = document.querySelector('[data-acc="' + back + '"]'); if (b) b.focus();
+  }
+
   // ---------- Google token + Sheets read (shares the tracker's token) ----------
   function storedToken() {
     for (var i = 0; i < TOKEN_KEYS.length; i++) {
@@ -633,8 +924,14 @@
       });
       status = (data.meez_status || [])[0] || {};
       OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
+      var oldIdx = HINDEX; HINDEX = {};
+      (data.mh_index || []).forEach(function (r) { HINDEX[String(r.rep_email).toLowerCase()] = r; });
+      Object.keys(HIST).forEach(function (em) { if (!oldIdx[em] || !HINDEX[em] || oldIdx[em].updatedAt !== HINDEX[em].updatedAt) delete HIST[em]; });
+      var hm = location.hash.match(/acc=([A-Za-z0-9]{15,18})/); if (hm && !openId) openId = hm[1];
       fillReps();
       render();
+      if (openId) renderDrawer();
+      if (sel && sel !== '*') loadHist(sel);   // warm the rep's history so the panel opens instantly
       st.textContent = (status.updatedAt ? 'Updated ' + ago(status.updatedAt) : 'Loaded') + ' · refreshes every 15 min from Salesforce';
     }).catch(function (e) {
       if (e && e.status === 401) { token = null; TOKEN_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} }); run(); }
@@ -647,10 +944,18 @@
     askToken().then(load).catch(function (e) { document.getElementById('mm-status').textContent = e.message; });
   }
 
-  document.getElementById('mm-rep').addEventListener('change', function (ev) { sel = ev.target.value; focus = ''; shown = {}; render(); });
+  document.getElementById('mm-rep').addEventListener('change', function (ev) { sel = ev.target.value; focus = ''; shown = {}; render(); if (sel && sel !== '*') loadHist(sel); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && openId) closeAccount(); });
   document.addEventListener('change', function (ev) { if (ev.target.id === 'mm-hour') { hourSel = +ev.target.value; render(); } });
   var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
   document.addEventListener('click', function (ev) {
+    var ac = ev.target.closest('[data-acc]');
+    if (ac) { openAccount(ac.getAttribute('data-acc')); return; }
+    if (ev.target.closest('[data-close]')) { closeAccount(); return; }
+    var hf = ev.target.closest('[data-hf]');
+    if (hf) { hFilter = hf.getAttribute('data-hf'); renderDrawer(); return; }
+    var rn = ev.target.closest('[data-run]');
+    if (rn) { var rk = rn.getAttribute('data-run'); hOpenRuns[rk] = !hOpenRuns[rk]; renderDrawer(); return; }
     var hb = ev.target.closest('[data-hour]');
     if (hb) { hourSel = +hb.getAttribute('data-hour'); render(); return; }
     var k = ev.target.closest('[data-focus]');
