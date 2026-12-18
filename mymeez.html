@@ -123,6 +123,7 @@
   .tri-b { display:flex; flex-wrap:wrap; gap: 8px; margin-top: 8px !important; }
   .tri-b .btn { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); text-decoration: none; }
   .tri-b .btn:hover { border-color: var(--mob); color: var(--mob); }
+  .tri-r { align-items: center; } .tri-r .lbl { font-size: 13px; color: var(--muted); } .tri-r select.btn { font-family: inherit; cursor: pointer; } .tri-r button.btn { font-family: inherit; cursor: pointer; }
   .tri-b .btn.pri { background: var(--cb); border-color: var(--cb); color: #fff; } .tri-b .btn.pri:hover { color: #fff; filter: brightness(1.1); }
   .why-line.nx { color: var(--orange); }
   table.ct { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--border); }
@@ -317,8 +318,14 @@
   var SHEET_ID = '1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk';
   var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+  // Rep requests to Meez (add to cadence, take off, temp reject). The page never writes to Salesforce: a request is
+  // saved to the meez_requests tab by the Apps Script web app at REQ_URL (tools/apps_script/MeezRequests.gs), and Meez
+  // applies it on its next morning run. Empty REQ_URL = the request buttons are hidden.
+  var REQ_URL = '';
+  var TR_REASONS = ['Unable to connect to a human', 'GK Connect, Unable to Reach DM', 'DM Connect, Not Interested', 'DM Connect, Timing Not Right', 'Language Barrier', 'Temp Closed', 'Fully Booked (Lilia, 4 Charles, etc.)', 'Churned Partner'];
+  var REQS = [], reqBusy = {}, reqErr = '';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
-  var TABS = ['meez', 'meez_status', 'meez_other', 'mh_index'];
+  var TABS = ['meez', 'meez_status', 'meez_other', 'mh_index', 'meez_requests'];
   var RELOAD_MS = 5 * 60 * 1000;
   var MAX_STEPS = 4;              // Meez cadence: 4 calls per line
   var SHOW = 25;                  // accounts shown per section before "Show more"
@@ -824,13 +831,68 @@
     return mk(addWorkdays(today, 1), h, m);
   }
   function iso2(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  // The event is written the way the Meez callbacks export reads a callback reminder off the rep's calendar
+  // (title "REMINDER - Call <name>, <title> at <account>", a "Prospect Number:" line, the words Nooks-generated reminder),
+  // so saving it sets the callback date Meez uses, matched to the contact by phone number.
   function calLink(a, c, dt, said) {
     var f = function (d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + 'T' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2) + '00'; };
-    var end = new Date(dt.getTime() + 15 * 6e4), who2 = c ? cname(c.contact, c.channel) : '';
-    var details = [who2 && c.phone ? who2 + ': ' + c.phone : (c && c.phone) || '', said ? 'From the last call: ' + said : '', sfLink('Account', a.id)].filter(Boolean).join('\n');
+    var end = new Date(dt.getTime() + 15 * 6e4), nm = c ? String(c.contact || '').replace(/[\s-]+$/, '').replace(/,/g, '') : '', num = c ? ((+c.bad_mobile ? '' : c.mobile) || c.phone || '') : '';
+    var ttl = c && c.title ? String(c.title).replace(/,/g, '') : '';
+    var title = 'REMINDER - Call ' + (nm ? nm + (ttl ? ', ' + ttl : '') + ' at ' : '') + (a.name || 'restaurant');
+    var details = [num ? 'Prospect Number: ' + num : '', said ? 'From the last call: ' + said : '', sfLink('Account', a.id),
+      'Added from My Meez, written like a Nooks-generated reminder so Meez reads it as your callback. Keep the title and the Prospect Number line.'].filter(Boolean).join('\n');
     var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Call back ' + (a.name || 'restaurant') + (who2 && who2 !== 'the restaurant line' ? ' (' + who2 + ')' : ''))
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title)
       + '&dates=' + f(dt) + '/' + f(end) + '&details=' + encodeURIComponent(details) + (tz ? '&ctz=' + encodeURIComponent(tz) : '');
+  }
+  // ---------- Requests to Meez ----------
+  function reqFor(action, aid, cid) {   // the newest request of this kind, if any
+    var r = REQS.filter(function (x) { return x.action === action && x.account_id === aid && (action === 'temp_reject' || x.contact_id === cid) && x.status !== 'Cancelled'; });
+    return r[r.length - 1] || null;
+  }
+  function reqState(r) {
+    if (!r) return '';
+    if (r.status === 'Requested') return '<span class="tag t-cb" title="Asked by ' + esc(r.requester_email) + '. Meez makes the change on its next morning run.">Requested, applies next Meez run</span>';
+    if (String(r.created_at).slice(0, 10) < addDays(TODAY, -7)) return '';
+    return '<span class="tag ' + (r.status === 'Applied' ? 't-done' : 't-miss') + '" title="' + esc(r.detail || '') + '">' + esc(r.status) + (r.detail ? ': ' + esc(String(r.detail).slice(0, 70)) : '') + '</span>';
+  }
+  function reqButtons(a, T) {
+    if (!REQ_URL) return '';
+    var h = '', c = T.c, n = T.named, live = function (r) { return r && r.status === 'Requested'; };
+    if (n && !n.status && (n.mobile || n.phone) && !(+n.do_not_call)) {
+      var r1 = reqFor('add_contact', a.id, n.contact_id);
+      h += live(r1) || reqState(r1) ? reqState(r1) : '<button type="button" class="btn" data-req="add_contact" data-aid="' + esc(a.id) + '" data-cid="' + esc(n.contact_id) + '" data-nm="' + esc(n.contact) + '">Add ' + esc(String(n.contact).split(' ')[0]) + ' to cadence</button>';
+    }
+    if (c) {
+      var r2 = reqFor('remove_contact', a.id, c.contact_id);
+      h += live(r2) || reqState(r2) ? reqState(r2) : '<button type="button" class="btn" data-req="remove_contact" data-aid="' + esc(a.id) + '" data-cid="' + esc(c.contact_id) + '" data-nm="' + esc(c.contact) + '" title="Stops this callback. Meez won\'t pick this contact again.">Take ' + esc(cname(c.contact, c.channel)) + ' off</button>';
+    }
+    var r3 = reqFor('temp_reject', a.id, '');
+    h += live(r3) || reqState(r3) ? reqState(r3) : '<select class="btn" data-req="temp_reject" data-aid="' + esc(a.id) + '" aria-label="Temp reject ' + esc(a.name) + '"><option value="">Temp reject…</option>'
+      + TR_REASONS.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>';
+    return '<p class="tri-b tri-r"><span class="lbl">Ask Meez:</span>' + h + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '') + '</p>';
+  }
+  var idTok = null;
+  function idToken() {   // a short-lived Google token that proves who is asking (email only)
+    if (idTok && idTok.exp > Date.now()) return Promise.resolve(idTok.t);
+    return gsi().then(function () { return new Promise(function (ok, no) {
+      var client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: 'openid email', hd: 'seatedapp.io',
+        callback: function (r) { if (r && r.access_token) { idTok = { t: r.access_token, exp: Date.now() + 45 * 6e4 }; ok(r.access_token); } else no(new Error('Sign-in didn’t finish.')); },
+        error_callback: function () { no(new Error('Sign-in was cancelled or blocked.')); } });
+      client.requestAccessToken({ prompt: '' });
+    }); });
+  }
+  function sendReq(action, aid, cid, extra) {
+    var a = accountFor(aid) || {}; reqBusy[aid] = 1; reqErr = ''; render();
+    return idToken().then(function (t) {
+      var body = { token: t, action: action, account_id: aid, contact_id: cid || '', account: a.name || '', contact: (extra && extra.nm) || '', temp_reject_reason: (extra && extra.reason) || '', page: 'mymeez' };
+      // text/plain keeps this a simple cross-site request, which is what an Apps Script web app accepts
+      return fetch(REQ_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+    }).then(function (r) {
+      delete reqBusy[aid];
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Meez didn’t take the request.');
+      REQS = REQS.filter(function (x) { return x.id !== r.row.id; }).concat([r.row]); render();
+    }).catch(function (e) { delete reqBusy[aid]; reqErr = 'Request not sent: ' + (e.message || e); render(); });
   }
   var GROUPS = [
     ['time', 'They gave you a time', 'The notes or the reminder name a day or time, and it has passed. Call these first.'],
@@ -881,15 +943,17 @@
     }
     if (T.loaded) {
       var dt = slotFor(T.t), when = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      h += '<p class="tri-b"><a class="btn pri" target="_blank" rel="noopener" href="' + esc(calLink(a, c, dt, T.said)) + '" title="' + (T.t ? 'Suggested from the notes. Check the time and the restaurant\'s time zone before saving.' : 'No time in the notes, so this is the next open slot. Change it before saving.') + '">📅 Add to calendar: ' + esc(when) + (T.t ? '' : ' (no time in notes)') + '</a>'
+      h += '<p class="tri-b"><a class="btn pri" target="_blank" rel="noopener" href="' + esc(calLink(a, (T.g === 'refer' && T.named && (T.named.mobile || T.named.phone)) ? T.named : c, dt, T.said)) + '" title="' + (T.t ? 'Suggested from the notes. Check the time and the restaurant\'s time zone before saving.' : 'No time in the notes, so this is the next open slot. Change it before saving.') + ' Saving it sets your callback date in Meez on the next morning run.">📅 Add to calendar: ' + esc(when) + (T.t ? '' : ' (no time in notes)') + '</a>'
         + (c && telHref(c.phone) ? '<a class="btn" href="' + esc(telHref(c.phone)) + '">Call ' + esc(c.phone) + '</a>' : '')
         + '<a class="btn" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">Open in Salesforce</a></p>';
+      h += reqButtons(a, T);
     }
     return h + '</div>';
   }
   function missedSection(accs) {
     var h = '<section class="sec" id="s-missed"><h2>Missed callbacks and no reminder <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>'
       + '<p class="why">Grouped by what happened on the last conversation, most urgent group first. In each group the newest conversations are on top, then the highest predicted revenue.</p>';
+    if (reqErr) h += '<div class="empty" role="alert" style="border-color:var(--late);color:var(--late)">' + esc(reqErr) + '</div>';
     if (!accs.length) return h + '<div class="empty">Nothing here right now.</div></section>';
     // The whole-team view only loads every rep's history when this tab is opened.
     if (sel === '*' && focus !== 'missed') return section('missed', 'Missed callbacks and no reminder', 'Open the Missed tab to see these grouped by what happened on the last call.', accs, byCb);
@@ -1121,6 +1185,7 @@
         classify(c); return c;
       });
       status = (data.meez_status || [])[0] || {};
+      REQS = data.meez_requests || [];
       OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
       var oldIdx = HINDEX; HINDEX = {};
       (data.mh_index || []).forEach(function (r) { HINDEX[String(r.rep_email).toLowerCase()] = r; });
@@ -1146,6 +1211,12 @@
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && openId) closeAccount(); });
   document.addEventListener('change', function (ev) { if (ev.target.id === 'mm-hour') { hourSel = +ev.target.value; render(); } });
   var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
+  document.addEventListener('change', function (ev) {
+    var sl = ev.target.closest && ev.target.closest('select[data-req="temp_reject"]'); if (!sl || !sl.value) return;
+    var aid = sl.getAttribute('data-aid'), a = accountFor(aid) || {}, reason = sl.value;
+    if (window.confirm('Ask Meez to temp reject ' + (a.name || 'this account') + ' as "' + reason + '"?\nIt leaves your book on the next morning run.')) sendReq('temp_reject', aid, '', { reason: reason });
+    else sl.value = '';
+  });
   document.addEventListener('click', function (ev) {
     var ac = ev.target.closest('[data-acc]');
     if (ac) { openAccount(ac.getAttribute('data-acc')); return; }
@@ -1158,6 +1229,13 @@
     if (hb) { hourSel = +hb.getAttribute('data-hour'); render(); return; }
     var k = ev.target.closest('[data-focus]');
     if (k) { var f = k.getAttribute('data-focus'); focus = focus === f ? '' : f; render(); return; }
+    var rq = ev.target.closest('button[data-req]');
+    if (rq) {
+      var act = rq.getAttribute('data-req'), nm = rq.getAttribute('data-nm') || '';
+      if (window.confirm((act === 'add_contact' ? 'Ask Meez to add ' + nm + ' to a cadence?' : 'Ask Meez to take ' + nm + ' off? Meez won\'t pick this contact again.') + '\nMeez makes the change on its next morning run.'))
+        sendReq(act, rq.getAttribute('data-aid'), rq.getAttribute('data-cid'), { nm: nm });
+      return;
+    }
     var m = ev.target.closest('[data-more]');
     if (m) { var key = m.getAttribute('data-more'); shown[key] = (shown[key] || SHOW) + SHOW; render(); return; }
     var tr = ev.target.closest('tr[data-rep]');

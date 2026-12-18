@@ -1,0 +1,100 @@
+/**
+ * Meez requests: the inbox behind the "Ask Meez" buttons on My Meez (mymeez.html).
+ *
+ * A rep asks for one of three changes: add a contact to a cadence, take a contact off, temp reject an account.
+ * This script only SAVES the request as a row on the `meez_requests` tab. It never touches Salesforce.
+ * Meez (seated-tech/meez, engine/hub_requests.py) reads the open rows on its morning run, checks each one the way it
+ * checks an @Meez request in Slack (the account is in the rep's own book, the reason is one Meez allows, no open
+ * opportunity...), makes the change through its normal upload files, and writes back Applied / Not applied.
+ *
+ * Who can ask: anyone signed in with a seatedapp.io Google account on the Cold Call Hub. The page sends a short-lived
+ * Google token; the script asks Google whose it is, so the requester email can't be typed in by hand.
+ *
+ * Setup (once, by the sheet owner):
+ *   1. Add this file to the Sales Tracker Data Apps Script project.
+ *   2. Project Settings > Script Properties > MEEZ_REQUESTS_TOKEN = a long random string (the same value goes to the
+ *      Meez run as MEEZ_HUB_REQUESTS_TOKEN). It is what lets Meez read the open requests and write results back.
+ *   3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. (The Google token is what keeps
+ *      requests to Seated people, and MEEZ_REQUESTS_TOKEN keeps the Meez side private; without either the URL does nothing.)
+ *   4. Put the web app URL in mymeez.html (REQ_URL) and give it to the Meez run as MEEZ_HUB_REQUESTS_URL.
+ */
+var MRQ_TAB = 'meez_requests';
+var MRQ_COLS = ['id', 'created_at', 'requester_email', 'action', 'account_id', 'contact_id', 'temp_reject_reason',
+  'account', 'contact', 'status', 'detail', 'done_at'];
+var MRQ_ACTIONS = ['add_contact', 'remove_contact', 'temp_reject'];
+var MRQ_REASONS = ['Unable to connect to a human', 'GK Connect, Unable to Reach DM', 'DM Connect, Not Interested',
+  'DM Connect, Timing Not Right', 'Language Barrier', 'Temp Closed', 'Fully Booked (Lilia, 4 Charles, etc.)', 'Churned Partner'];
+var MRQ_CLIENT = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';   // the Cold Call Hub's Google sign-in
+var MRQ_SHEET = '1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk';
+
+function mrqJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function mrqSheet_() {
+  var ss = SpreadsheetApp.openById(MRQ_SHEET), sh = ss.getSheetByName(MRQ_TAB);
+  if (!sh) { sh = ss.insertSheet(MRQ_TAB, ss.getSheets().length); sh.getRange(1, 1, 1, MRQ_COLS.length).setValues([MRQ_COLS]); }
+  return sh;
+}
+function mrqRows_(sh) {
+  var v = sh.getDataRange().getValues(), out = [];
+  for (var i = 1; i < v.length; i++) { var o = { _row: i + 1 }; MRQ_COLS.forEach(function (c, k) { o[c] = v[i][k] == null ? '' : String(v[i][k]); }); out.push(o); }
+  return out;
+}
+function mrqMeez_(tok) { var t = PropertiesService.getScriptProperties().getProperty('MEEZ_REQUESTS_TOKEN'); return !!t && tok === t; }
+/** Whose Google token is this? Returns a seatedapp.io email, or '' */
+function mrqWho_(token) {
+  if (!token) return '';
+  var r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return '';
+  var j = JSON.parse(r.getContentText() || '{}'), email = String(j.email || '').toLowerCase();
+  if ((j.aud !== MRQ_CLIENT && j.azp !== MRQ_CLIENT) || String(j.email_verified) !== 'true' || !/@seatedapp\.io$/.test(email)) return '';
+  return email;
+}
+function mrqId_(v) { v = String(v || ''); return /^[A-Za-z0-9]{15,18}$/.test(v) ? v : ''; }
+
+/** Pure check of a request body (also run by a test). Returns { error } or { row } without id, time and requester. */
+function mrqCheck_(b) {
+  var action = String(b.action || '');
+  if (MRQ_ACTIONS.indexOf(action) < 0) return { error: 'Unknown request.' };
+  var aid = mrqId_(b.account_id), cid = mrqId_(b.contact_id), reason = String(b.temp_reject_reason || '');
+  if (!aid) return { error: 'No account on the request.' };
+  if (action !== 'temp_reject' && !cid) return { error: 'No contact on the request.' };
+  if (action === 'temp_reject' && MRQ_REASONS.indexOf(reason) < 0) return { error: 'Pick a temp reject reason from the list.' };
+  var clip = function (s) { return String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/^[=+\-@]+/, '').slice(0, 120); };   // plain text in the sheet
+  return { row: { action: action, account_id: aid, contact_id: action === 'temp_reject' ? '' : cid, temp_reject_reason: action === 'temp_reject' ? reason : '',
+    account: clip(b.account), contact: clip(b.contact), status: 'Requested', detail: '', done_at: '' } };
+}
+
+function doPost(e) {
+  var b = {}; try { b = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return mrqJson_({ ok: false, error: 'Bad request.' }); }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = mrqSheet_();
+    // Meez writing results back: { meez_token, results: [{ id, status, detail }] }
+    if (b.meez_token != null) {
+      if (!mrqMeez_(b.meez_token)) return mrqJson_({ ok: false, error: 'Not allowed.' });
+      var rows = mrqRows_(sh), byId = {}, n = 0, now = new Date().toISOString();
+      rows.forEach(function (r) { byId[r.id] = r; });
+      (b.results || []).forEach(function (x) {
+        var r = byId[String(x.id)]; if (!r || r.status !== 'Requested') return;
+        var st = ['Applied', 'Not applied', 'No change'].indexOf(x.status) >= 0 ? x.status : 'Not applied';
+        sh.getRange(r._row, MRQ_COLS.indexOf('status') + 1, 1, 3).setValues([[st, String(x.detail || '').slice(0, 300), now]]); n++;
+      });
+      return mrqJson_({ ok: true, updated: n });
+    }
+    var who = mrqWho_(b.token);
+    if (!who) return mrqJson_({ ok: false, error: 'Sign in with your Seated Google account and try again.' });
+    var c = mrqCheck_(b); if (c.error) return mrqJson_({ ok: false, error: c.error });
+    var open = mrqRows_(sh).filter(function (r) { return r.status === 'Requested' && r.action === c.row.action && r.account_id === c.row.account_id && r.contact_id === c.row.contact_id; })[0];
+    if (open) { delete open._row; return mrqJson_({ ok: true, row: open, already: true }); }
+    var row = c.row; row.id = Utilities.getUuid().slice(0, 13); row.created_at = new Date().toISOString(); row.requester_email = who;
+    sh.appendRow(MRQ_COLS.map(function (k) { return row[k]; }));
+    return mrqJson_({ ok: true, row: row });
+  } finally { lock.releaseLock(); }
+}
+
+/** Meez reading the open requests: ?token=<MEEZ_REQUESTS_TOKEN> */
+function doGet(e) {
+  if (!mrqMeez_((e && e.parameter && e.parameter.token) || '')) return mrqJson_({ ok: false });
+  var rows = mrqRows_(mrqSheet_()).filter(function (r) { return r.status === 'Requested'; });
+  rows.forEach(function (r) { delete r._row; });
+  return mrqJson_({ ok: true, requests: rows });
+}
