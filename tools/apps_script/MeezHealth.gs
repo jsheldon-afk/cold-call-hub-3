@@ -12,9 +12,13 @@
  *            split by how they ended
  *  speed     workdays from a round's start to its end (plan: 7), and workdays between one call and the next on the
  *            same contact (plan: 2)
- *  steps     by call number in the round (1st, 2nd, 3rd, 4th, 5+ = callbacks and extra calls) and line: dials,
- *            conversations, DM conversations, meetings booked. Call number = the nth day the contact was called since
- *            its round started (Salesforce doesn't store the step a call was made on).
+ *  steps     by line and kind of call: dials, conversations, DM conversations, meetings booked. Keys:
+ *              <Channel>|1..4   cadence calls: the nth day the contact was called since its round started
+ *                               (Salesforce doesn't store the step a call was made on)
+ *              <Channel>|dmcb   DM callbacks: every call after a "DM Callback / Send Info" call on that contact
+ *              Restaurant|gkcb  gatekeeper callbacks: every call after a "GK Got Callback Time" call on a restaurant
+ *                               line, until a DM callback takes over
+ *              <Channel>|x      extra calls: a 5th or later cadence day with no callback set
  *  removals  per week: contacts taken off (Bad Mobile, Do Not Call, Inactive, bad-number dispositions) and accounts
  *            temp rejected, by reason
  * Window: MZH_DAYS back. Each contact and account is credited to the rep who last called it (else its owner).
@@ -63,6 +67,8 @@ function mzhCat_(d) {
   var quiet = /No Answer|Left VM|Left Voicemail|unknown|Mids Call/i.test(d) || !d;
   c.conv = !quiet && !c.bad;
   c.dm = c.conv && /\bDM\b/.test(d) && !/\bGK\b/.test(d);
+  c.dmcb = c.dm && /DM Callback/i.test(d);
+  c.gkcb = /GK Got Callback Time/i.test(d);
   return c;
 }
 
@@ -106,12 +112,15 @@ function mzhCompute_(contacts, calls, rejects, today, toNy) {
 
   // steps, gaps, totals from calls
   Object.keys(byWho).forEach(function (id) {
-    var c = C[id], ch = chan(c), start = String(c.Sequence_Start_Date__c || '').slice(0, 10), nth = 0, prev = '';
+    var c = C[id], ch = chan(c), start = String(c.Sequence_Start_Date__c || '').slice(0, 10), nth = 0, prev = '', prevCad = '', mode = '';
     byWho[id].forEach(function (k) {
       var d = R(k.em, k.nm); if (!d) return;
       if (start && k.day < start) return;                       // an earlier round
-      if (k.day !== prev) { nth++; if (prev) inc(d.gap, String(Math.min(6, wd(prev, k.day)))); prev = k.day; }
-      var key = ch + '|' + Math.min(5, nth);
+      if (k.day !== prev) { if (prev) inc(d.gap, String(Math.min(6, wd(prev, k.day)))); prev = k.day; }
+      if (!mode && k.day !== prevCad) { nth++; prevCad = k.day; }
+      var key = ch + '|' + (mode || (nth > 4 ? 'x' : nth));
+      // a callback set on this call makes every later call on this contact a callback
+      if (k.cat.dmcb) mode = 'dmcb'; else if (k.cat.gkcb && ch === 'Restaurant' && !mode) mode = 'gkcb';
       d.steps[key] = d.steps[key] || { dials: 0, conv: 0, dm: 0, meet: 0 };
       var s = d.steps[key]; s.dials++; d.tot.dials++;
       if (k.cat.conv) { s.conv++; d.tot.conv++; }
