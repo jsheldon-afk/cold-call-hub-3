@@ -7,7 +7,9 @@
  * No Claude, no cost: Apps Script quota only (2 Salesforce queries a run). Run setupMeezHistory() once to install its
  * own 30-minute trigger (weekdays 7 AM to 9 PM New York; outside those hours it does nothing).
  *
- * Tabs: mh_index (rep_email -> tab) and mh_<rep> with MH_COLS. One row per event, newest first.
+ * Tabs: mh_index (rep_email -> tab) and mh_<rep>: one row per account (account_id, n, events), where events is a
+ * JSON array of [MH_COLS minus account_id] rows, newest first. One cell per account keeps the writes small enough
+ * for Sheets (a row per event timed out).
  */
 
 var MH_DAYS = 90;            // history window
@@ -50,15 +52,26 @@ function refreshMeezHistory(e) {
     (byRep[em] = byRep[em] || []).push(r);
   });
   var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk');
-  var index = [['rep_email', 'tab', 'rows', 'updatedAt']], now = new Date().toISOString(), keep = {};
+  var index = [['rep_email', 'tab', 'rows', 'updatedAt']], now = new Date().toISOString(), keep = {}, failed = [];
   Object.keys(byRep).sort().forEach(function (em) {
     var tab = 'mh_' + em.split('@')[0].replace(/[^a-z0-9]/g, '');
-    var list = byRep[em].sort(function (a, b) { return a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0; });
-    meezWriteTab_(ss, tab, [MH_COLS].concat(list.map(function (r) { return r.map(function (v) { return v == null ? '' : String(v); }); })));
-    index.push([em, tab, String(list.length), now]);
-    keep[tab] = 1;
+    var byAcc = {};
+    byRep[em].forEach(function (r) { (byAcc[r[0]] = byAcc[r[0]] || []).push(r.slice(1).map(function (v) { return v == null ? '' : String(v); })); });
+    var out = [['account_id', 'n', 'events']];
+    Object.keys(byAcc).forEach(function (id) {
+      var evs = byAcc[id].sort(function (a, b) { return a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0; });
+      var json = JSON.stringify(evs);
+      while (json.length > 49000 && evs.length > 1) { evs = evs.slice(0, Math.floor(evs.length * 0.8)); json = JSON.stringify(evs); }   // Sheets cell limit
+      out.push([id, String(evs.length), json]);
+    });
+    try {
+      mhWrite_(ss, tab, out);
+      index.push([em, tab, String(byRep[em].length), now]);
+      keep[tab] = 1;
+    } catch (err) { failed.push(em + ': ' + err); }
   });
-  meezWriteTab_(ss, 'mh_index', index);
+  mhWrite_(ss, 'mh_index', index);
+  if (failed.length) console.warn('History not written for ' + failed.join('; '));
   // Clear the tabs of reps who no longer have Meez accounts.
   ss.getSheets().forEach(function (sh) {
     var n = sh.getName();
@@ -125,6 +138,14 @@ function mhOpp_(o) {
   if (o.Date_Held__c) out.push(base(o.Date_Held__c + 'T17:00:00.000Z', 'Demo held', o.Name));
   if (o.IsClosed) out.push(base(o.CloseDate + 'T17:00:00.000Z', o.IsWon ? 'Closed won' : 'Closed lost', o.Name + ' (' + o.StageName + ')'));
   return out.map(function (r) { return MH_COLS.map(function (c) { return r[c]; }); });
+}
+
+function mhWrite_(ss, name, all) {
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name, ss.getSheets().length);
+  sh.clearContents();
+  if (sh.getMaxRows() < all.length) sh.insertRowsAfter(sh.getMaxRows(), all.length - sh.getMaxRows());
+  sh.getRange(1, 1, all.length, all[0].length).setValues(all);
+  SpreadsheetApp.flush();
 }
 
 function mhDay_(v) { var d = new Date(v); return isNaN(d) ? String(v) : Utilities.formatDate(d, 'America/New_York', 'MMM d'); }

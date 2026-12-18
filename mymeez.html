@@ -647,7 +647,12 @@
     if (HIST[email]) return Promise.resolve(HIST[email]);
     if (HLOAD[email]) return HLOAD[email];
     HLOAD[email] = api('/values/' + encodeURIComponent(histTab(email)) + '?valueRenderOption=UNFORMATTED_VALUE').then(function (r) {
-      var by = {}; toRows(r.values).forEach(function (e) { (by[e.account_id] = by[e.account_id] || []).push(e); });
+      // One row per account; events is a JSON array of rows in MH_COLS order without account_id, newest first.
+      var C = ['at', 'kind', 'dir', 'contact_id', 'contact', 'by', 'title', 'dur', 'note', 'summary', 'body', 'link', 'open', 'due'], by = {};
+      toRows(r.values).forEach(function (row) {
+        var list = []; try { list = JSON.parse(row.events || '[]'); } catch (e) {}
+        by[row.account_id] = list.map(function (v) { var o = { account_id: row.account_id }; C.forEach(function (c, i) { o[c] = v[i] == null ? '' : v[i]; }); return o; });
+      });
       HIST[email] = by; delete HLOAD[email]; return by;
     }).catch(function (e) { delete HLOAD[email]; HIST[email] = { __error: (e && e.status === 400) ? 'none' : 'fail' }; return HIST[email]; });
     return HLOAD[email];
