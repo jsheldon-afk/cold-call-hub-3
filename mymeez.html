@@ -61,7 +61,11 @@
   .hr-read .what { font-size: 16px; font-weight: 600; }
   .hr-split { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
   .hr-split .m { color: var(--mob); font-weight: 600; } .hr-split .r { color: #4C7DB0; font-weight: 600; }
-  .chart { display:grid; grid-template-columns: repeat(15, minmax(0,1fr)); gap: 3px; align-items: end; height: 118px; }
+  .chart { display:grid; grid-template-columns: repeat(15, minmax(0,1fr)); gap: 3px; align-items: end; height: 132px; }
+  .chart .lf { font-size: 11px; font-weight: 600; text-align: center; color: var(--ink); line-height: 1; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+  .chart .st .dn { background: var(--done); margin-bottom: 2px; } .chart .st .dn[style="flex:0 0 0"] { display: none; }
+  .hr-warn { font-size: 13.5px; margin: -6px 0 12px; color: var(--ink); } .hr-warn b { color: var(--late); } .hr-warn span { color: var(--muted); }
+  .hr-read .of { font-size: 14px; color: var(--muted); } .hr-split .dn { color: var(--done); font-weight: 600; }
   .chart button { all: unset; box-sizing: border-box; height: 100%; display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer; border-radius: 4px 4px 0 0; position: relative; }
   .chart button:focus-visible { outline: 2px solid var(--mob); outline-offset: 2px; }
   .chart .st { display:flex; flex-direction:column; border-radius: 3px 3px 0 0; overflow:hidden; }
@@ -543,16 +547,25 @@
       + '<span class="cb-up">' + (cbOver ? '<b style="color:var(--late)">' + cbOver + ' overdue</b>, ' : '') + '<b>' + cbUpN + '</b> more coming up</span></div>' : '';
     var nowH = new Date().getHours(), h = hourSel == null ? Math.min(Math.max(nowH, HOURS[0]), HOURS[HOURS.length - 1]) : hourSel;
     var at = function (hr) { var t = hr === nowH ? Math.max(Date.now(), hourAt(hr)) : hourAt(hr); return list.filter(function (c) { return callableAt(c, t); }); };
-    var byHour = HOURS.map(function (x) { var cs = at(x), m = cs.filter(function (c) { return c.channel !== 'Restaurant'; }).length; return { h: x, n: cs.length, m: m, r: cs.length - m, cs: cs }; });
+    var byHour = HOURS.map(function (x) { var cs = at(x), m = cs.filter(function (c) { return c.channel !== 'Restaurant'; }).length; var lf = cs.filter(function (c) { return !isDone(c); }), lm = lf.filter(function (c) { return c.channel !== 'Restaurant'; }).length;
+      return { h: x, n: cs.length, m: m, r: cs.length - m, cs: cs, left: lf.length, lm: lm, lr: lf.length - lm, done: cs.length - lf.length }; });
     var max = Math.max.apply(null, byHour.map(function (b) { return b.n; }).concat([1]));
     var cur = byHour[HOURS.indexOf(h)] || byHour[0];
-    var curLeft = cur.cs.filter(function (c) { return !isDone(c); }).length;
+    // Restaurant lines not called today: which close within the hour, and which already closed for the day.
+    var nowT = Date.now(), closing = 0, missed = 0;
+    list.forEach(function (c) { if (c.channel !== 'Restaurant' || isDone(c)) return; var f = ts(c.callable_from), u = ts(c.callable_until); if (f == null || u == null || f >= u) return;
+      if (u <= nowT) missed++; else if (f <= nowT && u - nowT <= 36e5) closing++; });
+    var warn = (closing || missed) ? '<p class="hr-warn">' + (closing ? '<b>' + closing + '</b> restaurant line' + (closing === 1 ? '' : 's') + ' not called yet close' + (closing === 1 ? 's' : '') + ' within the hour.' : '')
+      + (closing && missed ? ' ' : '') + (missed ? '<span><b>' + missed + '</b> already closed for today without a call.</span>' : '') + '</p>' : '';
     var opts = HOURS.map(function (x) { return '<option value="' + x + '"' + (x === h ? ' selected' : '') + '>' + hourLabel(x) + (x === nowH ? ' (now)' : '') + '</option>'; }).join('');
     var bars = byHour.map(function (b) {
-      var pm = 100 * b.m / max, pr = 100 * b.r / max;
-      return '<button type="button" data-hour="' + b.h + '" class="' + (b.h === h ? 'on ' : '') + (b.h < nowH ? 'past' : '') + '" aria-label="' + hourLabel(b.h) + ': ' + b.n + ' callable"'
-        + ' title="' + hourLabel(b.h) + ': ' + b.n + ' callable (' + b.m + ' mobiles, ' + b.r + ' restaurant lines)"><span class="st" style="height:' + (pm + pr) + '%">'
-        + '<span class="r" style="flex:' + b.r + ' 0 0"></span><span class="m" style="flex:' + b.m + ' 0 0"></span></span></button>';
+      // Each bar: what's callable that hour. Solid blue = still to call, green cap = already called today.
+      var past = b.h < nowH;
+      return '<button type="button" data-hour="' + b.h + '" class="' + (b.h === h ? 'on ' : '') + (past ? 'past' : '') + '" aria-label="' + hourLabel(b.h) + ': ' + b.left + ' left to call of ' + b.n + ' callable"'
+        + ' title="' + hourLabel(b.h) + ': ' + b.left + ' left to call (' + b.lm + ' mobiles, ' + b.lr + ' restaurant lines), ' + b.done + ' already called today, ' + b.n + ' callable">'
+        + (past ? '' : '<span class="lf">' + b.left + '</span>')
+        + '<span class="st" style="height:' + (100 * b.n / max) + '%">'
+        + '<span class="dn" style="flex:' + b.done + ' 0 0"></span><span class="r" style="flex:' + b.lr + ' 0 0"></span><span class="m" style="flex:' + b.lm + ' 0 0"></span></span></button>';
     }).join('');
     var ticks = HOURS.map(function (x) { return '<span class="' + (x === nowH ? 'now' : '') + '">' + (x === nowH ? 'now' : (x % 12 || 12) + (x < 12 ? 'a' : 'p')) + '</span>'; }).join('');
 
@@ -568,10 +581,12 @@
       + '</section>'
       + '<section aria-label="Callable by hour">'
       + '<div class="hr-pick"><label for="mm-hour">Callable at</label><select id="mm-hour">' + opts + '</select><span class="z">' + esc(ZONE) + '</span></div>'
-      + '<div class="hr-read"><span class="hr-big">' + cur.n + '</span><span class="what">contacts callable</span></div>'
-      + '<p class="hr-split"><span class="m">' + cur.m + ' mobiles</span> and <span class="r">' + cur.r + ' restaurant lines</span> on ' + accN(cur.cs) + ' accounts. ' + curLeft + ' not called yet today.</p>'
+      + '<div class="hr-read"><span class="hr-big">' + cur.left + '</span><span class="what">callable and left to call</span><span class="of">of ' + cur.n + ' callable</span></div>'
+      + '<p class="hr-split"><span class="m">' + cur.lm + ' mobiles</span> and <span class="r">' + cur.lr + ' restaurant lines</span> left on ' + accN(cur.cs.filter(function (c) { return !isDone(c); })) + ' accounts. <span class="dn">' + cur.done + ' already called today.</span></p>'
+      + warn
       + '<div class="chart">' + bars + '</div><div class="ticks">' + ticks + '</div>'
-      + '<p class="hr-note">What Nooks\' Callable Now filter shows at each hour, in your time. Mobiles are callable all day; restaurant lines from an hour before the restaurant opens until it closes. An account drops off once you\'ve had a DM conversation there today.</p>'
+      + '<div class="legend"><span><i style="background:var(--mob)"></i>Mobiles left</span><span><i style="background:var(--rest)"></i>Restaurant lines left</span><span><i class="d"></i>Called today</span></div>'
+      + '<p class="hr-note">The number on each bar is what\'s callable that hour and not called yet today, so it drops as you work. The full bar is what Nooks\' Callable Now filter shows at each hour, in your time. Mobiles are callable all day; restaurant lines from an hour before the restaurant opens until it closes. An account drops off once you\'ve had a DM conversation there today.</p>'
       + '</section>';
   }
 
