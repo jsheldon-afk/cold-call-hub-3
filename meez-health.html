@@ -248,7 +248,7 @@
     var says = weeks.length ? n(started) + ' contact rounds started and ' + n(ended) + ' ended in this period. ' + pct(totals.meeting || 0, ended) + ' of the ones that ended booked a meeting; ' + pct(totals.called_through || 0, ended) + ' were called through with no one reached.' : 'No rounds yet.';
     return card('Started vs. finished, and how rounds end', says, 'Per week, by contact. Dark bar: rounds started. Colored bar: rounds that ended, split by how. A round is one contact\'s 4-call cadence. Rounds Meez stopped because another contact on the account connected aren\'t counted as ended.',
       legend([['Started', V('--ink')]].concat(OUT.map(function (o) { return [o[1], V(o[2]), n(totals[o[0]] || 0)]; })))
-      + (weeks.length ? '<p class="sub" style="margin:10px 0 8px"><b>Count</b> per week</p><div class="vchart">' + cols + '</div><div class="xax">' + weeks.map(function (w) { return '<span>' + wk(w) + '</span>'; }).join('') + '</div>' + rateChart : '<div class="empty">No data yet.</div>'));
+      + (weeks.length ? '<div class="vchart">' + cols + '</div><div class="xax">' + weeks.map(function (w) { return '<span>' + wk(w) + '</span>'; }).join('') + '</div>' : '<div class="empty">No data yet.</div>'));
   }
   function hist(title, h, keys, labels, plan, color, saysFn, def) {
     var max = 1; keys.forEach(function (k) { max = Math.max(max, g(h, k)); });
