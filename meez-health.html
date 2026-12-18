@@ -269,24 +269,26 @@
       + '</div>';
   }
   function meetings(d) {
-    var body = '', all = 0, by = {};
-    ['Mobile', 'Restaurant'].forEach(function (ch) { for (var i = 1; i <= 5; i++) { var s = (d.steps || {})[ch + '|' + i] || {}; all += s.meet || 0; by[i] = (by[i] || 0) + (s.meet || 0); } });
-    // Rate first: meetings per 100 dials shows the drop-off call by call; the counts sit under each bar.
+    var st = d.steps || {}, S = function (ch, k) { return st[ch + '|' + k] || {}; };
+    // Cadence calls 1-4, then callbacks as their own bars: DM callbacks on both lines, gatekeeper callbacks on restaurant lines only.
+    var COLS = { Mobile: [[1, '1st call'], [2, '2nd'], [3, '3rd'], [4, '4th'], ['dmcb', 'DM callback']],
+      Restaurant: [[1, '1st call'], [2, '2nd'], [3, '3rd'], [4, '4th'], ['dmcb', 'DM callback'], ['gkcb', 'GK said call back']] };
+    var NAME = { Mobile: 'mobiles', Restaurant: 'restaurant lines' };
     var rate = function (s) { return s.dials ? 100 * (s.meet || 0) / s.dials : 0; };
-    var max = 0.1; Object.keys(d.steps || {}).forEach(function (k) { if ((d.steps[k].dials || 0) >= 20) max = Math.max(max, rate(d.steps[k])); });
-    var labs = ['1st call', '2nd', '3rd', '4th', '5+ / callbacks'];
+    var all = 0, cad12 = 0, cb = 0; Object.keys(st).forEach(function (k) { var m = st[k].meet || 0, t = k.split('|')[1]; all += m; if (t === '1' || t === '2') cad12 += m; if (t === 'dmcb' || t === 'gkcb') cb += m; });
+    var max = 0.1; Object.keys(st).forEach(function (k) { if ((st[k].dials || 0) >= 20) max = Math.max(max, rate(st[k])); });
     var charts = ['Mobile', 'Restaurant'].map(function (ch) {
-      var cols = [1, 2, 3, 4, 5].map(function (i) { var s = (d.steps || {})[ch + '|' + i] || {}, r = rate(s);
-        return '<div class="vcol">' + vstack([{ n: Math.min(r, max), color: V('--o-meeting'), tip: labs[i - 1] + ' on ' + (ch === 'Mobile' ? 'mobiles' : 'restaurant lines') + '\nMeetings per 100 dials: ' + per100(s.meet || 0, s.dials || 0) + '\nMeetings: ' + n(s.meet) + '\nDials: ' + n(s.dials) + '\nConversations: ' + n(s.conv) + '\nDM conversations: ' + n(s.dm) }], max, s.dials ? r.toFixed(1) : '') + '</div>'; }).join('');
+      var cols = COLS[ch].map(function (c) { var s = S(ch, c[0]), r = rate(s), isCb = typeof c[0] === 'string';
+        return '<div class="vcol">' + vstack([{ n: Math.min(r, max), color: V(isCb ? '--o-callback' : '--o-meeting'), tip: c[1] + ' on ' + NAME[ch] + '\nMeetings per 100 dials: ' + per100(s.meet || 0, s.dials || 0) + '\nMeetings: ' + n(s.meet) + '\nDials: ' + n(s.dials) + '\nConversations: ' + n(s.conv) + '\nDM conversations: ' + n(s.dm) }], max, s.dials ? r.toFixed(1) : '') + '</div>'; }).join('');
       return '<div><p class="sub" style="margin:0 0 8px"><b>' + (ch === 'Mobile' ? '📱 Mobiles' : '☎️ Restaurant lines') + '</b>, meetings per 100 dials</p><div class="vchart">' + cols + '</div><div class="xax">'
-        + labs.map(function (x, k) { var s = (d.steps || {})[ch + '|' + (k + 1)] || {}; return '<span><b style="color:var(--ink);font-weight:600">' + x + '</b><br>' + n(s.meet) + ' of ' + n(s.dials) + ' dials</span>'; }).join('') + '</div></div>';
+        + COLS[ch].map(function (c) { var s = S(ch, c[0]); return '<span><b style="color:var(--ink);font-weight:600">' + c[1] + '</b><br>' + n(s.meet) + ' of ' + n(s.dials) + ' dials</span>'; }).join('') + '</div></div>';
     }).join('');
-    var rows = ''; ['Mobile', 'Restaurant'].forEach(function (ch) { [1, 2, 3, 4, 5].forEach(function (i) { var s = (d.steps || {})[ch + '|' + i] || {};
-      rows += '<tr><td>' + (ch === 'Mobile' ? 'Mobile' : 'Restaurant line') + ', ' + labs[i - 1] + '</td><td>' + n(s.dials) + '</td><td>' + n(s.conv) + '</td><td>' + n(s.dm) + '</td><td>' + n(s.meet) + '</td><td>' + per100(s.dm || 0, s.dials || 0) + '</td><td>' + per100(s.meet || 0, s.dials || 0) + '</td></tr>'; }); });
-    var S = function (ch, i) { return (d.steps || {})[ch + '|' + i] || {}; };
-    var c2 = by[1] + by[2], says = all ? 'Per 100 dials, mobiles book ' + per100(S('Mobile', 1).meet || 0, S('Mobile', 1).dials || 0) + ' meetings on the 1st call and ' + per100(S('Mobile', 4).meet || 0, S('Mobile', 4).dials || 0) + ' on the 4th; restaurant lines book '
-      + per100(S('Restaurant', 1).meet || 0, S('Restaurant', 1).dials || 0) + ' on the 1st and ' + per100(S('Restaurant', 4).meet || 0, S('Restaurant', 4).dials || 0) + ' on the 4th. ' + pct(c2, all) + ' of all meetings are booked by the 2nd call.' : 'No meetings booked in this period.';
-    return card('Where meetings get booked', says, 'Bar height is meetings booked per 100 dials on that call of the round, so you can see whether later calls still pay off; the count and dials are under each bar. Call number is the nth day the contact was called since its round started. 5+ is mostly callbacks after a DM conversation.',
+    var rows = ''; ['Mobile', 'Restaurant'].forEach(function (ch) { COLS[ch].concat([['x', 'extra calls (5th or later, no callback)']]).forEach(function (c) { var s = S(ch, c[0]); if (c[0] === 'x' && !s.dials) return;
+      rows += '<tr><td>' + (ch === 'Mobile' ? 'Mobile' : 'Restaurant line') + ', ' + c[1] + '</td><td>' + n(s.dials) + '</td><td>' + n(s.conv) + '</td><td>' + n(s.dm) + '</td><td>' + n(s.meet) + '</td><td>' + per100(s.dm || 0, s.dials || 0) + '</td><td>' + per100(s.meet || 0, s.dials || 0) + '</td></tr>'; }); });
+    var p = function (ch, k) { return per100(S(ch, k).meet || 0, S(ch, k).dials || 0); };
+    var says = all ? 'Per 100 dials, mobiles book ' + p('Mobile', 1) + ' meetings on the 1st call, ' + p('Mobile', 4) + ' on the 4th and ' + p('Mobile', 'dmcb') + ' on DM callbacks. Restaurant lines book ' + p('Restaurant', 1) + ' on the 1st, ' + p('Restaurant', 4) + ' on the 4th, '
+      + p('Restaurant', 'dmcb') + ' on DM callbacks and ' + p('Restaurant', 'gkcb') + ' when a gatekeeper said to call back. ' + pct(cad12, all) + ' of all meetings come on the first two cadence calls and ' + pct(cb, all) + ' on callbacks.' : 'No meetings booked in this period.';
+    return card('Where meetings get booked', says, 'Bar height is meetings booked per 100 dials, with the count and dials under each bar. Green bars are cadence calls: the nth day the contact was called since its round started. Purple bars are callbacks: every call on a contact after a "DM Callback / Send Info" call, or after a "GK Got Callback Time" call on a restaurant line.',
       '<div class="two" style="margin-bottom:14px">' + charts + '</div><div class="scroll"><table class="t"><thead><tr><th>Call</th><th>Dials</th><th>Conversations</th><th>DM conversations</th><th>Meetings</th><th>DM per 100 dials</th><th>Meetings per 100 dials</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
   }
   function removals(d) {
