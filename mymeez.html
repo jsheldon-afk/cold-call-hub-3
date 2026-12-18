@@ -43,6 +43,10 @@
   .cells i { height: 20px; border-radius: 1.5px; background: var(--track); min-width: 0; }
   .cells i.d { background: var(--done); }
   .cells i.l { background: var(--late-lt); box-shadow: inset 0 -3px 0 var(--late); }
+  .cells i.cr { background: #E8A99C; }
+  .cells i.co { background: var(--late); }
+  .lane .cb-up { grid-column: 2 / -1; color: var(--muted); font-size: 13px; margin-top: -4px; }
+  .lane .cb-up b { color: var(--cb); }
   .legend { display:flex; flex-wrap:wrap; gap: 6px 16px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
   .legend i { display:inline-block; width:8px; height:12px; border-radius:1.5px; margin-right:6px; vertical-align:-1px; background: var(--track); }
   .legend i.d { background: var(--done); } .legend i.l { background: var(--late-lt); box-shadow: inset 0 -3px 0 var(--late); }
@@ -526,6 +530,17 @@
         + '</span><span class="ct num">' + d + '<span> / ' + cs.length + '</span></span></div>';
     };
 
+    // Callbacks: due today or overdue (Nooks reminder date passed with no call since). Green once called today,
+    // light red if due today and not called yet, red if overdue.
+    var cbs = rows.filter(function (c) { return c.k === 'cb_today' || c.k === 'cb_done' || c.k === 'cb_miss'; });
+    var cbRank = function (c) { return c.k === 'cb_done' ? 0 : c.k === 'cb_miss' ? 1 : 2; };
+    cbs.sort(function (a, b) { return cbRank(a) - cbRank(b); });
+    var cbUpN = rows.filter(function (c) { return c.k === 'cb_up'; }).length, cbOver = cbs.filter(function (c) { return c.k === 'cb_miss'; }).length;
+    var cbDone = cbs.filter(function (c) { return c.k === 'cb_done'; }).length;
+    var cbLane = (cbs.length || cbUpN) ? '<div class="lane"><span class="nm">📅 Callbacks</span><span class="cells" style="grid-template-columns:repeat(' + Math.max(1, Math.min(70, cbs.length)) + ',minmax(0,1fr))" role="img" aria-label="' + cbDone + ' of ' + cbs.length + ' callbacks called">'
+      + cbs.map(function (c) { return '<i class="' + (c.k === 'cb_done' ? 'd' : c.k === 'cb_miss' ? 'co' : 'cr') + '" title="' + esc(c.contact) + ' at ' + esc(c.account) + (c.k === 'cb_miss' ? ': due ' + esc(label(c.next_date)) : '') + '"></i>'; }).join('')
+      + '</span><span class="ct num">' + cbDone + '<span> / ' + cbs.length + '</span></span>'
+      + '<span class="cb-up">' + (cbOver ? '<b style="color:var(--late)">' + cbOver + ' overdue</b>, ' : '') + '<b>' + cbUpN + '</b> more coming up</span></div>' : '';
     var nowH = new Date().getHours(), h = hourSel == null ? Math.min(Math.max(nowH, HOURS[0]), HOURS[HOURS.length - 1]) : hourSel;
     var at = function (hr) { var t = hr === nowH ? Math.max(Date.now(), hourAt(hr)) : hourAt(hr); return list.filter(function (c) { return callableAt(c, t); }); };
     var byHour = HOURS.map(function (x) { var cs = at(x), m = cs.filter(function (c) { return c.channel !== 'Restaurant'; }).length; return { h: x, n: cs.length, m: m, r: cs.length - m, cs: cs }; });
@@ -546,9 +561,10 @@
       + '<h2>Today\'s list</h2>'
       + '<div class="led-top"><span class="led-big">' + left + '</span><span class="what">contacts left to call</span>'
       + '<span class="sub">' + called + ' of ' + list.length + ' called so far' + (late ? ', <b>' + late + ' overdue</b> from earlier days' : '') + '</span></div>'
-      + lane(mob, '📱 Mobiles') + lane(rest, '☎️ Restaurant lines')
+      + lane(mob, '📱 Mobiles') + lane(rest, '☎️ Restaurant lines') + cbLane
       + '<div class="acc-line"><b>' + accDone + '</b> of ' + accN(list) + ' accounts fully worked today</div>'
-      + '<div class="legend"><span><i class="d"></i>Called today</span><span><i class="l"></i>Overdue from an earlier day</span><span><i></i>Due today</span></div>'
+      + '<div class="legend"><span><i class="d"></i>Called today</span><span><i class="l"></i>Overdue from an earlier day</span><span><i></i>Due today</span>'
+      + (cbs.length ? '<span><i style="background:#E8A99C"></i>Callback due today, not called</span><span><i style="background:var(--late)"></i>Callback overdue</span>' : '') + '</div>'
       + '</section>'
       + '<section aria-label="Callable by hour">'
       + '<div class="hr-pick"><label for="mm-hour">Callable at</label><select id="mm-hour">' + opts + '</select><span class="z">' + esc(ZONE) + '</span></div>'
