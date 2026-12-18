@@ -110,6 +110,20 @@
   .t-fin { background: #EBEEF8; color: #3B4A85; }
   .why-line { padding: 0 16px 10px; font-size: 14px; color: var(--late); }
   .why-line.cb { color: var(--cb); }
+  .grp { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-size: 19px; font-weight: 700; margin: 22px 0 2px; display:flex; align-items:baseline; gap: 8px; }
+  .grp span { font-family: 'Barlow', sans-serif; font-size: 13px; font-weight: 600; color: var(--late); background: var(--late-lt); border-radius: 999px; padding: 1px 9px; }
+  .grp.g-none span, .grp.g-msg span { color: var(--muted); background: var(--track); }
+  .grp-w { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+  .tri { padding: 0 16px 10px; font-size: 14px; }
+  .tri p { margin: 0 0 6px; } .tri-w b { color: var(--ink); } .tri-w { color: var(--muted); }
+  .tri .ago { color: var(--muted); } .tri .ago.cold { color: var(--late); font-weight: 600; }
+  .tri-s { color: var(--ink); max-width: 90ch; line-height: 1.45; border-left: 3px solid var(--cb-lt); padding-left: 10px; }
+  .tri-s span { display:inline-block; font-size: 12px; font-weight: 600; color: var(--cb); margin-right: 8px; }
+  .tri-n { color: var(--muted); } .tri-n a { color: var(--mob); font-weight: 600; }
+  .tri-b { display:flex; flex-wrap:wrap; gap: 8px; margin-top: 8px !important; }
+  .tri-b .btn { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); text-decoration: none; }
+  .tri-b .btn:hover { border-color: var(--mob); color: var(--mob); }
+  .tri-b .btn.pri { background: var(--cb); border-color: var(--cb); color: #fff; } .tri-b .btn.pri:hover { color: #fff; filter: brightness(1.1); }
   .why-line.nx { color: var(--orange); }
   table.ct { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--border); }
   table.ct td { padding: 9px 16px; vertical-align: top; }
@@ -434,14 +448,14 @@
     if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
     return '';
   }
-  function accHTML(a) {
+  function accHTML(a, lead) {
     var tags = [];
     if (a.cs.some(function (c) { return +c.callable_now === 1 && (c.k === 'due' || c.k === 'behind'); })) tags.push('<span class="tag t-now" title="Restaurant is open (or opens within the hour), so you can call now">Callable now</span>');
     if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
     var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
     var stc = a.has('behind') || a.has('cb_miss') || a.has('cb_none') ? 's-late' : a.has('due') ? 's-due' : a.has('cb_today') || a.has('cb_up') ? 's-cb' : a.has('done') || a.has('cb_done') ? 's-done' : '';
     var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
-      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('') + '<button type="button" class="hbtn" data-acc="' + esc(a.id) + '">History</button></span></div>' + whyLine(a) + '<table class="ct">';
+      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('') + '<button type="button" class="hbtn" data-acc="' + esc(a.id) + '">History</button></span></div>' + (lead == null ? whyLine(a) : lead) + '<table class="ct">';
     a.cs.forEach(function (c) {
       var tel = telHref(c.phone), hist = c.hist || [];
       h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>'
@@ -626,7 +640,7 @@
 
     var S = {
       tocall: section('tocall', 'Left to call today', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
-      missed: section('missed', 'Missed callbacks and no reminder', 'You reached the owner. Call them back, and set a Nooks reminder for any time you agree.', cbMiss, byCb),
+      missed: missedSection(cbMiss),
       callbacks: section('callbacks', 'Callbacks today', '', cbToday, byGmv),
       upcoming: section('upcoming', 'Next up', 'What goes on your list next. First, accounts already due that didn\'t fit on today\'s list, oldest first: Meez adds them as soon as there\'s room. Then calls and callbacks coming up in the next 5 workdays, by date.', held.slice().sort(byHeld).concat(up.concat(cbUp).sort(byNext)), function () { return 0; }),
       all: section('all', 'Everything in cadence', 'Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
@@ -766,6 +780,131 @@
     return o ? ((+o.bad_mobile ? '' : o.mobile) || o.phone) : '';
   }
 
+  // ---------- Missed callbacks, sorted by what happened on the last conversation ----------
+  var BADC = /Bad Contact|Wrong Number|No Longer at Restaurant|Business Closed/i;
+  function lastConvo(ev) {   // the last real conversation: not a wrong number; the newest one wins
+    var cs = ev.filter(isConvo);
+    return cs.filter(function (e) { return !BADC.test(e.title); })[0] || null;
+  }
+  var WDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  var T_CUE = /call(?:ing|ed)?\s*(?:them |him |her |us |me )?back|callback|call again|follow(?:ed)?[- ]?up|try(?:ing)? (?:again|back|calling|reaching)|reach(?:able)?\b|available|expected to be in|will be in|would be in|be in (?:on|at|after)|best time|good time|typically|usually/i;
+  var T_DAY = /\b(today|tomorrow|next day|following day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week)\b/i;
+  var T_HOUR = /\b(at|after|around|about|by|until|before|between|from)\s+(?:around |about )?(\d{1,2})(?::(\d{2}))?(?:\s*(?:or|to|and|-|–)\s*\d{1,2}(?::\d{2})?)?\s*(a\.?m\.?|p\.?m\.?)?(?![\d,%])/i;
+  var T_HOUR2 = /\b()(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?![a-z])/i;
+  // A callback time the notes mention: { day, h, m, text }. Rules only, so it's a suggestion for the rep to check.
+  function cbTime(e) {
+    var base = eDay(e), lines = bullets(e.note).concat(bullets(e.summary));
+    for (var i = 0; i < lines.length; i++) {
+      var L = lines[i]; if (!T_CUE.test(L)) continue;
+      var d = L.match(T_DAY), hm = L.match(T_HOUR) || L.match(T_HOUR2), h = null, m = 0;
+      if (hm) {
+        h = +hm[2]; m = +(hm[3] || 0); if (h < 1 || h > 12) hm = null;
+        else { var ap = (hm[4] || '').toLowerCase().replace(/\./g, ''); if (!ap) ap = (h >= 8 && h <= 11) ? 'am' : 'pm'; if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+          if (/until|before/i.test(hm[1] || '')) h -= 1; }
+      }
+      if (!hm) { h = /\bmorning\b/i.test(L) ? 10 : /\bafternoon\b/i.test(L) ? 14 : /\bevening\b/i.test(L) ? 17 : null; m = 0; }
+      if (!d && h == null) continue;
+      var day = base, w = d ? d[1].toLowerCase() : '';
+      if (w === 'tomorrow' || w === 'next day' || w === 'following day') day = addDays(base, 1);
+      else if (w === 'next week') { day = addDays(base, 1); while (pd(day).getUTCDay() !== 1) day = addDays(day, 1); }
+      else if (WDAYS.indexOf(w) >= 0) { day = addDays(base, 1); while (pd(day).getUTCDay() !== WDAYS.indexOf(w)) day = addDays(day, 1); }
+      return { day: day, h: h == null ? 10 : h, m: m, text: L, exact: h != null };
+    }
+    return null;
+  }
+  function addDays(a, k) { var d = pd(a); d.setUTCDate(d.getUTCDate() + k); return iso(d); }
+  function isWorkday(day) { var w = pd(day).getUTCDay(); return w !== 0 && w !== 6 && !HOLIDAYS[day]; }
+  // When to put it on the calendar: the time they said if it's still ahead, else that time today, else the next workday.
+  function slotFor(t) {
+    var mk = function (day, h, m) { var p = day.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], h, m, 0, 0); };
+    var now = new Date(), today = iso2(now), h = t ? t.h : 10, m = t ? t.m : 0, dt;
+    if (t && (dt = mk(t.day, h, m)) > now) return dt;
+    if (t && isWorkday(today) && (dt = mk(today, h, m)) > now) return dt;
+    if (!t && isWorkday(today) && now.getHours() < 16) { dt = new Date(now.getTime() + 36e5); dt.setMinutes(0, 0, 0); return dt; }
+    return mk(addWorkdays(today, 1), h, m);
+  }
+  function iso2(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function calLink(a, c, dt, said) {
+    var f = function (d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + 'T' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2) + '00'; };
+    var end = new Date(dt.getTime() + 15 * 6e4), who2 = c ? cname(c.contact, c.channel) : '';
+    var details = [who2 && c.phone ? who2 + ': ' + c.phone : (c && c.phone) || '', said ? 'From the last call: ' + said : '', sfLink('Account', a.id)].filter(Boolean).join('\n');
+    var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Call back ' + (a.name || 'restaurant') + (who2 && who2 !== 'the restaurant line' ? ' (' + who2 + ')' : ''))
+      + '&dates=' + f(dt) + '/' + f(end) + '&details=' + encodeURIComponent(details) + (tz ? '&ctz=' + encodeURIComponent(tz) : '');
+  }
+  var GROUPS = [
+    ['time', 'They gave you a time', 'The notes or the reminder name a day or time, and it has passed. Call these first.'],
+    ['dm', 'You reached the decision maker', 'A real conversation with the owner or manager, and no callback since.'],
+    ['refer', 'You got a name, email or referral', 'They pointed you to someone else. The next call is to that person.'],
+    ['msg', 'You left a message with staff', 'No decision maker yet. Try again at a different time of day.'],
+    ['none', 'No notes on file', 'No conversation in the last 90 days of history. Check the account before calling.']
+  ];
+  var REFER = /not the (?:right|best|correct|appropriate) (?:person|contact)|isn'?t the owner|not the owner|referred|redirected|directed [a-z ]{0,30} to\b|(?:should|could|can) (?:speak|talk|reach out|contact|email)|(?:speak|talk) (?:with|to) the|is the (?:appropriate|right|best) (?:contact|person)|best contact|handles? (?:partnership|marketing|these|those|that)|provided (?:the |an? |their |his |her )?[a-z' ]{0,30}email|email address/i;
+  function triage(a, ev, loaded) {
+    var c = a.cs.filter(function (x) { return x.k === 'cb_miss'; })[0] || a.cs.filter(function (x) { return x.k === 'cb_none'; })[0];
+    var repFirst = String(a.rep || '').split(' ')[0].toLowerCase();
+    var theirs = function (x) { return x.toLowerCase().indexOf(repFirst + ' provided') !== 0 && x.toLowerCase().indexOf(repFirst + ' shared') !== 0; };   // not the rep giving her own details
+    var e = lastConvo(ev), t = e ? cbTime(e) : null, B = e ? bullets(e.summary).filter(theirs) : [], text = e ? (e.note + '\n' + B.join('\n')) : '';
+    var g = !e ? 'none' : (t || /GK Got Callback Time/i.test(e.title)) ? 'time'
+      : (/Got DM (?:Email|Mobile)/i.test(e.title) || REFER.test(text)) ? 'refer'
+      : (/\bDM\b/.test(e.title) && !/\bGK\b/.test(e.title)) ? 'dm' : 'msg';
+    var said = t ? t.text : (B.filter(function (x) { return REFER.test(x); })[0] || B.filter(function (x, i) { return i > 0 && /call(?:ing)? back|callback|available|email|contact|manager|owner|suggest|request|interest|follow/i.test(x); })[0] || B[1] || B[0] || '');
+    // someone the notes name who is already a contact on this account
+    var named = null;
+    if (e) {
+      var accWords = ' ' + String(a.name || '').toLowerCase().replace(/[^a-z ]/g, ' ') + ' ';
+      a.cs.concat(a.other).some(function (o) {
+        var fn = String(o.contact || '').split(' ')[0]; if (fn.length < 3 || /\bteam\b|^the$/i.test(o.contact) || fn.toLowerCase() === repFirst || o.contact_id === e.contact_id || / -+$/.test(o.contact) || accWords.indexOf(' ' + fn.toLowerCase() + ' ') >= 0) return false;
+        if (new RegExp('\\b' + fn.replace(/[^A-Za-z]/g, '') + '\\b', 'i').test(text) && fn.replace(/[^A-Za-z]/g, '').length >= 3) { named = o; return true; }
+        return false;
+      });
+    }
+    var mailed = e && ev.some(function (x) { return x.kind === 'email' && eTime(x) && eTime(e) && eTime(x) > eTime(e); });
+    var wantsMail = e && /\bemail|send (?:over |them |him |her |me |us )?(?:the |some |more )?info/i.test(text);
+    return { g: g, c: c, e: e, t: t, said: said, named: named, noMail: !!(wantsMail && !mailed), day: e ? eDay(e) : '', loaded: loaded };
+  }
+  function triageLead(a, T) {
+    var c = T.c, e = T.e, h = '<div class="tri">';
+    if (!T.loaded) h += '<p class="tri-w">Loading the last conversation…</p>';
+    else if (!e) h += '<p class="tri-w">' + (c && c.k === 'cb_miss' ? 'Callback was set for ' + esc(shortDay(c.next_date)) + ', ' + c.late + ' workday' + (c.late === 1 ? '' : 's') + ' ago. ' : 'No callback date set. ') + 'No conversation notes in the last 90 days.</p>';
+    else {
+      var ago = workdaysBetween(T.day, TODAY);
+      h += '<p class="tri-w"><b>' + esc(e.title.replace(/^PR\s*[–-]\s*/, '')) + '</b>' + (e.contact ? ' with ' + esc(cname(e.contact)) : '') + ' · ' + esc(label(T.day))
+        + (ago >= 2 ? ' · <span class="ago' + (ago >= 20 ? ' cold' : '') + '">' + ago + ' workdays ago</span>' : '')
+        + (c && c.k === 'cb_miss' ? ' · reminder was ' + esc(shortDay(c.next_date)) : ' · no reminder set')
+        + (T.noMail ? ' <span class="tag t-miss">No email logged since</span>' : '') + '</p>';
+      if (e.note) h += '<p class="tri-s"><span>Rep note</span>' + esc(e.note) + '</p>';
+      if (T.said) h += '<p class="tri-s">' + esc(T.said) + '</p>';
+      if (T.named) { var np = (+T.named.bad_mobile ? '' : T.named.mobile) || T.named.phone || '';
+        h += '<p class="tri-n">On file: <a target="_blank" rel="noopener" href="' + sfLink('Contact', T.named.contact_id) + '">' + esc(T.named.contact) + '</a>' + (T.named.title ? ', ' + esc(T.named.title) : '')
+          + (np ? ' · <a href="' + esc(telHref(np)) + '">' + esc(np) + '</a>' : '') + (T.named.status ? '' : ' · not in cadence') + '</p>'; }
+    }
+    if (T.loaded) {
+      var dt = slotFor(T.t), when = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      h += '<p class="tri-b"><a class="btn pri" target="_blank" rel="noopener" href="' + esc(calLink(a, c, dt, T.said)) + '" title="' + (T.t ? 'Suggested from the notes. Check the time and the restaurant\'s time zone before saving.' : 'No time in the notes, so this is the next open slot. Change it before saving.') + '">📅 Add to calendar: ' + esc(when) + (T.t ? '' : ' (no time in notes)') + '</a>'
+        + (c && telHref(c.phone) ? '<a class="btn" href="' + esc(telHref(c.phone)) + '">Call ' + esc(c.phone) + '</a>' : '')
+        + '<a class="btn" target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">Open in Salesforce</a></p>';
+    }
+    return h + '</div>';
+  }
+  function missedSection(accs) {
+    var h = '<section class="sec" id="s-missed"><h2>Missed callbacks and no reminder <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>'
+      + '<p class="why">Grouped by what happened on the last conversation, most urgent group first. In each group the newest conversations are on top, then the highest predicted revenue.</p>';
+    if (!accs.length) return h + '<div class="empty">Nothing here right now.</div></section>';
+    // The whole-team view only loads every rep's history when this tab is opened.
+    if (sel === '*' && focus !== 'missed') return section('missed', 'Missed callbacks and no reminder', 'Open the Missed tab to see these grouped by what happened on the last call.', accs, byCb);
+    var need = {}; accs.forEach(function (a) { if (a.email && !HIST[a.email]) need[a.email] = 1; });
+    Object.keys(need).forEach(function (em) { if (!HLOAD[em]) loadHist(em).then(function () { render(); }); });
+    var by = {}; accs.forEach(function (a) { var H = HIST[a.email], ok = !!H; var T = triage(a, ok && !H.__error ? (H[a.id] || []) : [], ok); a._T = T; (by[T.g] = by[T.g] || []).push(a); });
+    GROUPS.forEach(function (G) {
+      var L = (by[G[0]] || []).sort(function (a, b) { return (a._T.day > b._T.day ? -1 : a._T.day < b._T.day ? 1 : 0) || b.gmv - a.gmv; }); if (!L.length) return;
+      var key = 'missed_' + G[0], n = shown[key] || 6;
+      h += '<h3 class="grp g-' + G[0] + '">' + G[1] + ' <span>' + L.length + '</span></h3><p class="grp-w">' + G[2] + '</p>' + L.slice(0, n).map(function (a) { return accHTML(a, triageLead(a, a._T)); }).join('');
+      if (L.length > n) h += '<button class="more" data-more="' + key + '">Show ' + Math.min(SHOW, L.length - n) + ' more of ' + (L.length - n) + '</button>';
+    });
+    return h + '</section>';
+  }
+
   function evHTML(e, a) {
     var k = KIND[e.kind] || KIND.task, cls = 'ev k-' + e.kind + (isTheirs(e) ? ' theirs' : '') + (e.open ? ' open' : '');
     var title = e.kind === 'call' ? esc(e.title.replace(/^PR\s*[–-]\s*/, '')) : esc(e.title);
@@ -818,7 +957,7 @@
   function drawerHTML(a, ev, state) {
     var na = nextAction(a, ev), bp = bestPerson(a, ev);
     // What we know leads with the last real conversation: a decision maker first, and never a wrong-number call.
-    var convos = ev.filter(isConvo), BADC = /Bad Contact|Wrong Number|No Longer at Restaurant|Business Closed/i;
+    var convos = ev.filter(isConvo);
     var convo = convos.filter(function (e) { return /\bDM\b/.test(e.title) && !/\bGK\b/.test(e.title) && !BADC.test(e.title); })[0]
       || convos.filter(function (e) { return !BADC.test(e.title); })[0] || convos[0];
     var since = convo && convos[0] !== convo ? convos[0] : null;
