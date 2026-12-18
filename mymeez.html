@@ -106,6 +106,7 @@
   .t-fin { background: #EBEEF8; color: #3B4A85; }
   .why-line { padding: 0 16px 10px; font-size: 14px; color: var(--late); }
   .why-line.cb { color: var(--cb); }
+  .why-line.nx { color: var(--orange); }
   table.ct { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--border); }
   table.ct td { padding: 9px 16px; vertical-align: top; }
   /* same column positions on every account card */
@@ -285,7 +286,7 @@
   <div class="help">
     <p><b>Left to call</b> is everything on your Nooks list today: calls due today plus calls from earlier days you haven't made yet (red, oldest first). It's the same list as the bars at the top.</p>
     <p><b>Callbacks</b> are owners you reached, on the date of your Nooks reminder. <b>Missed</b> means the date passed with no call logged; <b>no reminder</b> means you reached the owner but never set one.</p>
-    <p><b>Next list Meez builds</b>: due, but not on today's list because it was full or the restaurant is closed. Meez handles it; nothing for you to do. <b>Waiting for a list slot</b>: the same for 2+ workdays.</p>
+    <p><b>Next up</b>: due, but today's list was already full (or the restaurant is closed). Meez adds these back to your list as soon as there's room, oldest first, so clearing overdue calls is what makes room. Nothing to do on them until they're on your list.</p>
     <p>Dots show the cadence step: filled is done, open is to go, out of 4. <b>Not in cadence</b> rows are numbers Meez has never called, like an owner's mobile; <b>Cadence done</b> rows already went through Meez. Gatekeepers aren't listed.</p>
     <p><b>History</b> (click a restaurant's name) shows everything on the account from the last 90 days: calls with your notes and the Nooks AI summary, emails, replies, texts, notes and demos, plus what to do next and who to ask for. Quiet calls (no answer, voicemail) fold into one line. It refreshes every 30 minutes.</p>
     <p>Something look wrong? Ask in <b>#meez-help-me</b> in Slack.</p>
@@ -397,9 +398,7 @@
       case 'waiting': return '<span class="tag t-done">Called ' + esc(label(c.last_call)) + '</span>';
       case 'up': return '<span class="tag t-up">' + esc(label(c.next_date)) + '</span>';
       case 'unsched': return '<span class="tag t-up">Not scheduled</span>';
-      case 'held': return c.wait >= 2
-        ? '<span class="tag t-over" title="Due, but Meez hasn\'t had room for it on your list. Ask in #meez-help-me if it matters.">Waiting for a list slot · ' + c.wait + ' workdays</span>'
-        : '<span class="tag t-up" title="Due, but not on today\'s list. Meez puts it back on a list when there\'s room or the restaurant is open.">Next list Meez builds</span>';
+      case 'held': return '<span class="tag t-up" title="Due, but today\'s list was full (or the restaurant was closed). Meez adds it to your list when there\'s room, oldest first.">Next up</span>';
       case 'cb_today': return '<span class="tag t-cb">Callback today</span>';
       case 'cb_done': return '<span class="tag t-done">Called back today</span>';
       case 'cb_miss': return '<span class="tag t-miss">Missed callback · ' + esc(label(c.next_date)) + '</span>';
@@ -423,9 +422,8 @@
       return '<div class="why-line">Call ' + (Math.min(MAX_STEPS, (+b.attempt || 0) + 1)) + ' of ' + MAX_STEPS + ' was due ' + esc(shortDay(b.next_date))
         + ', ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue, ' + (since ? since + ' call' + (since === 1 ? '' : 's') + ' logged since' : 'no call since') + '</div>';
     }
-    var w = a.cs.filter(function (c) { return c.k === 'held' && c.wait >= 2; })[0];
-    if (w && !a.cs.some(function (c) { return c.k === 'due' || c.k === 'done'; })) return '<div class="why-line">Due since ' + esc(shortDay(w.next_date)) + ', but Meez hasn\'t had room for it on your list for ' + w.wait + ' workdays'
-      + (a.other.some(function (o) { return o.mobile && o.role === 'Decisionmaker' && !(+o.bad_mobile) && !(+o.do_not_call); }) ? ' · the owner\'s mobile below isn\'t in cadence' : '') + '</div>';
+    var w = a.cs.filter(function (c) { return c.k === 'held'; })[0];
+    if (w && !a.cs.some(function (c) { return c.k === 'due' || c.k === 'done'; })) return '<div class="why-line nx">Next up: due since ' + esc(shortDay(w.next_date)) + '. Meez adds it to your list as soon as there\'s room</div>';
     var m = a.cs.filter(function (c) { return c.k === 'cb_miss'; })[0];
     if (m) return '<div class="why-line cb">Callback was set for ' + esc(shortDay(m.next_date)) + ', ' + m.late + ' workday' + (m.late === 1 ? '' : 's') + ' ago, no call logged since</div>';
     if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
@@ -591,7 +589,11 @@
     var cbMiss = A(function (a) { return a.has('cb_miss') || a.has('cb_none'); });
     var cbUp = A(function (a) { return a.has('cb_up') && !a.has('cb_today') && !a.has('cb_miss'); });
     var horizon = addWorkdays(TODAY, 5);
-    var up = A(function (a) { return a.has('up') && a.nextUp && a.nextUp <= horizon && !a.has('due') && !a.has('behind'); });
+    var up = A(function (a) { return a.has('up') && a.nextUp && a.nextUp <= horizon && !a.has('due') && !a.has('behind') && !a.has('held'); });
+    // Next up: due but didn't fit on today's list (oldest first: that's the order Meez adds them back), then what's coming by date
+    var held = A(function (a) { return a.has('held') && !a.has('due') && !a.has('behind'); });
+    var heldDue = function (a) { return a.cs.filter(function (c) { return c.k === 'held'; }).map(function (c) { return c.next_date; }).sort()[0] || ''; };
+    var byHeld = function (a, b) { var x = heldDue(a), y = heldDue(b); return (x < y ? -1 : x > y ? 1 : 0) || b.gmv - a.gmv; };
     var cadence = A(function (a) { return a.cs.some(function (c) { return c.status === 'Active'; }); });
 
     var toCall = A(function (a) { return a.has('due') || a.has('behind'); });
@@ -603,14 +605,14 @@
       + tab('tocall', 'Left to call', toCall.length, lateAcc ? 'late' : '', lateAcc ? lateAcc + ' overdue' : '')
       + tab('callbacks', 'Callbacks today', cbLeft.length, 'cbk')
       + tab('missed', 'Missed or no reminder', cbMiss.length, cbMiss.length ? 'late' : '')
-      + tab('upcoming', 'Coming up', up.length + cbUp.length)
+      + tab('upcoming', 'Next up', held.length + up.length + cbUp.length)
       + tab('all', 'Everything in cadence', cadence.length);
 
     var S = {
       tocall: section('tocall', 'Left to call today', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: section('missed', 'Missed callbacks and no reminder', 'You reached the owner. Call them back, and set a Nooks reminder for any time you agree.', cbMiss, byCb),
       callbacks: section('callbacks', 'Callbacks today', '', cbToday, byGmv),
-      upcoming: section('upcoming', 'Coming up', 'Cadence calls and callbacks in the next 5 workdays. Accounts called today get their next date when Meez runs tomorrow morning.', up.concat(cbUp), byNext),
+      upcoming: section('upcoming', 'Next up', 'What goes on your list next. First, accounts already due that didn\'t fit on today\'s list, oldest first: Meez adds them as soon as there\'s room. Then calls and callbacks coming up in the next 5 workdays, by date.', held.slice().sort(byHeld).concat(up.concat(cbUp).sort(byNext)), function () { return 0; }),
       all: section('all', 'Everything in cadence', 'Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
     };
     var order = focus ? [focus] : ['tocall', 'callbacks', 'missed'];
@@ -729,7 +731,7 @@
     if ((x = f('done').concat(f('cb_done'))).length) return ['done', 'Called today', 'Meez schedules the next call when it runs tomorrow morning.'];
     if ((x = f('cb_up')[0])) return ['cb', 'Call ' + who(x) + ' back ' + esc(label(x.next_date)), 'Callback set in Nooks.'];
     if ((x = f('up').sort(function (p, q) { return p.next_date < q.next_date ? -1 : 1; })[0])) return ['', 'Next call ' + esc(label(x.next_date)), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' to ' + who(x) + '.'];
-    if ((x = f('held')[0])) return ['', 'Waiting for a spot on your list', 'Due since ' + esc(shortDay(x.next_date)) + '. Meez adds it when there\'s room or the restaurant is open.'];
+    if ((x = f('held')[0])) return ['', 'Next up', 'Due since ' + esc(shortDay(x.next_date)) + '. Today\'s list was full, so Meez adds it as soon as there\'s room (oldest first).'];
     return ['', 'Nothing scheduled', 'Meez picks this up on its next run.'];
   }
 
