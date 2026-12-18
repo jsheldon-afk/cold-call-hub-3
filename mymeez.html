@@ -817,7 +817,11 @@
 
   function drawerHTML(a, ev, state) {
     var na = nextAction(a, ev), bp = bestPerson(a, ev);
-    var convo = ev.filter(isConvo)[0];
+    // What we know leads with the last real conversation: a decision maker first, and never a wrong-number call.
+    var convos = ev.filter(isConvo), BADC = /Bad Contact|Wrong Number|No Longer at Restaurant|Business Closed/i;
+    var convo = convos.filter(function (e) { return /\bDM\b/.test(e.title) && !/\bGK\b/.test(e.title) && !BADC.test(e.title); })[0]
+      || convos.filter(function (e) { return !BADC.test(e.title); })[0] || convos[0];
+    var since = convo && convos[0] !== convo ? convos[0] : null;
     var cnt = function (f) { return ev.filter(f).length; };
     var nCalls = cnt(function (e) { return e.kind === 'call'; }), nConv = cnt(isConvo), nMail = cnt(function (e) { return e.kind === 'email'; }),
       nRep = cnt(function (e) { return e.kind === 'reply'; }), nTxt = cnt(function (e) { return e.kind === 'text'; }), nNote = cnt(function (e) { return e.kind === 'note'; });
@@ -842,6 +846,7 @@
       h += '<p class="sm">' + esc(label(eDay(convo))) + ', ' + esc(convo.title.replace(/^PR\s*[–-]\s*/, '')) + (convo.contact ? ' with ' + esc(cname(convo.contact)) : '') + '</p>'
         + (convo.note ? '<p class="rn"><span>Rep note</span>' + esc(convo.note) + '</p>' : '')
         + (b.length ? '<ul class="ai">' + b.slice(0, 3).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (b.length > 3 ? '<p class="sm">' + (b.length - 3) + ' more in the call below.</p>' : '') : '');
+      if (since) h += '<p class="sm"><b>Since then:</b> ' + esc(label(eDay(since))) + ', ' + esc(since.title.replace(/^PR\s*[–-]\s*/, '')) + (since.contact ? ' with ' + esc(cname(since.contact)) : '') + '.</p>';
     } else h += '<p class="sm">No conversation logged yet. Every call so far was a no-answer, voicemail or hang-up.</p>';
     h += '</section></div>';
 
