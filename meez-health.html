@@ -271,17 +271,22 @@
   function meetings(d) {
     var body = '', all = 0, by = {};
     ['Mobile', 'Restaurant'].forEach(function (ch) { for (var i = 1; i <= 5; i++) { var s = (d.steps || {})[ch + '|' + i] || {}; all += s.meet || 0; by[i] = (by[i] || 0) + (s.meet || 0); } });
-    var max = 1; Object.keys(d.steps || {}).forEach(function (k) { max = Math.max(max, d.steps[k].meet || 0); });
+    // Rate first: meetings per 100 dials shows the drop-off call by call; the counts sit under each bar.
+    var rate = function (s) { return s.dials ? 100 * (s.meet || 0) / s.dials : 0; };
+    var max = 0.1; Object.keys(d.steps || {}).forEach(function (k) { if ((d.steps[k].dials || 0) >= 20) max = Math.max(max, rate(d.steps[k])); });
     var labs = ['1st call', '2nd', '3rd', '4th', '5+ / callbacks'];
     var charts = ['Mobile', 'Restaurant'].map(function (ch) {
-      var cols = [1, 2, 3, 4, 5].map(function (i) { var s = (d.steps || {})[ch + '|' + i] || {};
-        return '<div class="vcol">' + vstack([{ n: s.meet || 0, color: V('--o-meeting'), tip: labs[i - 1] + ' on ' + (ch === 'Mobile' ? 'mobiles' : 'restaurant lines') + '\nMeetings: ' + n(s.meet) + '\nDials: ' + n(s.dials) + '\nConversations: ' + n(s.conv) + '\nDM conversations: ' + n(s.dm) + '\nMeetings per 100 dials: ' + per100(s.meet || 0, s.dials || 0) }], max) + '</div>'; }).join('');
-      return '<div><p class="sub" style="margin:0 0 8px"><b>' + (ch === 'Mobile' ? '📱 Mobiles' : '☎️ Restaurant lines') + '</b></p><div class="vchart">' + cols + '</div><div class="xax">' + labs.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div>';
+      var cols = [1, 2, 3, 4, 5].map(function (i) { var s = (d.steps || {})[ch + '|' + i] || {}, r = rate(s);
+        return '<div class="vcol">' + vstack([{ n: Math.min(r, max), color: V('--o-meeting'), tip: labs[i - 1] + ' on ' + (ch === 'Mobile' ? 'mobiles' : 'restaurant lines') + '\nMeetings per 100 dials: ' + per100(s.meet || 0, s.dials || 0) + '\nMeetings: ' + n(s.meet) + '\nDials: ' + n(s.dials) + '\nConversations: ' + n(s.conv) + '\nDM conversations: ' + n(s.dm) }], max, s.dials ? r.toFixed(1) : '') + '</div>'; }).join('');
+      return '<div><p class="sub" style="margin:0 0 8px"><b>' + (ch === 'Mobile' ? '📱 Mobiles' : '☎️ Restaurant lines') + '</b>, meetings per 100 dials</p><div class="vchart">' + cols + '</div><div class="xax">'
+        + labs.map(function (x, k) { var s = (d.steps || {})[ch + '|' + (k + 1)] || {}; return '<span><b style="color:var(--ink);font-weight:600">' + x + '</b><br>' + n(s.meet) + ' of ' + n(s.dials) + ' dials</span>'; }).join('') + '</div></div>';
     }).join('');
     var rows = ''; ['Mobile', 'Restaurant'].forEach(function (ch) { [1, 2, 3, 4, 5].forEach(function (i) { var s = (d.steps || {})[ch + '|' + i] || {};
       rows += '<tr><td>' + (ch === 'Mobile' ? 'Mobile' : 'Restaurant line') + ', ' + labs[i - 1] + '</td><td>' + n(s.dials) + '</td><td>' + n(s.conv) + '</td><td>' + n(s.dm) + '</td><td>' + n(s.meet) + '</td><td>' + per100(s.dm || 0, s.dials || 0) + '</td><td>' + per100(s.meet || 0, s.dials || 0) + '</td></tr>'; }); });
-    var c2 = by[1] + by[2], says = all ? pct(by[1], all) + ' of meetings are booked on the first call and ' + pct(c2, all) + ' by the second. ' + pct(by[4], all) + ' come on the 4th call, and ' + pct(by[5], all) + ' after that (callbacks).' : 'No meetings booked in this period.';
-    return card('Where meetings get booked', says, 'Meetings booked by which call in the round it was (the nth day the contact was called since its round started). 5+ is mostly callbacks after a DM conversation. Hover a bar for dials and conversations.',
+    var S = function (ch, i) { return (d.steps || {})[ch + '|' + i] || {}; };
+    var c2 = by[1] + by[2], says = all ? 'Per 100 dials, mobiles book ' + per100(S('Mobile', 1).meet || 0, S('Mobile', 1).dials || 0) + ' meetings on the 1st call and ' + per100(S('Mobile', 4).meet || 0, S('Mobile', 4).dials || 0) + ' on the 4th; restaurant lines book '
+      + per100(S('Restaurant', 1).meet || 0, S('Restaurant', 1).dials || 0) + ' on the 1st and ' + per100(S('Restaurant', 4).meet || 0, S('Restaurant', 4).dials || 0) + ' on the 4th. ' + pct(c2, all) + ' of all meetings are booked by the 2nd call.' : 'No meetings booked in this period.';
+    return card('Where meetings get booked', says, 'Bar height is meetings booked per 100 dials on that call of the round, so you can see whether later calls still pay off; the count and dials are under each bar. Call number is the nth day the contact was called since its round started. 5+ is mostly callbacks after a DM conversation.',
       '<div class="two" style="margin-bottom:14px">' + charts + '</div><div class="scroll"><table class="t"><thead><tr><th>Call</th><th>Dials</th><th>Conversations</th><th>DM conversations</th><th>Meetings</th><th>DM per 100 dials</th><th>Meetings per 100 dials</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
   }
   function removals(d) {
