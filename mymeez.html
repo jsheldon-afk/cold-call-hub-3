@@ -459,7 +459,8 @@
         + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '') + '</td>'
         + '<td class="ch">' + (isMob ? '📱 Mobile' : '☎️ Phone') + '</td>'
         + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : badMob ? '<s title="Marked Bad Mobile in Salesforce">' + esc(o.mobile) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
-        + '<td class="st">' + (badMob ? '<span class="tag t-miss" title="Bad Mobile is checked on this contact in Salesforce, so Meez won\'t call it. Uncheck it if the number is good.">Bad mobile</span>' : o.status
+        + '<td class="st">' + (badMob ? '<span class="tag t-miss" title="Bad Mobile is checked on this contact in Salesforce, so Meez won\'t call it. Uncheck it if the number is good.">Bad mobile</span>'
+          : inCad[digits(num)] ? '<span class="tag t-fin" title="This number is already being called on another contact on this account, so Meez won\'t call it twice.">Same number as above</span>' : o.status
           ? '<span class="tag t-fin" title="This contact already went through Meez (' + esc(o.status) + '). Info you get from them counts for the account.">' + (o.status === 'Done' ? 'Cadence done' : o.status === 'Opp' ? 'On an opp' : 'Meez: ' + esc(o.status)) + '</span>'
           : '<span class="tag t-up" title="This contact has never been in a Meez cadence. Info you get from them counts for the account.">Not in cadence</span>') + '</td>'
         + '<td class="dt hide-sm">' + esc(o.role === 'Decisionmaker' ? 'Decision maker' : o.role || '') + '</td></tr>';
@@ -834,11 +835,18 @@
       return '<li><span class="d">' + esc(label(e.due)) + '</span>' + esc(e.title) + '</li>'; }).join('') + '</ul></section>';
 
     h += '<section class="dr-ppl"><h3>People</h3><table class="ct">';
-    a.cs.concat(a.other.filter(function (o) { return o.role !== 'Gatekeeper'; })).forEach(function (c) {
+    var dg = function (p) { return String(p || '').replace(/\D/g, '').slice(-10); }, live = {};
+    a.cs.forEach(function (c) { if (dg(c.phone)) live[dg(c.phone)] = c.contact_id; });
+    a.cs.concat(a.other.filter(function (o) {
+      // gatekeepers aren't Meez contacts; a finished duplicate of a number already being called adds nothing
+      return o.role !== 'Gatekeeper' && !(o.status === 'Done' && (live[dg(o.phone)] || live[dg(o.mobile)]));
+    })).forEach(function (c) {
       var num = c.phone || ((+c.bad_mobile ? '' : c.mobile) || ''), tel = telHref(num);
+      if (!c.k && (+c.bad_mobile ? '' : c.mobile) && !(live[dg(c.mobile)])) { num = c.mobile; tel = telHref(num); }   // show a person's own mobile first
+      var same = !c.k && live[dg(num)];
       h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>' + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '') + '</td>'
         + '<td class="ph">' + (+c.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
-        + '<td class="st">' + (c.k ? (c.status === 'Active' ? steps(c) : '') + stateTag(c) : c.status ? '<span class="tag t-fin">' + (c.status === 'Done' ? 'Cadence done' : esc(c.status)) + '</span>' : '<span class="tag t-up">Not in cadence</span>') + '</td></tr>';
+        + '<td class="st">' + (c.k ? (c.status === 'Active' ? steps(c) : '') + stateTag(c) : same ? '<span class="tag t-fin" title="This number is already being called on another contact on this account.">Same number as above</span>' : c.status ? '<span class="tag t-fin">' + (c.status === 'Done' ? 'Cadence done' : esc(c.status)) + '</span>' : '<span class="tag t-up">Not in cadence</span>') + '</td></tr>';
     });
     h += '</table></section>';
 
