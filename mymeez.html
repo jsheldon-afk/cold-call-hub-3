@@ -764,7 +764,10 @@
     if ((x = f('cb_miss')[0])) return ['late', 'Call ' + who(x) + ' back now', 'The callback was set for ' + esc(shortDay(x.next_date)) + ' and nobody has called since. Set a new Nooks reminder for the time you agree.'];
     if ((x = f('cb_none')[0])) return ['late', 'Set a Nooks reminder for ' + who(x), 'You reached them, but there\'s no callback date, so Meez can\'t remind you.'];
     if ((x = f('cb_today')[0])) return ['cb', 'Call ' + who(x) + ' back today', 'This is the callback you set in Nooks.'];
-    if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0])) return ['late', 'Call ' + who(x) + ' now', 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' has been due since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
+    var mob = f('behind').concat(f('due'), f('held')).filter(function (c) { return c.channel === 'Mobile'; })[0];
+    if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0]) && x.channel !== 'Mobile' && mob)
+      return ['late', 'Call ' + who(mob) + ' first', 'Mobiles before the restaurant line. Then the restaurant line: call ' + stepOf(x) + ' of ' + MAX_STEPS + ', due since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
+    if (x) return ['late', 'Call ' + who(x) + ' now', 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' has been due since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
     if ((x = f('due')).length) return ['due', 'Call ' + x.map(who).join(' and ') + ' today', 'Call ' + stepOf(x[0]) + ' of ' + MAX_STEPS + '. Mobile and restaurant line go the same day.'];
     if (demo) return ['cb', 'Demo ' + esc(shortDay(demo.due)), esc(demo.title) + '. Confirm it the day before.'];
     if ((x = f('done').concat(f('cb_done'))).length) return ['done', 'Called today', 'Meez schedules the next call when it runs tomorrow morning.'];
