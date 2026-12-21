@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cold call bingo · Seated Cold Call Hub</title>
+<link rel="stylesheet" href="hub.css">
+<style>
+  main { max-width: 820px; }
+  .crumb { font-size: 13px; margin-bottom: 14px; }
+  .crumb a { text-decoration: none; }
+  .head { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px; }
+  #score { font-size: 22px; font-weight: 800; color: var(--red); white-space: nowrap; }
+  #vw { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: #FCE7A6; border: 1px solid #EACF95; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-weight: 700; }
+  #msg { font-size: 13.5px; font-weight: 600; color: var(--red); margin: 0 0 10px; }
+  [hidden] { display: none !important; }
+  .btn { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .btn:hover { border-color: var(--blue); }
+  .btn.dark { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #F7B500; outline-offset: 2px; }
+  .board { padding: 14px; }
+  .heads, .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .heads div { text-align: center; font-weight: 800; font-size: clamp(22px, 5vw, 32px); color: var(--blue); line-height: 1; }
+  .grid { margin-top: 8px; }
+  .sq { position: relative; aspect-ratio: 1; border: 2px solid var(--border); border-radius: 10px; padding: 6px 5px 18px; display: flex; align-items: center; justify-content: center; text-align: center; font: inherit; font-size: clamp(8.5px, 2.35vw, 14.5px); line-height: 1.12; overflow-wrap: anywhere; font-weight: 600; color: var(--text); background: var(--white); overflow: hidden; hyphens: auto; cursor: pointer; transition: transform .12s; }
+  .sq:active { transform: scale(.96); }
+  .grid.ro .sq { cursor: default; } .grid.ro .sq:active { transform: none; }
+  .sq.dm { background: var(--green-lt); } .sq.gk { background: var(--orange-lt); } .sq.fun { background: var(--purple-lt); }
+  .sq.bk { background: var(--red); color: #fff; border-color: var(--red); font-weight: 800; }
+  .sq.free { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 800; }
+  .sq i { position: absolute; bottom: 3px; left: 0; right: 0; font-style: normal; font-size: 10px; font-weight: 700; opacity: .7; }
+  .sq.on::after { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, rgba(163,50,30,0) 52%, rgba(163,50,30,.85) 54%, rgba(163,50,30,.85) 64%, rgba(163,50,30,0) 66%); }
+  .sq.bk.on::after, .sq.free.on::after { background: radial-gradient(circle, rgba(255,255,255,0) 52%, #fff 54%, #fff 64%, rgba(255,255,255,0) 66%); }
+  .sq.win { box-shadow: 0 0 0 3px #F7B500 inset; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; font-size: 13px; }
+  .key span { display: flex; align-items: center; gap: 6px; }
+  .key b { width: 16px; height: 16px; border-radius: 4px; display: inline-block; border: 1px solid var(--border); }
+  .team { margin-top: 22px; }
+  .team h2 { font-size: 19px; }
+  .look { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .look input { min-height: 40px; width: 190px; max-width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+  #rows { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
+  #rows button { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--white); color: var(--text); text-align: left; font: inherit; font-weight: 700; cursor: pointer; }
+  #rows button:hover { border-color: var(--blue); }
+  #rows button.me { border-color: var(--blue); background: var(--blue-lt); }
+  #rows .rk { width: 1.8em; font-weight: 800; color: var(--blue); }
+  #rows .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rows .ct { font-weight: 500; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  #rows .bg { font-weight: 800; color: var(--red); white-space: nowrap; }
+  @media (max-width: 640px) { main { padding-left: 8px; padding-right: 8px; } .board { padding: 8px 6px; } .heads, .grid { gap: 4px; } .sq { padding: 3px 2px 13px; border-width: 1px; border-radius: 8px; } .sq i { font-size: 8.5px; bottom: 2px; } }
+  @media (prefers-reduced-motion: reduce) { .sq { transition: none; } }
+</style>
+</head>
+<body>
+<div id="hub-gate"><div class="card">
+  <h1>Cold Call Hub</h1>
+  <p>Sign in with your <strong>@seatedapp.io</strong> Google account.</p>
+  <div id="hub-gate-btn"></div>
+  <div id="hub-gate-msg"></div>
+</div></div>
+
+<header class="topbar">
+  <a class="title" href="home.html">Seated · Cold Call Hub</a>
+  <nav aria-label="Hub">
+    <a href="home.html">Home</a>
+    <a href="index.html">Prospect lookup</a>
+    <a href="my-day/">My day</a>
+    <a href="tracker.html">Sales tracker</a>
+    <a href="how-it-works.html">How it works</a>
+    <span class="who" id="hub-who"></span>
+    <button type="button" onclick="hubSignOut()">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <p class="crumb"><a href="home.html">← Home</a></p>
+  <div class="head">
+    <div>
+      <p class="eyebrow">Team game</p>
+      <h1>Cold call bingo</h1>
+      <p class="lede">Your card is dealt from your sign-in, so it's yours alone and the same on every device. Tap a square the moment it happens on a call. Five in a row, column or diagonal is a bingo.</p>
+    </div>
+    <div id="score" aria-live="polite">0 bingos</div>
+  </div>
+
+  <div id="vw" hidden><span id="vwn"></span><button class="btn" id="back" type="button">Back to my card</button></div>
+  <p id="msg" role="status" hidden></p>
+
+  <div class="card board">
+    <div class="heads"><div>B</div><div>I</div><div>N</div><div>G</div><div>O</div></div>
+    <div class="grid" id="g" role="grid" aria-label="Bingo card"></div>
+  </div>
+  <div class="acts" id="acts">
+    <button class="btn" id="share" type="button">Copy link to my card</button>
+    <button class="btn" id="clr" type="button">Clear my marks</button>
+  </div>
+  <div class="key">
+    <span><b style="background:var(--red)"></b>Booked meeting</span>
+    <span><b style="background:var(--green-lt)"></b>Script, decision maker (DM)</span>
+    <span><b style="background:var(--orange-lt)"></b>Script, gatekeeper (GK)</span>
+    <span><b style="background:var(--purple-lt)"></b>Funny</span>
+  </div>
+
+  <section class="card team">
+    <div id="live" hidden>
+      <h2>Team leaderboard</h2>
+      <p class="muted small" id="livenote">See everyone's marks and bingos. Google may ask you to confirm your account once.</p>
+      <button class="btn dark" id="loadlb" type="button">Show the leaderboard</button>
+      <ol id="rows" hidden></ol>
+    </div>
+    <h2>Check a teammate's card</h2>
+    <p class="muted small">Every card comes from that person's sign-in, so anyone can pull it up to check a bingo.</p>
+    <form class="look" id="look">
+      <input id="who" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="first.last" aria-label="Teammate's email name">
+      <span class="muted">@seatedapp.io</span>
+      <button class="btn" type="submit">View card</button>
+    </form>
+  </section>
+</main>
+
+<script>
+(function () {
+  // ---------- Settings ----------
+  // New game: change ROUND. Every card is re-dealt and everyone's marks start over.
+  var ROUND = '2026-12-21';
+  // Web app URL of tools/apps_script/Bingo.gs. Leave '' to run without the live team leaderboard.
+  var BINGO_URL = '';
+  var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
+
+  var S = [
+    ['Booked meeting', 'bk', 'Booked'],
+    ['Slower days of the week like Mondays & Tuesdays', 'dm', 'DM'],
+    ['But we have a bit of a problem', 'dm', 'DM'],
+    ['What is the best email to send', 'dm', 'DM'],
+    ['Your business might be a good fit', 'dm', 'DM'],
+    ['60M diners on our network', 'gk', 'GK'],
+    ['Owner doesn\u2019t want their personal number shared', 'gk', 'GK'],
+    ['A restaurant concierge that sends', 'gk', 'GK'],
+    ['Do you have a pen?', 'gk', 'GK'],
+    ['What is the owner\u2019s name', 'gk', 'GK'],
+    ['Great, and when do they usually come into the business?', 'gk', 'GK'],
+    ['Merry Christmas', 'fun', 'Funny'],
+    ['Empty tables don\u2019t tip', 'fun', 'Funny'],
+    ['Butts in seats', 'fun', 'Funny'],
+    ['Bamboozled', 'fun', 'Funny'],
+    ['Holy Cannoli', 'fun', 'Funny'],
+    ['I\u2019m kind of a big deal', 'fun', 'Funny'],
+    ['Razzle-dazzle', 'fun', 'Funny'],
+    ['Voicemail', 'gk', 'Call'],
+    ['Call me back later', 'dm', 'Call'],
+    ['Just send me an email', 'dm', 'Call']
+  ];
+  var $ = function (i) { return document.getElementById(i); };
+  var g = $('g'), msg = $('msg');
+  var L = [];
+  for (var i = 0; i < 5; i++) { L.push([0, 1, 2, 3, 4].map(function (j) { return i * 5 + j; })); L.push([0, 1, 2, 3, 4].map(function (j) { return j * 5 + i; })); }
+  L.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+  var EMAIL = /^[a-z0-9._+-]+@seatedapp\.io$/;
+  function blank() { var a = []; for (var k = 0; k < 25; k++) a.push(k === 12); return a; }
+  function enc(m) { return m.map(function (x) { return x ? 1 : 0; }).join(''); }
+  function dec(s) { return typeof s === 'string' && /^[01]{25}$/.test(s) ? s.split('').map(function (c, k) { return c === '1' || k === 12; }) : null; }
+  function wins(m) { return L.filter(function (l) { return l.every(function (k) { return m[k]; }); }); }
+  function count(m) { return m.filter(Boolean).length - 1; }
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function say(t) { msg.textContent = t || ''; msg.hidden = !t; }
+  function nice(email) { return email.split('@')[0].split(/[._]/).map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' '); }
+
+  // ---------- The deal: same sign-in + same round = same card, everywhere ----------
+  function rng(seed) {
+    var h = 1779033703 ^ seed.length;
+    for (var k = 0; k < seed.length; k++) { h = Math.imul(h ^ seed.charCodeAt(k), 3432918353); h = h << 13 | h >>> 19; }
+    h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); var a = (h ^= h >>> 16) >>> 0;
+    return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function shuf(a, r) { a = a.slice(); for (var k = a.length - 1; k > 0; k--) { var j = r() * (k + 1) | 0, t = a[k]; a[k] = a[j]; a[j] = t; } return a; }
+  function spread(p) {
+    return p.filter(function (x) { return (x / 5 | 0) === x % 5; }).length < 2 && p.filter(function (x) { return (x / 5 | 0) + x % 5 === 4; }).length < 2;
+  }
+  var deals = {};
+  function deal(email) {
+    if (deals[email]) return deals[email];
+    var r = rng(email + '|' + ROUND), bk;
+    // 4 booked meetings: own row, own column, at most one per bingo diagonal
+    do { var cols = shuf([0, 1, 3, 4], r); bk = [0, 1, 3, 4].map(function (x, k) { return x * 5 + cols[k]; }); } while (!spread(bk));
+    var nb = shuf(S.map(function (_, k) { return k; }).filter(function (k) { return k > 0; }), r), n = 0, o = [];
+    for (var k = 0; k < 25; k++) o.push(k === 12 ? -1 : bk.indexOf(k) >= 0 ? 0 : nb[n++]);
+    return deals[email] = o;
+  }
+
+  // ---------- State ----------
+  var me = '', myName = '', mine = blank(), view = null, board = null;
+  function key() { return 'seated_bingo_' + ROUND + '_' + me; }
+  function hasLocal() { try { return !!localStorage.getItem(key()); } catch (e) { return false; } }
+  function saveLocal() { try { localStorage.setItem(key(), enc(mine)); } catch (e) {} }
+
+  function draw() {
+    if (!me) return;
+    var o = deal(view ? view.email : me), m = view ? (view.marks || blank()) : mine;
+    var w = wins(m), ws = {}; w.forEach(function (l) { l.forEach(function (k) { ws[k] = 1; }); });
+    g.classList.toggle('ro', !!view);
+    g.innerHTML = o.map(function (k, idx) {
+      if (k < 0) return '<button type="button" class="sq free on' + (ws[idx] ? ' win' : '') + '" data-i="' + idx + '" aria-pressed="true">FREE<br>space</button>';
+      var s = S[k];
+      return '<button type="button" class="sq ' + s[1] + (m[idx] ? ' on' : '') + (ws[idx] ? ' win' : '') + '" data-i="' + idx + '" aria-pressed="' + !!m[idx] + '">' + esc(s[0]) + '<i>' + s[2] + '</i></button>';
+    }).join('');
+    $('score').textContent = w.length === 1 ? 'BINGO!' : w.length > 1 ? w.length + '\u00d7 BINGO!' : '0 bingos';
+    $('vw').hidden = !view; $('acts').hidden = !!view;
+    if (view) $('vwn').textContent = 'Viewing ' + (view.name || nice(view.email)) + '\u2019s card' + (view.marks ? '' : ' (layout only, their marks aren\u2019t shared here)');
+  }
+  function show(email, marks, name) {
+    if (email === me) view = null;
+    else {
+      var row = board && board.filter(function (r) { return r.email === email; })[0];
+      view = { email: email, marks: marks || (row && dec(row.marks)) || null, name: name || (row && row.name) || '' };
+    }
+    draw(); paintRows();
+    if (view) $('vw').scrollIntoView({ block: 'nearest' });
+  }
+
+  g.addEventListener('click', function (e) {
+    var b = e.target.closest('.sq'); if (!b || view) return;
+    var k = +b.dataset.i; if (k === 12) return;
+    mine[k] = !mine[k]; saveLocal(); draw(); queueSave();
+  });
+  $('clr').onclick = function () { mine = blank(); saveLocal(); draw(); queueSave(); };
+  $('back').onclick = function () { show(me); };
+  $('share').onclick = function () {
+    var url = location.href.split('#')[0] + '#c=' + btoa(me + '|' + enc(mine)).replace(/=+$/, '');
+    var done = function () { $('share').textContent = 'Link copied'; setTimeout(function () { $('share').textContent = 'Copy link to my card'; }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { say('Copy this link: ' + url); });
+    else say('Copy this link: ' + url);
+  };
+  $('look').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('who').value.trim().toLowerCase().replace(/@.*$/, ''), email = v + '@seatedapp.io';
+    if (!v || !EMAIL.test(email)) return say('Type the first part of their email, like first.last.');
+    say(''); show(email);
+  });
+  function readHash() {
+    var m = /[#&]c=([A-Za-z0-9+/_-]+)/.exec(location.hash); if (!m) return null;
+    try { var p = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')).split('|'); return EMAIL.test(p[0]) && dec(p[1]) ? { email: p[0], marks: dec(p[1]) } : null; } catch (e) { return null; }
+  }
+  window.addEventListener('hashchange', function () { var h = readHash(); if (h && me) show(h.email, h.marks); });
+
+  // ---------- Live team leaderboard (only when BINGO_URL is set) ----------
+  var tok = null, gsiP = null, saveT = null, saving = false, dirty = false, joined = false;
+  function gsi() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    return gsiP || (gsiP = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = ok; s.onerror = function () { gsiP = null; no(new Error('Google sign-in did not load.')); };
+      document.head.appendChild(s);
+    }));
+  }
+  function token() {
+    if (tok && tok.exp > Date.now()) return Promise.resolve(tok.t);
+    return gsi().then(function () { return new Promise(function (ok, no) {
+      var client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: 'openid email', hd: 'seatedapp.io', login_hint: me,
+        callback: function (r) { if (r && r.access_token) { tok = { t: r.access_token, exp: Date.now() + 45 * 6e4 }; ok(r.access_token); } else no(new Error('Sign-in didn\u2019t finish.')); },
+        error_callback: function () { no(new Error('Sign-in was cancelled or blocked.')); } });
+      client.requestAccessToken({ prompt: '' });
+    }); });
+  }
+  function api(action, extra) {
+    return token().then(function (t) {
+      var body = { token: t, action: action, round: ROUND }; for (var k in extra) body[k] = extra[k];
+      // text/plain keeps this a simple cross-site request, which is what an Apps Script web app accepts
+      return fetch(BINGO_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+    }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || 'The leaderboard didn\u2019t answer.');
+      board = (r.board || []).filter(function (x) { return x && EMAIL.test(x.email) && dec(x.marks); });
+      return board;
+    });
+  }
+  function join() {
+    // first contact: pick up marks made on another device, then show the board
+    return api('board').then(function () {
+      var row = board.filter(function (r) { return r.email === me; })[0];
+      if (row && !hasLocal()) { mine = dec(row.marks); saveLocal(); draw(); }
+      if (!joined) { joined = true; setInterval(function () { if (!document.hidden && !saving) api('board').then(paintRows, function () {}); }, 45000); }
+      if (!row && count(mine) > 0) queueSave();
+      paintRows(); say('');
+    });
+  }
+  function queueSave() {
+    if (!BINGO_URL) return;
+    if (!joined) { join().catch(function (e) { say(e.message + ' Your marks are saved on this device.'); }); return; }
+    dirty = true; clearTimeout(saveT); saveT = setTimeout(flush, 700);
+  }
+  function flush() {
+    if (saving || !dirty) return;
+    saving = true; dirty = false;
+    api('save', { marks: enc(mine), name: myName }).then(function () { say(''); paintRows(); }, function (e) { say(e.message + ' Your marks are saved on this device.'); })
+      .then(function () { saving = false; if (dirty) flush(); });
+  }
+  function paintRows() {
+    if (!board) return;
+    var ol = $('rows'); ol.hidden = false; ol.textContent = ''; $('loadlb').hidden = true;
+    $('livenote').textContent = 'Updates every minute or so. Tap a name to see their card and marks.';
+    var rows = board.map(function (r) { var m = dec(r.marks); return { email: r.email, name: r.name || nice(r.email), n: count(m), b: wins(m).length, at: +r.at || 0 }; })
+      .sort(function (a, b) { return b.b - a.b || b.n - a.n || a.at - b.at; });
+    if (!rows.length) { var li0 = document.createElement('li'); li0.className = 'muted small'; li0.textContent = 'No marks yet. First square takes the top spot.'; ol.appendChild(li0); return; }
+    rows.forEach(function (p, k) {
+      var li = document.createElement('li'), bt = document.createElement('button'); bt.type = 'button';
+      function mk(c, t) { var s = document.createElement('span'); s.className = c; s.textContent = t; bt.appendChild(s); }
+      if (p.email === me) bt.className = 'me';
+      mk('rk', (k + 1) + '.'); mk('nm', p.name + (p.email === me ? ' (you)' : '')); mk('ct', p.n + ' marked'); mk('bg', p.b ? p.b + (p.b > 1 ? ' bingos' : ' bingo') : '');
+      bt.onclick = function () { show(p.email); };
+      li.appendChild(bt); ol.appendChild(li);
+    });
+  }
+  if (BINGO_URL) {
+    $('live').hidden = false;
+    $('loadlb').onclick = function () { $('loadlb').textContent = 'Loading\u2026'; join().catch(function (e) { $('loadlb').textContent = 'Show the leaderboard'; say(e.message); }); };
+  }
+
+  // ---------- Start once the hub knows who is signed in ----------
+  window.onHubSignedIn = function (profile) {
+    me = String(profile.email || '').toLowerCase(); myName = profile.name || nice(me);
+    var saved = null; try { saved = dec(localStorage.getItem(key())); } catch (e) {}
+    if (saved) mine = saved;
+    var h = readHash();
+    if (h) show(h.email, h.marks); else draw();
+  };
+})();
+</script>
+<script src="hub-auth.js"></script>
+</body>
+</html>
