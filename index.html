@@ -1668,13 +1668,14 @@ function render() {
     +   '</div>'
     + '</div>';
 
-  // OWNER SCRIPT (BETA) — now shown to everyone who signs in (Dec 21, 2026). It used to be limited to a
-  // test group picked by sign-in email; to go back to a test group, set showOwnerBeta from a list of emails.
+  // OWNER SCRIPT — the standard cold call script for everyone since Dec 21, 2026 (it started as a beta for a
+  // test group). The old Opener script is retired, so its tab stays hidden. The word "beta" survives only in
+  // internal names (showOwnerBeta, the ownerbeta/restaurantbeta tab ids and the Scripts-tab keys), not on screen.
   // Override text lives in the Scripts tab under key "owner_script_beta".
   var showOwnerBeta = true;
   // Everyone runs the new owner/restaurant script flow, so the basic Opener tab is hidden for everyone.
   var hideOpener = showOwnerBeta;
-  // With the Opener hidden, land on the Owner (Beta) tab instead.
+  // With the Opener hidden, land on the Owner tab instead.
   if (hideOpener && activeTopTab === 'opener') activeTopTab = 'ownerbeta';
   // Namedropper names actually used in the owner script → highlighted like the other scripts.
   // Skip fallback phrases (only real restaurant names get the nd-tag).
@@ -1712,7 +1713,7 @@ function render() {
     + "Okay, great — [Owner Name], you’re all set. I look forward to seeing you at [date & time]. Thanks!"),
       '', ownerNDNames);
 
-  // RESTAURANT SCRIPT (BETA) — gatekeeper / restaurant-line flow for reaching the owner.
+  // RESTAURANT SCRIPT — gatekeeper / restaurant-line flow for reaching the owner.
   // Shown to everyone, like the owner script. Override text lives in Scripts tab key "restaurant_script_beta".
   var restaurantContent = scriptNotice + scriptRow('🍽️ Restaurant Line (Gatekeeper)', FS('restaurant_script_beta',
       "Hey, it’s [Rep Name] with Seated. Hoping you can point me in the right direction — I need to speak with the owner. Are they around?\n\n"
@@ -1897,8 +1898,8 @@ function render() {
     + '<div class="card" style="margin-top:12px">'
     + '<div class="panel-tabs" style="flex-wrap:wrap">'
     + (hideOpener ? '' : '<div class="panel-tab ' + (activeTopTab==='opener'?'active':'') + '" data-group="top" data-tab="opener" onclick="setPanelTab(\'top\',\'opener\')">📞📱 Opener</div>')
-    + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='ownerbeta'?'active':'') + '" data-group="top" data-tab="ownerbeta" onclick="setPanelTab(\'top\',\'ownerbeta\')">👔 Owner (Beta)</div>' : '')
-    + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='restaurantbeta'?'active':'') + '" data-group="top" data-tab="restaurantbeta" onclick="setPanelTab(\'top\',\'restaurantbeta\')">🍽️ Restaurant (Beta)</div>' : '')
+    + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='ownerbeta'?'active':'') + '" data-group="top" data-tab="ownerbeta" onclick="setPanelTab(\'top\',\'ownerbeta\')">👔 Owner</div>' : '')
+    + (showOwnerBeta ? '<div class="panel-tab ' + (activeTopTab==='restaurantbeta'?'active':'') + '" data-group="top" data-tab="restaurantbeta" onclick="setPanelTab(\'top\',\'restaurantbeta\')">🍽️ Restaurant</div>' : '')
     + '<div class="panel-tab ' + (activeTopTab==='close'?'active':'') + '" data-group="top" data-tab="close" onclick="setPanelTab(\'top\',\'close\')">🤝 Close</div>'
     + '<div class="panel-tab ' + (activeTopTab==='voicemail'?'active':'') + '" data-group="top" data-tab="voicemail" onclick="setPanelTab(\'top\',\'voicemail\')">📳 Voicemail</div>'
     + '</div>'
