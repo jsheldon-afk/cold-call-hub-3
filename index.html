@@ -1668,19 +1668,13 @@ function render() {
     +   '</div>'
     + '</div>';
 
-  // OWNER SCRIPT (BETA) — shown only to the test-group reps (by signed-in email).
+  // OWNER SCRIPT (BETA) — now shown to everyone who signs in (Dec 21, 2026). It used to be limited to a
+  // test group picked by sign-in email; to go back to a test group, set showOwnerBeta from a list of emails.
   // Override text lives in the Scripts tab under key "owner_script_beta".
-  var OWNER_BETA_REPS = { 'nburroughs@seatedapp.io': 1, 'dregan@seatedapp.io': 1, 'jprendergast@seatedapp.io': 1,
-                          'jsheldon@seatedapp.io': 1, 'trozencwaig@seatedapp.io': 1, 'kgarcia@seatedapp.io': 1,
-                          'jsclafani@seatedapp.io': 1, 'goakes@seatedapp.io': 1,
-                          'jfischer@seatedapp.io': 1,
-                          'npickette@seatedapp.io': 1, 'sevans@seatedapp.io': 1, 'kamin@seatedapp.io': 1,
-                          'hhimede@seatedapp.io': 1, 'mshapiro@seatedapp.io': 1,
-                          'asaccurato@seatedapp.io': 1, 'dladay@seatedapp.io': 1, 'edanielson@seatedapp.io': 1 };
-  var showOwnerBeta = !!OWNER_BETA_REPS[REP_EMAIL];
-  // Beta reps run the new owner/restaurant script flow, so hide the basic Opener tab from all of them.
+  var showOwnerBeta = true;
+  // Everyone runs the new owner/restaurant script flow, so the basic Opener tab is hidden for everyone.
   var hideOpener = showOwnerBeta;
-  // If the Opener is hidden for this rep, land them on the Owner (Beta) tab instead.
+  // With the Opener hidden, land on the Owner (Beta) tab instead.
   if (hideOpener && activeTopTab === 'opener') activeTopTab = 'ownerbeta';
   // Namedropper names actually used in the owner script → highlighted like the other scripts.
   // Skip fallback phrases (only real restaurant names get the nd-tag).
@@ -1719,7 +1713,7 @@ function render() {
       '', ownerNDNames);
 
   // RESTAURANT SCRIPT (BETA) — gatekeeper / restaurant-line flow for reaching the owner.
-  // Shown to the same beta reps. Override text lives in Scripts tab key "restaurant_script_beta".
+  // Shown to everyone, like the owner script. Override text lives in Scripts tab key "restaurant_script_beta".
   var restaurantContent = scriptNotice + scriptRow('🍽️ Restaurant Line (Gatekeeper)', FS('restaurant_script_beta',
       "Hey, it’s [Rep Name] with Seated. Hoping you can point me in the right direction — I need to speak with the owner. Are they around?\n\n"
     + "**“No — who is this?”**\n"
