@@ -313,8 +313,21 @@ dash.calc('bdrs', {
       const points = demosSet + 2 * demosHeld + 3 * locations + (multiplier || 0) + (adj[r.name] || 0);
       const goal = Number(r.goal) || 0;
       const pct = goal ? points / goal : 0;
+      // A roster row can pace over its own window: paceStart (YYYY-MM-DD) and paceDays (selling days in the window).
+      // Points still count for the whole month; only "where you should be by now" changes.
+      let through = P.pctThrough;
+      const paceDays = Number(r.paceDays) || 0;
+      let startMs = NaN;
+      if (typeof r.paceStart === 'number') startMs = Date.UTC(1899, 11, 30) + Math.round(r.paceStart) * 864e5; // a Sheets date
+      else if (r.paceStart) startMs = Date.parse(String(r.paceStart).slice(0, 10) + 'T00:00:00Z');
+      if (paceDays > 0 && isFinite(startMs)) {
+        const last = Date.parse(P.today + 'T00:00:00Z') - 864e5; // through yesterday, like the month's own pacing
+        let gone = 0;
+        for (let t = startMs; t <= last; t += 864e5) { const w = new Date(t).getUTCDay(); if (w && w < 6) gone++; }
+        through = Math.min(gone, paceDays) / paceDays;
+      }
       return {name: r.name, role: r.role, manager: r.manager || '', demosSet, demosHeld, locations, multiplier, points, goal, pctGoal: pct,
-        pacing: P.pctThrough ? pct / P.pctThrough : 0, groups24: g24, groups59: g59, groups10: g10, adjPoints: adj[r.name] || 0, note};
+        pctThrough: through, pacing: through ? pct / through : 0, groups24: g24, groups59: g59, groups10: g10, adjPoints: adj[r.name] || 0, note};
     }).sort((a, b) => b.pctGoal - a.pctGoal);
   },
 });
