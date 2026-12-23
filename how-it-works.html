@@ -16,6 +16,15 @@
   section { padding: 30px 0; border-top: 1px solid var(--border); scroll-margin-top: 64px; }
   section:first-of-type { border-top: 0; padding-top: 8px; }
 
+  .dg-h { margin: 22px 0 6px; font-size: 16px; }
+  .dg-wrap { overflow-x: auto; margin: 10px 0 4px; }
+  .dg { display: block; width: 100%; min-width: 700px; height: auto; font-family: inherit; }
+  .dg .b-cad { fill: #E6F1FB; stroke: #185FA5; } .dg .b-cb { fill: #EEEDFE; stroke: #3C3489; } .dg .b-ok { fill: #E1F5EE; stroke: #0F6E56; } .dg .b-out { fill: #FBE9E5; stroke: #A3321E; }
+  .dg rect { stroke-width: 1.5; }
+  .dg .dt { font-size: 19px; font-weight: 700; } .dg .t-cad { fill: #0C447C; } .dg .t-cb { fill: #3C3489; } .dg .t-ok { fill: #0F6E56; } .dg .t-late { fill: #A3321E; }
+  .dg .dx { font-size: 14.5px; fill: #1A1A1A; } .dg .dxb { font-weight: 700; }
+  .dg .dl { font-size: 12.5px; fill: #444; font-weight: 600; } .dg .dl.t-late { fill: #A3321E; }
+  .dg .ln { stroke: #5E5E5E; stroke-width: 1.8; fill: none; }
   .loop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
   @media (max-width: 900px) { .loop { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .loop .step { background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 4px; align-content: start; }
@@ -122,11 +131,53 @@
   <p class="eyebrow">How it works · Meez + Nooks</p>
   <h1>How prospecting works</h1>
   <p class="lede">Meez is Seated's lead engine. Every weekday morning it reads the calls you logged in Nooks, updates Salesforce, and builds today's call list. You dial in Nooks, log every call, and set a callback time when someone gives you one. <a href="mymeez.html">My Meez</a> shows where every account stands.</p>
+  <h3 class="dg-h">The whole idea</h3>
+  <p>Every account you own is in one of two places: <b>in the cadence</b>, where Meez keeps putting it on your list, or <b>paused for a callback</b> you set. It leaves when a demo is booked or it's rejected. You only ever make two choices: set a callback time, or reject the account.</p>
+  <div class="dg-wrap"><svg class="dg" viewBox="0 0 920 440" role="img" aria-labelledby="dg-t dg-d">
+    <title id="dg-t">How an account moves through Meez</title>
+    <desc id="dg-d">An account is in the cadence until you set a callback time, which pauses it. After the callback it returns to the cadence. It leaves when a demo is booked, or when Meez or you reject it.</desc>
+    <defs><marker id="dg-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5E5E5E"/></marker></defs>
+    <rect x="30" y="30" width="340" height="170" rx="12" class="b-cad"/>
+    <text x="50" y="62" class="dt t-cad">In the cadence</text>
+    <text x="50" y="90" class="dx">Meez puts it on your Nooks list.</text>
+    <text x="50" y="114" class="dx">4 tries per number, every other workday.</text>
+    <text x="50" y="148" class="dx dxb">No answer or voicemail?</text>
+    <text x="50" y="172" class="dx">Nothing to do. Meez sets the next try.</text>
+    <rect x="570" y="30" width="320" height="170" rx="12" class="b-cb"/>
+    <text x="590" y="62" class="dt t-cb">Paused for your callback</text>
+    <text x="590" y="90" class="dx">The whole account waits for the</text>
+    <text x="590" y="114" class="dx">day you set.</text>
+    <text x="590" y="148" class="dx dxb">You call at the time you agreed.</text>
+    <text x="590" y="172" class="dx">Nooks reminds you.</text>
+    <line x1="372" y1="80" x2="566" y2="80" class="ln" marker-end="url(#dg-a)"/>
+    <text x="469" y="58" class="dl" text-anchor="middle">You set a callback</text>
+    <text x="469" y="72" class="dl" text-anchor="middle">time in Nooks</text>
+    <line x1="568" y1="150" x2="374" y2="150" class="ln" marker-end="url(#dg-a)"/>
+    <text x="469" y="168" class="dl" text-anchor="middle">Called back: on your list</text>
+    <text x="469" y="182" class="dl" text-anchor="middle">again in 2 workdays</text>
+    <text x="469" y="202" class="dl t-late" text-anchor="middle">Missed it: top of your</text>
+    <text x="469" y="216" class="dl t-late" text-anchor="middle">list tomorrow</text>
+    <rect x="30" y="310" width="260" height="100" rx="12" class="b-ok"/>
+    <text x="50" y="342" class="dt t-ok">Demo booked</text>
+    <text x="50" y="368" class="dx">Leaves prospecting.</text>
+    <text x="50" y="390" class="dx">It stays yours as an opp.</text>
+    <rect x="330" y="310" width="560" height="100" rx="12" class="b-out"/>
+    <text x="350" y="342" class="dt t-late">Out of your book</text>
+    <text x="350" y="368" class="dx"><tspan class="dxb">Meez:</tspan> the owner said no, every number used its tries, or 10 quiet workdays.</text>
+    <text x="350" y="390" class="dx"><tspan class="dxb">You:</tspan> Reject account in My Meez (temp reject or disqualify).</text>
+    <line x1="130" y1="202" x2="130" y2="306" class="ln" marker-end="url(#dg-a)"/>
+    <text x="142" y="260" class="dl">You book a demo</text>
+    <line x1="300" y1="202" x2="420" y2="306" class="ln" marker-end="url(#dg-a)"/>
+    <text x="376" y="250" class="dl">It's done</text>
+    <line x1="760" y1="202" x2="760" y2="306" class="ln" marker-end="url(#dg-a)"/>
+    <text x="772" y="260" class="dl">A no, or you reject it</text>
+  </svg></div>
+  <h3 class="dg-h">Each day</h3>
   <div class="loop">
     <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Reads yesterday</b><span>Every call you logged in Nooks, and any callback time you set on it.</span></div>
     <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Updates Salesforce</b><span>Moves each number to its next try, pauses accounts waiting on a callback, closes out accounts that are done, refills your book.</span></div>
     <div class="step meez"><span class="tag meez">Meez</span><span class="t">Before 8 AM ET</span><b>Builds your list</b><span>One list in Nooks, by account: an account's mobiles first, then its restaurant line.</span></div>
-    <div class="step"><span class="tag you">You</span><span class="t">All day</span><b>Dial in Nooks</b><span>Work the list top to bottom by Call Priority and refresh it at each calling block.</span></div>
+    <div class="step"><span class="tag you">You</span><span class="t">All day</span><b>Dial in Nooks</b><span>Work the list top to bottom by Call Priority and refresh it often.</span></div>
     <div class="step"><span class="tag you">You</span><span class="t">Every call</span><b>Log it</b><span>Pick the disposition. If they gave you a time, set the callback time in Nooks before you hang up.</span></div>
   </div>
   <div class="callout ok"><p><b>Meez only knows what you log.</b> It keeps calling an account on its normal schedule until you tell it otherwise: a callback time in Nooks pauses the account, and Reject account in My Meez takes it off your name.</p></div>
@@ -147,7 +198,7 @@
           <li>Accounts you're already working, before brand-new ones: most overdue, most tries made, highest predicted revenue.</li>
           <li>New accounts with an owner mobile come before new accounts without one.</li>
           <li>New accounts lean to your home time zone.</li></ul>
-      <p class="small muted">Sort by <b>Call Priority</b> in Nooks and go top to bottom.</p></div>
+      </div>
   </div>
   <div class="grid2" style="margin-top:12px;">
     <div class="card"><h3>Restaurant lines only show when they can pick up</h3>
@@ -155,10 +206,11 @@
           <li>Never between <b>11:45 AM and 1:30 PM</b>, or from <b>6 PM</b> on, in the restaurant's time.</li>
           <li>Mobiles are always on the list.</li>
           <li>If Salesforce doesn't have the restaurant's opening hours, its line shows all day outside those two blocks.</li></ul></div>
-    <div class="card"><h3>Calling blocks</h3>
-      <ul><li><b>Mobile-only blocks:</b> filter the list to <b>Call Channel = Mobile</b>.</li>
-          <li><b>Mobile + restaurant blocks:</b> take the filter off and call each account's mobiles, then its restaurant line.</li>
-          <li><b>Refresh the list at the start of every block.</b> Anything you already called today, and any account where you reached the owner, drops off.</li></ul></div>
+    <div class="card"><h3>Every time you dial</h3>
+      <ol><li>Pull the Salesforce list <a href="https://seatedapp.lightning.force.com/lightning/r/00OjA000001O6V7UAK/view" target="_blank" rel="noopener"><b>[🟢Nooks] My Prospecting Cadence</b></a> into Nooks.</li>
+          <li>Sort by <b>Call Priority</b>.</li>
+          <li>Filter for <b>Last Activity is not today</b>.</li>
+          <li><b>Refresh frequently.</b> Numbers you've called, restaurant lines that have closed, and accounts where you reached the owner drop off.</li></ol></div>
   </div>
 </section>
 
@@ -343,22 +395,10 @@
     owner: { label: "Owner / decision maker", items: [
       { q: "Booked a meeting", d: "PR – DM Booked Meeting", meez: ["The whole account drops off your list, leaves prospecting and stays yours.", "DM Connect is checked on the contact and the account."], you: ["Book the demo in Salesforce.", "From here you run the account with Next Call Date."] },
       { q: "Asked you to call back or send info", d: "PR – DM Callback / Send Info", meez: ["The whole account drops off your list for the rest of today.", "With a callback time set in Nooks, the account pauses until that day and this contact gets 2 extra tries.", "With no time set, the account stays in its cadence.", "DM Connect is checked. Meez never removes an account where you reached a decision maker."], you: ["Set the callback time in Nooks for the time you agreed.", "Send the info if they asked for it.", "If it's going nowhere, reject the account in My Meez."] },
-      { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["The whole account drops off your list for the rest of today.", "It stays in its cadence: the next try comes up as scheduled.", "DM Connect is checked on the contact and the account."], you: ["Nothing else. Come back with a different angle than your opener on the next try."] },
+      { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["The whole account drops off your list for the rest of today.", "It stays in its cadence: the next try comes up as scheduled.", "DM Connect is checked on the contact and the account."], you: ["Want another go with a different angle? Set a callback time in Nooks. The account pauses until then.", "Fine for it to come up again on its normal schedule? Don't set a time."] },
       { q: "Said no", d: "PR – DM Not Interested", meez: ["The whole account drops off your list for today.", "Next morning it's temp rejected: DM Connect, Not Interested, and goes to the Chilling Pool for 90 days."], you: ["Don't temp reject it yourself. Meez does it."] },
       { q: "Too big for us (mid-market, enterprise)", d: "End Cadence – Not a Fit", meez: ["Every contact on the account stops. Meez doesn't temp reject or release it."], you: ["Reject the account in My Meez: temp reject or disqualify."] },
       { q: "Shouldn't be called for another reason", d: "End Cadence – Other", meez: ["Every contact on the account stops, and the account is flagged for James."], you: ["Leave a Salesforce note saying why.", "Reject the account in My Meez: temp reject or disqualify."] }
-    ]},
-    opp: { label: "Account already has an opp", items: [
-      { q: "Pitched the owner", d: "EO – Pitched DM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "DM Connect is checked."], you: ["Update the opp's stage and Next Call Date in Salesforce."] },
-      { q: "Pitched someone who isn't the owner", d: "EO – Pitched Non DM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set a Next Call Date to reach the owner."] },
-      { q: "Owner moved forward (form, next step agreed)", d: "EO – DM Forward Progress", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "DM Connect is checked."], you: ["Update the opp's stage and Next Call Date in Salesforce."] },
-      { q: "Owner asked you to call back or send info", d: "EO – DM Callback / Send Info", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "DM Connect is checked."], you: ["Set the Next Call Date for the callback, and send the info if they asked."] },
-      { q: "Owner said no", d: "EO – DM Not Interested", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set.", "Meez does not temp reject an account with an open opp."], you: ["Update the opportunity in Salesforce yourself (stage and loss reason)."] },
-      { q: "Owner hung up right away", d: "EO – DM HU Immediately", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set a Next Call Date for a better time."] },
-      { q: "Left a voicemail on the owner's mobile", d: "EO – DM Mobile Left VM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] },
-      { q: "Left a voicemail on the restaurant line", d: "EO – Business Line Left VM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] },
-      { q: "Left a message with staff", d: "EO – GK Left Message", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] },
-      { q: "No answer, no voicemail", d: "EO – No Answer No VM", meez: ["Any EO disposition means the account is in an opp, so Meez keeps it out of prospecting.", "The account stays yours. Meez never changes the Next Call Date you set."], you: ["Set your next Next Call Date."] }
     ]}
   };
   var whoTabs = document.getElementById('whoTabs'), options = document.getElementById('options'), result = document.getElementById('result');
