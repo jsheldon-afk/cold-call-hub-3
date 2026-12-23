@@ -324,8 +324,9 @@
   // saved to the meez_requests tab by the Apps Script web app at REQ_URL (tools/apps_script/MeezRequests.gs), and Meez
   // applies it on its next morning run. Empty REQ_URL = the request buttons are hidden.
   var REQ_URL = 'https://script.google.com/macros/s/AKfycbySqX8wTeeKNrcqBtqwQwwFEFdXfd2U3lpsYKoFbK7YrK_379ZtbET32Aqe9IUs2Vx0/exec';
-  // While Meez is still in test mode the buttons show only for these people. Empty list = everyone.
-  var REQ_ONLY = ['jsheldon@seatedapp.io'];
+  // Limit the request buttons to these people while testing. Empty list = everyone (opened to all reps 12/23, with
+  // Meez applying requests: MEEZ_HUB_REQUESTS live).
+  var REQ_ONLY = [];
   var TR_REASONS = ['Unable to connect to a human', 'GK Connect, Unable to Reach DM', 'DM Connect, Not Interested', 'DM Connect, Timing Not Right', 'Language Barrier', 'Temp Closed', 'Fully Booked (Lilia, 4 Charles, etc.)', 'Churned Partner'];
   var REQS = [], reqBusy = {}, reqErr = '';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
