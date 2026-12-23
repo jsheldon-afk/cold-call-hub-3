@@ -491,9 +491,9 @@
   // doing with it, with the reason in plain words and Add / Remove on the row. Requests apply on the next morning run.
   var openCards = {};
   var NOW_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1 }, TODAY_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1, done: 1, cb_done: 1 };
-  // Disqualify needs the request web app to know the action (tools/apps_script/MeezRequests.gs, redeployed). Until that
-  // is live the option stays hidden, so a rep never gets "Unknown request". Flip to true once the script is deployed.
-  var DQ_LIVE = false;
+  // Disqualify: the request web app accepts it from its 12/23 deployment (version 2; the code lives in MeezTab.gs of the
+  // "Sales Tracker Data — Salesforce refresh" Apps Script project) and Meez applies it like a Business Closed call.
+  var DQ_LIVE = true;
   var DQ_REASONS = ['Business Closed', 'Duplicate Restaurant', 'Fast Casual', 'Not a Restaurant', 'Out of Geographic Target', 'Cash Only', 'Hotel Restaurant', 'Venue/Club', 'Campus/Resort/Private', 'DNC', 'Rewards Network Partner'];
   function d10(p) { return String(p || '').replace(/\D/g, '').slice(-10); }
   function canAsk() { return !!REQ_URL && !(REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0); }

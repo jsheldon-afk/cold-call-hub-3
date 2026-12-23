@@ -11,6 +11,10 @@
  * Who can ask: anyone signed in with a seatedapp.io Google account on the Cold Call Hub. The page sends a short-lived
  * Google token; the script asks Google whose it is, so the requester email can't be typed in by hand.
  *
+ * Where it runs: this code is pasted at the bottom of MeezTab.gs in the "Sales Tracker Data — Salesforce refresh" Apps
+ * Script project (there is no separate MeezRequests.gs file there). After a change, Deploy > Manage deployments > edit
+ * "Meez requests inbox" > New version, so the web app URL stays the same. Version 2 (12/23) added disqualify.
+ *
  * Setup (once, by the sheet owner):
  *   1. Add this file to the Sales Tracker Data Apps Script project.
  *   2. Run setupMeezRequests() once: it makes the tab and a private MEEZ_REQUESTS_TOKEN (the same value goes to the
