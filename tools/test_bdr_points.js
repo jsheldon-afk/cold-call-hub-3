@@ -9,8 +9,9 @@ const load = (f) => { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'u
 const data = {opps: load('opps.json'), children: load('children.json'), history: load('history.json')};
 const months = process.argv.slice(4).length ? process.argv.slice(4) : ['2026-12', '2026-11'];
 ctx.data = data; ctx.months = months; ctx.now = now;
+ctx.rs = fs.existsSync(path.join(dir, 'rs.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'rs.json'), 'utf8')) : [];
 const out = vm.runInContext(`(function () {
-  data.locks = bdrLocks_(BDR_POINTS, months, now);
+  data.locks = bdrLocks_(BDR_POINTS, months, now); data.cfg = BDR_POINTS; data.rs = rs;
   var res = {locks: data.locks.map(function (l) { return l.month + ' locked ' + new Date(l.at).toISOString(); }), rows: [], detail: []};
   months.forEach(function (mk) { BDR_POINTS.reps.forEach(function (rep) { var r = bdrPointsCompute_(data, rep, mk); res.rows.push(r.summary); res.detail = res.detail.concat(r.detail); }); });
   return res;
