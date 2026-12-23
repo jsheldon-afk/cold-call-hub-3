@@ -76,6 +76,9 @@
 .st-svg .st-wfconn{stroke:var(--cds-chart-axis);stroke-width:1;stroke-dasharray:2 2;opacity:.6}
 .st-tip{position:absolute;z-index:2;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.4;min-width:130px}
 .st-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cds-gap-lg)}
+/* BDRs get most of the row so the whole table shows; Restaurant Success is a short list. Stacked on narrow screens. */
+.st-bdr-row{grid-template-columns:minmax(0,3fr) minmax(200px,1fr)}
+@media (max-width:900px){.st-bdr-row{grid-template-columns:1fr}}
 .st-scroll{overflow-x:auto;margin:0 calc(-1 * var(--cds-pad-sm))}
 .st-table{width:100%;border-collapse:collapse;font-size:13px}
 .st-table th{text-align:left;font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--color-fg-muted);padding:8px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
@@ -430,7 +433,7 @@
     </div>
   </section>
 
-  <div class="st-two">
+  <div class="st-two st-bdr-row">
     <section class="st-card" id="bdr">
       <h2>BDRs</h2>
       <p class="st-sub" style="margin:4px 0 var(--cds-gap-sm)">1 point a demo set, 2 a demo held, 3 a location won. Multiplier = the extra points Amanda and Sophia earn on high-value holds and closes. AE BDRs earn the same 1 / 2 / 3 with no multiplier.</p>
