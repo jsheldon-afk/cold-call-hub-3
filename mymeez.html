@@ -213,7 +213,7 @@
   #mm-drawer { position: fixed; inset: 0; z-index: 60; }
   #mm-drawer[hidden] { display: none; }
   #mm-drawer .scrim { position: absolute; inset: 0; background: rgba(26, 26, 26, .28); }
-  #mm-dr-body { position: absolute; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); background: var(--bg); overflow-y: auto; box-shadow: -12px 0 32px rgba(26, 26, 26, .16); padding: 0 0 48px; overscroll-behavior: contain; }
+  #mm-dr-body { position: absolute; top: 0; right: 0; bottom: 0; width: min(max(720px, 67vw), 100vw); background: var(--bg); overflow-y: auto; box-shadow: -12px 0 32px rgba(26, 26, 26, .16); padding: 0 0 48px; overscroll-behavior: contain; }
   @media (prefers-reduced-motion: no-preference) { #mm-dr-body { animation: drIn .18s ease-out; } @keyframes drIn { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } } }
   body.dr-on { overflow: hidden; }
   .dr-h { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: flex-start; background: var(--white); border-bottom: 1px solid var(--border); padding: 18px 24px 14px; }
