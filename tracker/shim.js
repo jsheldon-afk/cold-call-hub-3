@@ -7,7 +7,9 @@
   var CLIENT_ID = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';
   var SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
-  var SF_TABS = ['sales', 'last_rates', 'ss', 'bdr_set', 'bdr_held', 'bdr_won', 'ob_cases'];
+  var SF_TABS = ['sales', 'last_rates', 'ss', 'bdr_set', 'bdr_held', 'bdr_won', 'ob_cases', 'bdr_points', 'bdr_points_detail'];
+  // Tabs the page can do without until the Apps Script has written them once.
+  var OPTIONAL_TABS = ['bdr_points', 'bdr_points_detail'];
   var STORE_TABS = ['roster', 'months', 'adjustments', 'status', 'demos_today'];
   var RELOAD_MS = 5 * 60 * 1000;
 
@@ -54,7 +56,7 @@
     if (!sheet) return {status: 'loading'};
     if (id === 'deal_extras') return {status: 'ok', data: []};
     var rows = sheet[id];
-    if (!rows) return SF_TABS.indexOf(id) >= 0 ? {status: 'error', error: 'Waiting for the first Salesforce refresh.'} : {status: 'ok', data: []};
+    if (!rows) return SF_TABS.indexOf(id) >= 0 && OPTIONAL_TABS.indexOf(id) < 0 ? {status: 'error', error: 'Waiting for the first Salesforce refresh.'} : {status: 'ok', data: []};
     if (SF_TABS.indexOf(id) >= 0) { var mk = monthKey(); rows = rows.filter(function (r) { return r._month === mk; }); }
     return {status: 'ok', data: rows};
   }
