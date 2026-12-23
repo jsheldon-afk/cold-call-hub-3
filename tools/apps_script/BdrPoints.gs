@@ -18,6 +18,12 @@
  *              Group Sale opp is won, open, or lost as "Duplicate Opp") counts every location: the larger of its
  *              location opps closed won that month and # Locations Sold on the BDR's Group Sale opp won that month.
  *              A location opp the BDR created under a group they didn't open counts too.
+ *  Initial sale only   a location that closes under a group already sold in an earlier month, and that Restaurant
+ *              Success closed (its opp owner has role RS on the roster tab), earns nothing. Both must be true, so a
+ *              later location an AE closes still counts.
+ *  Once, ever  a set or hold that already counted in an earlier month never counts again: if a date is changed
+ *              after the month it was in has closed, it stays in that month. A demo re-set before its month closes
+ *              counts once, in the month it ends up in.
  *  Month lock  each month locks at its statement cutoff (BDR_POINTS.locks, else the end of the 10th of the next
  *              month, New York time). After that, what the month held at the cutoff is final: a locked set, hold or
  *              close never counts again, even if its date is moved. A locked-month date typed in after the cutoff
@@ -47,7 +53,7 @@ var BDR_POINTS = {
 var BDR_ID_BATCH = 30;
 
 var BDR_OPP_FIELDS = 'Id, Name, StageName, IsWon, IsClosed, CloseDate, CreatedDate, RecordType.Name, ' +
-  'Opportunity_Creator__r.Name, Demo_Set_Date__c, Date_Held__c, Locations__c, Loss_Reason__c, AccountId, Account.Name, ' +
+  'Opportunity_Creator__r.Name, Owner.Name, Demo_Set_Date__c, Date_Held__c, Locations__c, Loss_Reason__c, AccountId, Account.Name, ' +
   'Account.ParentId, Account.Parent.Name, Account.RecordType.Name, Account.Monthly_Revenue_Prediction__c, ' +
   'Account.Nationwide_Units__c, Account.Child_Accounts__c, Account.Parent.Nationwide_Units__c, Account.Parent.Child_Accounts__c';
 
@@ -84,13 +90,23 @@ function refreshBdrPoints_(ss, auth, months, failures) {
   var result = null;
   runTab_(ss, 'bdr_points', failures, function () {
     var keys = months.map(function (ym) { return ym[0] + '-' + ('0' + ym[1]).slice(-2); });
-    result = bdrPointsBuild_(auth, keys, new Date().toISOString());
+    result = bdrPointsBuild_(auth, keys, new Date().toISOString(), bdrRsNames_(ss));
     return result.summary;
   });
   if (result) runTab_(ss, 'bdr_points_detail', failures, function () { return result.detail; });
 }
 
-function bdrPointsBuild_(auth, monthKeys, nowIso) {
+// Everyone the roster tab lists as Restaurant Success (role RS), in any month.
+function bdrRsNames_(ss) {
+  var sh = ss.getSheetByName('roster');
+  if (!sh) return [];
+  var v = sh.getDataRange().getValues(), head = v[0].map(String), n = head.indexOf('name'), r = head.indexOf('role'), out = {};
+  if (n < 0 || r < 0) return [];
+  v.slice(1).forEach(function (row) { if (String(row[r]).trim() === 'RS' && row[n]) out[String(row[n]).trim()] = true; });
+  return Object.keys(out);
+}
+
+function bdrPointsBuild_(auth, monthKeys, nowIso, rsNames) {
   var cfg = BDR_POINTS;
   var names = cfg.reps.map(function (n) { return "'" + n.replace(/'/g, "\\'") + "'"; }).join(',');
   var opps = query_(auth, 'SELECT ' + BDR_OPP_FIELDS + ' FROM Opportunity WHERE Opportunity_Creator__r.Name IN (' + names + ') ' +
@@ -112,8 +128,12 @@ function bdrPointsBuild_(auth, monthKeys, nowIso) {
   // Field history since the oldest cutoff that still matters, for the month lock.
   var locks = bdrLocks_(cfg, monthKeys, nowIso);
   var history = [], note = '';
-  if (locks.length) {
-    var from = new Date(locks[0].at).toISOString().replace(/\.\d+Z$/, 'Z');
+  {
+    // From the start of the oldest month shown (or the oldest lock that matters, if earlier): the month lock and
+    // the once-ever rule both need to see how dates changed.
+    var fromMs = Date.UTC(Number(first.slice(0, 4)), Number(first.slice(5, 7)) - 1, 1, 5);
+    if (locks.length) fromMs = Math.min(fromMs, locks[0].at);
+    var from = new Date(fromMs).toISOString().replace(/\.\d+Z$/, 'Z');
     var hq = "SELECT OpportunityId, Field, OldValue, NewValue, CreatedDate FROM OpportunityFieldHistory WHERE Field IN ('Date_Held__c','Demo_Set_Date__c','CloseDate','StageName') AND CreatedDate > " + from;
     try {
       history = query_(auth, hq + ' AND Opportunity.Opportunity_Creator__r.Name IN (' + names + ')');
@@ -124,14 +144,14 @@ function bdrPointsBuild_(auth, monthKeys, nowIso) {
       }
     } catch (e) {
       // Without history the lock can't be applied. Say so on every row instead of showing numbers that look final.
-      history = []; locks = []; note = 'Month lock not applied: ' + String(e && e.message || e).slice(0, 120);
+      history = []; locks = []; note = 'Month lock and once-ever rule not applied: ' + String(e && e.message || e).slice(0, 120);
     }
   }
 
   var summary = [], detail = [];
   monthKeys.forEach(function (mk) {
     cfg.reps.forEach(function (rep) {
-      var r = bdrPointsCompute_({opps: opps, children: children, history: history, locks: locks}, rep, mk);
+      var r = bdrPointsCompute_({opps: opps, children: children, history: history, locks: locks, rs: rsNames || [], cfg: cfg}, rep, mk);
       r.summary.note = note;
       r.summary.updatedAt = nowIso;
       summary.push(r.summary);
@@ -169,6 +189,13 @@ function bdrDefaultCutoff_(mk, day) {
     if (et.hour === 0) return ms;
   }
   return Date.UTC(y, m, day + 1, 5);
+}
+
+// When month mk closed (ms), by the locks list or the default day. Months before the first locked month closed
+// under the old process; the default day stands in for them. null = never closes.
+function bdrCutoff_(cfg, mk) {
+  if (cfg.locks && cfg.locks[mk]) return bdrMs_(cfg.locks[mk]);
+  return cfg.defaultCutoffDay ? bdrDefaultCutoff_(mk, cfg.defaultCutoffDay) : null;
 }
 
 // The locks that matter for the months shown: every month up to the newest one shown whose cutoff has passed,
@@ -216,7 +243,18 @@ function bdrPointsCompute_(data, rep, mk) {
     var hs = (hist[o.Id + '|' + field] || []).filter(function (h) { return want == null || h.val === want; });
     return bdrEt_(hs.length ? hs[hs.length - 1].at : bdrMs_(o.CreatedDate)).date;
   }
+  var cfg = data.cfg || BDR_POINTS;
   function effective(o, field) {
+    // Once, ever: a date changed after the month it was in had closed stays in that month. A value that was
+    // itself typed in less than a day earlier is a typo being fixed, not a demo that counted.
+    var hs = hist[o.Id + '|' + field] || [];
+    for (var j = 0; j < hs.length; j++) {
+      var old = hs[j].old;
+      if (!old || bdrMon_(old) === bdrMon_(hs[j].val)) continue;
+      if (j > 0 && hs[j - 1].val === old && hs[j].at - hs[j - 1].at < 86400000) continue;
+      var closed = bdrCutoff_(cfg, bdrMon_(old));
+      if (closed != null && closed <= hs[j].at) return {date: old, locked: true, moved: old !== o[field], redated: true};
+    }
     for (var i = 0; i < locks.length; i++) {
       var v = at(o, field, locks[i].at);
       if (v && bdrMon_(v) <= locks[i].month) return {date: v, locked: true, moved: v !== o[field]};
@@ -315,7 +353,18 @@ function bdrPointsCompute_(data, rep, mk) {
     });
   });
 
+  // Demos whose date now reads as this month but that already counted in an earlier one.
+  [['set', 'Demo_Set_Date__c'], ['held', 'Date_Held__c']].forEach(function (kf) {
+    mine.forEach(function (o) {
+      var e = E[o.Id][kf[0]];
+      if (e.moved && bdrMon_(o[kf[1]]) === mk && bdrMon_(e.date) < mk) {
+        row('skip-' + kf[0], o[kf[1]], o.Account.Name, (o.Account.Parent && o.Account.Parent.Name) || '', '', 0, 0, 'Already counted on ' + e.date + '; the date was changed on the same opp', o.Id);
+      }
+    });
+  });
+
   // Closed won.
+  var rs = {}; (data.rs || []).forEach(function (n) { rs[n] = true; });
   var opened = {};
   mine.forEach(function (o) { if (rt(o) === 'Group Sale' && !parentId(o)) (opened[o.AccountId] = opened[o.AccountId] || []).push(o); });
   var everyOpp = Object.keys(all).map(function (id) { return all[id]; });
@@ -323,7 +372,15 @@ function bdrPointsCompute_(data, rep, mk) {
   Object.keys(opened).forEach(function (pid) {
     var list = opened[pid];
     var ok = list.some(function (o) { return o.IsWon || !o.IsClosed || /^Duplicate/.test(o.Loss_Reason__c || ''); });
-    var kids = everyOpp.filter(function (c) { return parentId(c) === pid && rt(c) !== 'Group Sale' && bdrMon_(E[c.Id].win.date) === mk; });
+    var kidsAll = everyOpp.filter(function (c) { return parentId(c) === pid && rt(c) !== 'Group Sale' && bdrMon_(E[c.Id].win.date) === mk; });
+    // Initial sale only: the group's first sale, from the BDR's Group Sale opp and any location win we can see.
+    var firstSale = null;
+    list.forEach(function (o) { var d = E[o.Id].win.date; if (d && (!firstSale || d < firstSale)) firstSale = d; });
+    everyOpp.forEach(function (c) { var d = E[c.Id].win.date; if (parentId(c) === pid && d && (!firstSale || d < firstSale)) firstSale = d; });
+    var soldBefore = firstSale && bdrMon_(firstSale) < mk;
+    var expansion = kidsAll.filter(function (c) { return soldBefore && rs[c.Owner ? c.Owner.Name : '']; });
+    var kids = kidsAll.filter(function (c) { return expansion.indexOf(c) < 0; });
+    expansion.forEach(function (c) { used[c.Id] = true; });
     var sold = 0, soldDate = '';
     list.forEach(function (o) { if (bdrMon_(E[o.Id].win.date) === mk && (Number(o.Locations__c) || 0) >= sold) { sold = Number(o.Locations__c) || 0; soldDate = E[o.Id].win.date; } });
     var name = list[0].Account.Name;
@@ -333,6 +390,8 @@ function bdrPointsCompute_(data, rep, mk) {
     }
     var accounts = {}; kids.forEach(function (c) { accounts[c.AccountId] = true; used[c.Id] = true; });
     var n = Math.max(Object.keys(accounts).length, sold);
+    if (expansion.length) row('skip-won', expansion.map(function (c) { return E[c.Id].win.date; }).sort().pop(), name, '', 'Group, ' + expansion.length + (expansion.length === 1 ? ' location' : ' locations'), 0, 0,
+      'Not counted: first sold ' + firstSale + '; Restaurant Success closed ' + (expansion.length === 1 ? 'this location' : 'these locations'), list[0].Id);
     if (!n) return;
     summary.locations += n;
     if (n >= 10) summary.groups10 += 1; else if (n >= 5) summary.groups59 += 1; else if (n >= 2) summary.groups24 += 1;
