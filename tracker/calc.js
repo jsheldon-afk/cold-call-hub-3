@@ -280,6 +280,7 @@ dash.calc('people_daily', {
 });
 
 // BDRs: 1 point a demo set, 2 a demo held, 3 a location closed won.
+// AE BDRs (roster role 'AE BDR') are on the table too, on the flat count, against the goal on their roster row.
 // Digital BDRs with a row in bdr_points (written by tools/apps_script/BdrPoints.gs) use that row instead: it counts
 // a group once, credits location closes under groups they opened, adds the hold and close multipliers and applies
 // the month lock. Everyone else keeps the flat count from bdr_set / bdr_held / bdr_won.
@@ -312,7 +313,7 @@ dash.calc('bdrs', {
       const points = demosSet + 2 * demosHeld + 3 * locations + (multiplier || 0) + (adj[r.name] || 0);
       const goal = Number(r.goal) || 0;
       const pct = goal ? points / goal : 0;
-      return {name: r.name, manager: r.manager || '', demosSet, demosHeld, locations, multiplier, points, goal, pctGoal: pct,
+      return {name: r.name, role: r.role, manager: r.manager || '', demosSet, demosHeld, locations, multiplier, points, goal, pctGoal: pct,
         pacing: P.pctThrough ? pct / P.pctThrough : 0, groups24: g24, groups59: g59, groups10: g10, adjPoints: adj[r.name] || 0, note};
     }).sort((a, b) => b.pctGoal - a.pctGoal);
   },
