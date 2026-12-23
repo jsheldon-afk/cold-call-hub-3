@@ -78,6 +78,27 @@
   .hr-note { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 12px 0 0; max-width: 60ch; }
 
   /* filter tabs */
+  .kpis { margin-bottom: 22px; display:grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+  .kg { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px 16px; }
+  .kg.need { border-top: 4px solid var(--late); } .kg.fyi { border-top: 4px solid var(--done); }
+  .kg-h { display:flex; flex-wrap:wrap; align-items:baseline; gap: 4px 12px; margin-bottom: 10px; }
+  .kg-h h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); } .kg-h span { color: var(--muted); font-size: 13.5px; }
+  .kall { margin-left: auto; font: inherit; font-size: 13px; font-weight: 600; color: var(--mob); background: none; border: 0; cursor: pointer; padding: 2px 4px; border-bottom: 2px solid transparent; }
+  .kall.on { color: var(--ink); border-bottom-color: var(--ink); }
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { text-align: left; font: inherit; cursor: pointer; background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; display:flex; flex-direction:column; gap: 2px; color: var(--ink); }
+  .tile:hover { border-color: var(--mob); } .tile.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .tile b { font-family:'Barlow Semi Condensed',sans-serif; font-size: 34px; line-height: 1; font-weight: 700; color: var(--ink); }
+  .tile.late b { color: var(--late); } .tile.due b { color: var(--mob); } .tile.cbk b { color: var(--cb); } .tile.plain b { color: var(--done); }
+  .tile .t { font-size: 15px; font-weight: 700; } .tile small { font-size: 12.5px; line-height: 1.4; color: var(--muted); } .tile small em { font-style: normal; font-weight: 600; color: var(--late); }
+  .kcharts { grid-column: 1 / -1; display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .kc { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+  .kc h4 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--ink); } .kc h4 span { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12.5px; }
+  .cr { display:grid; grid-template-columns: 150px minmax(0, 1fr) 36px; align-items:center; gap: 10px; font-size: 13.5px; margin: 5px 0; }
+  .cr .cl { color: var(--ink); } .cr .cn { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cr .cb { background: var(--track); border-radius: 3px; height: 16px; overflow: hidden; } .cr .cb i { display:block; height: 100%; border-radius: 3px; min-width: 0; }
+  .cr .c-due { background: var(--mob); } .cr .c-late1 { background: #D98A78; } .cr .c-late2 { background: #C05540; } .cr .c-late3 { background: var(--late); }
+  @media (max-width: 820px) { .kpis, .kcharts { grid-template-columns: minmax(0, 1fr); } }
   .tabs { display:flex; flex-wrap:wrap; gap: 4px 2px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
   .tabs button { font-size: 15px; white-space: nowrap; flex: none; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px 9px; margin-bottom: -1px; cursor: pointer; display:flex; align-items:baseline; gap: 8px; }
   .tabs button:hover { color: var(--ink); }
@@ -577,8 +598,8 @@
     if (st) return st;
     var opt = function (act) { return function (x) { return '<option value="' + act + '|' + esc(x) + '">' + esc(x) + '</option>'; }; };
     return '<select class="btn" data-req="reject" data-aid="' + esc(a.id) + '" aria-label="Reject ' + esc(a.name) + '"><option value="">Reject account…</option>'
-      + '<optgroup label="Temp reject: try again in 90 days">' + TR_REASONS.map(opt('temp_reject')).join('') + '</optgroup>'
-      + (DQ_LIVE ? '<optgroup label="Disqualify: never call again">' + DQ_REASONS.map(opt('disqualify')).join('') + '</optgroup>' : '') + '</select>'
+      + '<optgroup label="Temp reject">' + TR_REASONS.map(opt('temp_reject')).join('') + '</optgroup>'
+      + (DQ_LIVE ? '<optgroup label="Disqualify">' + DQ_REASONS.map(opt('disqualify')).join('') + '</optgroup>' : '') + '</select>'
       + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '');
   }
   function cardLine(a) {
@@ -759,20 +780,41 @@
     var lateAcc = toCall.filter(function (a) { return a.has('behind'); }).length;
     var byToCall = function (a, b) { return (b.has('behind') ? 1 : 0) - (a.has('behind') ? 1 : 0) || b.late - a.late || a.prio - b.prio || b.gmv - a.gmv; };
 
-    document.getElementById('mm-kpis').innerHTML =
-      tab('', 'Overview')
-      + tab('tocall', 'Left to call', toCall.length, lateAcc ? 'late' : '', lateAcc ? lateAcc + ' overdue' : '')
-      + tab('callbacks', 'Callbacks today', cbLeft.length, 'cbk')
-      + tab('missed', 'Missed or no reminder', cbMiss.length, cbMiss.length ? 'late' : '')
-      + tab('upcoming', 'Next up', held.length + up.length + cbUp.length)
-      + tab('all', 'Everything in cadence', cadence.length);
+    // Two groups, so a rep sees at a glance what is theirs to do and what Meez is handling (James 12/23).
+    var tile = function (key, n, lab, todo, cls) {
+      return '<button type="button" class="tile ' + (cls || '') + (focus === key ? ' on' : '') + '" data-focus="' + key + '" aria-pressed="' + (focus === key) + '"><b>' + n + '</b><span class="t">' + lab + '</span><small>' + todo + '</small></button>';
+    };
+    var nComing = held.length + up.length + cbUp.length;
+    // charts: how stale the list is, and how far through the 4 calls the numbers on it are
+    var bar = function (rows, cls) {
+      var mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
+      return rows.map(function (r) { return '<div class="cr"><span class="cl">' + r[0] + '</span><span class="cb"><i class="' + (r[2] || cls) + '" style="width:' + Math.round(r[1] / mx * 100) + '%"></i></span><span class="cn">' + r[1] + '</span></div>'; }).join('');
+    };
+    var age = [0, 0, 0, 0]; toCall.forEach(function (a) { var l = a.late || 0; age[l === 0 ? 0 : l <= 5 ? 1 : l <= 15 ? 2 : 3]++; });
+    var stepN = [0, 0, 0, 0]; toCall.forEach(function (a) { a.cs.forEach(function (c) { if (c.k === 'due' || c.k === 'behind') stepN[stepOf(c) - 1]++; }); });
+    var charts = toCall.length ? '<div class="kcharts"><div class="kc"><h4>How overdue your call list is <span>accounts</span></h4>'
+        + bar([['Due today', age[0], 'c-due'], ['1 to 5 workdays late', age[1], 'c-late1'], ['6 to 15 workdays late', age[2], 'c-late2'], ['16+ workdays late', age[3], 'c-late3']]) + '</div>'
+      + '<div class="kc"><h4>Which call each number is on <span>numbers to dial</span></h4>'
+        + bar([['Call 1 of 4', stepN[0]], ['Call 2 of 4', stepN[1]], ['Call 3 of 4', stepN[2]], ['Call 4 of 4', stepN[3]]], 'c-due') + '</div></div>' : '';
+    var kp = document.getElementById('mm-kpis'); kp.className = 'kpis';
+    kp.innerHTML =
+      '<div class="kg need"><div class="kg-h"><h3>Needs you today</h3><span>Work these left to right.</span>'
+        + '<button type="button" class="kall' + (focus === '' ? ' on' : '') + '" data-focus="" aria-pressed="' + (focus === '') + '">Show all three</button></div><div class="tiles">'
+        + tile('tocall', toCall.length, 'Call now', 'Your Nooks list.' + (lateAcc ? ' <em>' + lateAcc + ' overdue.</em>' : '') + ' Dial these.', lateAcc ? 'late' : 'due')
+        + tile('callbacks', cbLeft.length, 'Callbacks today', 'You set a time in Nooks. Call them back today.', 'cbk')
+        + tile('missed', cbMiss.length, 'Needs a decision', 'Missed callback, or no callback time set. Call back, set a time, or reject the account.', cbMiss.length ? 'late' : '')
+      + '</div></div>'
+      + '<div class="kg fyi"><div class="kg-h"><h3>No action needed</h3><span>Meez handles these. They are here so you can see what is coming.</span></div><div class="tiles">'
+        + tile('upcoming', nComing, 'Coming up', 'Meez puts these on your list when it is their turn.', 'plain')
+        + tile('all', cadence.length, 'Everything in cadence', 'Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + '.', 'plain')
+      + '</div></div>' + charts;
 
     var S = {
-      tocall: section('tocall', 'Left to call today', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
+      tocall: section('tocall', 'Call now', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: missedSection(cbMiss),
-      callbacks: section('callbacks', 'Callbacks today', '', cbToday, byGmv),
-      upcoming: section('upcoming', 'Next up', 'What goes on your list next. First, accounts already due that didn\'t fit on today\'s list, oldest first: Meez adds them as soon as there\'s room. Then calls and callbacks coming up in the next 5 workdays, by date.', held.slice().sort(byHeld).concat(up.concat(cbUp).sort(byNext)), function () { return 0; }),
-      all: section('all', 'Everything in cadence', 'Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
+      callbacks: section('callbacks', 'Callbacks today', 'Callbacks you set in Nooks for today. Call them back; these come before the cold calls.', cbToday, byGmv),
+      upcoming: section('upcoming', 'Coming up', 'No action needed. What goes on your list next. First, accounts already due that didn\'t fit on today\'s list, oldest first: Meez adds them as soon as there\'s room. Then calls and callbacks coming up in the next 5 workdays, by date.', held.slice().sort(byHeld).concat(up.concat(cbUp).sort(byNext)), function () { return 0; }),
+      all: section('all', 'Everything in cadence', 'No action needed, for reference. Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
     };
     var order = focus ? [focus] : ['tocall', 'callbacks', 'missed'];
     document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
@@ -1072,12 +1114,12 @@
     return h + '</div>';
   }
   function missedSection(accs) {
-    var h = '<section class="sec" id="s-missed"><h2>Missed callbacks and no reminder <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>'
-      + '<p class="why">Grouped by what happened on the last conversation, most urgent group first. In each group the newest conversations are on top, then the highest predicted revenue.</p>';
+    var h = '<section class="sec" id="s-missed"><h2>Needs a decision <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>'
+      + '<p class="why">You reached someone here and the callback was missed or never given a time. For each one: call back, set a callback time in Nooks, or reject the account. Grouped by what happened on the last conversation, most urgent group first. In each group the newest conversations are on top, then the highest predicted revenue.</p>';
     if (reqErr) h += '<div class="empty" role="alert" style="border-color:var(--late);color:var(--late)">' + esc(reqErr) + '</div>';
     if (!accs.length) return h + '<div class="empty">Nothing here right now.</div></section>';
     // The whole-team view only loads every rep's history when this tab is opened.
-    if (sel === '*' && focus !== 'missed') return section('missed', 'Missed callbacks and no reminder', 'Open the Missed tab to see these grouped by what happened on the last call.', accs, byCb);
+    if (sel === '*' && focus !== 'missed') return section('missed', 'Needs a decision', 'Open Needs a decision to see these grouped by what happened on the last call.', accs, byCb);
     var need = {}; accs.forEach(function (a) { if (a.email && !HIST[a.email]) need[a.email] = 1; });
     Object.keys(need).forEach(function (em) { if (!HLOAD[em]) loadHist(em).then(function () { render(); }); });
     var by = {}; accs.forEach(function (a) { var H = HIST[a.email], ok = !!H; var T = triage(a, ok && !H.__error ? (H[a.id] || []) : [], ok); a._T = T; (by[T.g] = by[T.g] || []).push(a); });
