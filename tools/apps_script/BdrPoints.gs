@@ -43,6 +43,9 @@ var BDR_POINTS = {
   lookbackDays: 730
 };
 
+// Apps Script refuses a URL over about 2,000 characters, and the query travels in the URL, so ID lists go in small batches.
+var BDR_ID_BATCH = 30;
+
 var BDR_OPP_FIELDS = 'Id, Name, StageName, IsWon, IsClosed, CloseDate, CreatedDate, RecordType.Name, ' +
   'Opportunity_Creator__r.Name, Demo_Set_Date__c, Date_Held__c, Locations__c, Loss_Reason__c, AccountId, Account.Name, ' +
   'Account.ParentId, Account.Parent.Name, Account.RecordType.Name, Account.Monthly_Revenue_Prediction__c, ' +
@@ -72,8 +75,8 @@ function bdrPointsBuild_(auth, monthKeys, nowIso) {
   var parents = {};
   opps.forEach(function (o) { if (o.RecordType && o.RecordType.Name === 'Group Sale' && !(o.Account && o.Account.ParentId)) parents[o.AccountId] = true; });
   var parentIds = Object.keys(parents), children = [];
-  for (var i = 0; i < parentIds.length; i += 100) {
-    var ids = parentIds.slice(i, i + 100).map(function (x) { return "'" + x + "'"; }).join(',');
+  for (var i = 0; i < parentIds.length; i += BDR_ID_BATCH) {
+    var ids = parentIds.slice(i, i + BDR_ID_BATCH).map(function (x) { return "'" + x + "'"; }).join(',');
     children = children.concat(query_(auth, 'SELECT ' + BDR_OPP_FIELDS + ' FROM Opportunity WHERE IsWon = true AND CloseDate >= ' + since +
       " AND RecordType.Name != 'Group Sale' AND Account.ParentId IN (" + ids + ')'));
   }
@@ -88,8 +91,8 @@ function bdrPointsBuild_(auth, monthKeys, nowIso) {
       history = query_(auth, hq + ' AND Opportunity.Opportunity_Creator__r.Name IN (' + names + ')');
       var mine = {}; opps.forEach(function (o) { mine[o.Id] = true; });
       var others = children.filter(function (c) { return !mine[c.Id]; }).map(function (c) { return c.Id; });
-      for (var j = 0; j < others.length; j += 100) {
-        history = history.concat(query_(auth, hq + ' AND OpportunityId IN (' + others.slice(j, j + 100).map(function (x) { return "'" + x + "'"; }).join(',') + ')'));
+      for (var j = 0; j < others.length; j += BDR_ID_BATCH) {
+        history = history.concat(query_(auth, hq + ' AND OpportunityId IN (' + others.slice(j, j + BDR_ID_BATCH).map(function (x) { return "'" + x + "'"; }).join(',') + ')'));
       }
     } catch (e) {
       // Without history the lock can't be applied. Say so on every row instead of showing numbers that look final.
