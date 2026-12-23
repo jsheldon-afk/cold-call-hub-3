@@ -26,7 +26,7 @@ function setupMeezHistory() {
 
 function refreshMeezHistory(e) {
   if (e && e.triggerUid && !meezWorkHours_()) return;
-  var inMeez = "(SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback'))";
+  var inMeez = "(SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused'))";
 
   // Account -> owner email (the tab it goes to).
   var owner = {};
