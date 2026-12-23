@@ -109,6 +109,23 @@
   .t-now { background: var(--done-lt); color: var(--done); }
   .t-fin { background: #EBEEF8; color: #3B4A85; }
   .why-line { padding: 0 16px 10px; font-size: 14px; color: var(--late); }
+  .card-line { padding: 0 16px 6px; font-size: 15.5px; font-weight: 700; color: var(--ink); }
+  .card-line.late { color: var(--late); } .card-line.due { color: var(--mob); } .card-line.cb { color: var(--cb); } .card-line.done { color: var(--done); }
+  .card-line span { font-weight: 400; font-size: 14px; color: var(--muted); margin-left: 10px; } .card-line .ch2 { margin-left: 0; }
+  .chips2 { display:flex; flex-wrap:wrap; gap: 6px; padding: 2px 16px 8px; }
+  .chips2 .chip { font-size: 13.5px; padding: 4px 11px; border-radius: 8px; background: var(--blue-lt); color: var(--blue-dk); text-decoration: none; }
+  .chips2 .chip b { font-weight: 600; margin-left: 4px; }
+  .know { padding: 0 16px 12px; font-size: 13.5px; color: var(--muted); }
+  .acc-d { border-top: 1px solid var(--border); padding: 4px 0 0; }
+  .pg { margin: 12px 16px 2px; font-size: 13px; font-weight: 600; color: var(--muted); } .pg span { font-weight: 400; margin-left: 6px; }
+  .dr-ppl .pg { margin-left: 0; }
+  .ct td.act { text-align: right; } .ct td.act .tag { white-space: normal; } .acc table.ct td.act { width: 18%; }
+  .why-tag { font-size: 13px; font-weight: 600; color: var(--orange); cursor: help; }
+  .btn.sm { font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); font-family: inherit; cursor: pointer; }
+  .btn.sm:hover { border-color: var(--mob); color: var(--mob); }
+  .acc-f { display:flex; flex-wrap:wrap; gap: 8px; align-items:center; padding: 12px 16px 14px; border-top: 1px solid var(--border); margin-top: 8px; }
+  .acc-f .btn { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); text-decoration: none; font-family: inherit; cursor: pointer; }
+  .acc-f .btn:hover { border-color: var(--mob); color: var(--mob); }
   .why-line.cb { color: var(--cb); }
   .grp { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-size: 19px; font-weight: 700; margin: 22px 0 2px; display:flex; align-items:baseline; gap: 8px; }
   .grp span { font-family: 'Barlow', sans-serif; font-size: 13px; font-weight: 600; color: var(--late); background: var(--late-lt); border-radius: 999px; padding: 1px 9px; }
@@ -309,7 +326,7 @@
     <p><b>Left to call</b> is everything on your Nooks list today: calls due today plus calls from earlier days you haven't made yet (red, oldest first). It's the same list as the bars at the top.</p>
     <p><b>Callbacks</b> are owners you reached, on the date of your Nooks reminder. <b>Missed</b> means the date passed with no call logged; <b>no reminder</b> means you reached the owner but never set one.</p>
     <p><b>Next up</b>: due, but today's list was already full (or the restaurant is closed). Meez adds these back to your list as soon as there's room, oldest first, so clearing overdue calls is what makes room. Nothing to do on them until they're on your list.</p>
-    <p>Dots show the cadence step: filled is done, open is to go, out of 4. <b>Not in cadence</b> rows are numbers Meez has never called, like an owner's mobile; <b>Cadence done</b> rows already went through Meez. Gatekeepers aren't listed.</p>
+    <p>Each account says what to do now. <b>Details</b> shows every number: what you're calling today, what's in the cadence for later, and what Meez isn't calling and why. Dots show the cadence step: filled is done, open is to go, out of 4. Add, Remove and Reject account take effect on Meez's next morning run.</p>
     <p><b>History</b> (click a restaurant's name) shows everything on the account from the last 90 days: calls with your notes and the Nooks AI summary, emails, replies, texts, notes and demos, plus what to do next and who to ask for. Quiet calls (no answer, voicemail) fold into one line. It refreshes every 30 minutes.</p>
     <p>Something look wrong? Ask in <b>#meez-help-me</b> in Slack.</p>
   </div>
@@ -470,48 +487,138 @@
     if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
     return '';
   }
+  // ---------- account card (James 12/23): closed = what to do now; Details = every number, grouped by what Meez is
+  // doing with it, with the reason in plain words and Add / Remove on the row. Requests apply on the next morning run.
+  var openCards = {};
+  var NOW_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1 }, TODAY_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1, done: 1, cb_done: 1 };
+  // Disqualify: the request web app accepts it from its 12/23 deployment (version 2; the code lives in MeezTab.gs of the
+  // "Sales Tracker Data — Salesforce refresh" Apps Script project) and Meez applies it like a Business Closed call.
+  var DQ_LIVE = true;
+  var DQ_REASONS = ['Business Closed', 'Duplicate Restaurant', 'Fast Casual', 'Not a Restaurant', 'Out of Geographic Target', 'Cash Only', 'Hotel Restaurant', 'Venue/Club', 'Campus/Resort/Private', 'DNC', 'Rewards Network Partner'];
+  function d10(p) { return String(p || '').replace(/\D/g, '').slice(-10); }
+  function canAsk() { return !!REQ_URL && !(REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0); }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function chIcon(ch) { return ch === 'Mobile' ? '📱' : '☎️'; }
+  // What Meez is not calling on this account, as numbers (a restaurant line is one row however many people are filed
+  // under it) and people (someone with no number of their own is reached through the restaurant line).
+  function notCalled(a) {
+    var inCad = {}, rows = [], lines = {}, order = [];
+    a.cs.forEach(function (c) { if (d10(c.phone)) inCad[d10(c.phone)] = c; });
+    a.other.forEach(function (o) {
+      if (o.role === 'Gatekeeper') return;                       // gatekeepers aren't Meez contacts
+      var badMob = !!(o.mobile && +o.bad_mobile), mob = badMob ? '' : o.mobile;
+      if (o.status === 'Done' && (inCad[d10(o.phone)] || inCad[d10(o.mobile)])) return;   // a finished copy of a number being called
+      if (+o.do_not_call) { rows.push({ o: o, num: '', why: 'Do not call', tip: 'Do Not Call is ticked on this contact in Salesforce.' }); return; }
+      if (badMob && !o.phone) { rows.push({ o: o, num: o.mobile, strike: 1, why: 'Bad mobile', tip: 'Bad Mobile is ticked in Salesforce, so Meez won\'t call it. Untick it if the number is good.' }); return; }
+      if (mob) {
+        var same = inCad[d10(mob)];
+        rows.push({ o: o, num: mob, mob: 1, why: same ? 'Same number as ' + cname(same.contact, same.channel) : o.status === 'Done' ? 'All calls made' : o.status === 'Opp' ? 'On an opportunity' : o.status ? 'Meez: ' + o.status : 'Never added',
+          tip: same ? 'This number is already being called on another contact, so Meez won\'t call it twice.' : o.status ? 'This contact already went through a Meez cadence.' : 'This mobile has never been in a Meez cadence.', add: !same && !o.status });
+        return;
+      }
+      if (!o.phone && cname(o.contact) === 'the restaurant line') return;   // an empty "<Restaurant> team" record says nothing
+      if (!o.phone) { rows.push({ o: o, num: '', why: 'No number', tip: 'No phone or mobile on this contact in Salesforce.' }); return; }
+      var k = d10(o.phone); if (!lines[k]) { lines[k] = []; order.push(k); } lines[k].push(o);
+    });
+    var out = [];
+    order.forEach(function (k) {
+      var L = lines[k], live = inCad[k], team = L.filter(function (o) { return cname(o.contact) === 'the restaurant line'; })[0] || L.filter(function (o) { return o.role === 'General'; })[0] || L[0];
+      var done = L.filter(function (o) { return o.status; })[0];
+      if (!live) out.push({ line: 1, o: team, num: team.phone, why: done ? (done.status === 'Done' ? 'All calls made' : 'Meez: ' + done.status) : 'Not in the cadence',
+        tip: done ? 'The restaurant line already went through a Meez cadence.' : 'Meez is not calling the restaurant\'s main number on this account.', add: !done });
+      L.forEach(function (o) { if (cname(o.contact) !== 'the restaurant line') out.push({ o: o, num: '', why: 'No direct number, ask on the restaurant line', tip: 'The only number on this contact is the restaurant line, ' + o.phone + '. Ask for them when you call it.' }); });
+    });
+    return out.filter(function (r) { return r.line; }).concat(rows, out.filter(function (r) { return !r.line; }));
+  }
+  function reqCell(action, a, cid, nm, label, tip) {
+    if (!canAsk()) return '';
+    var r = reqFor(action, a.id, cid), st = reqState(r);
+    if (r && r.status === 'Requested') return '<span class="tag t-cb" title="Asked by ' + esc(r.requester_email) + '. Meez makes the change on its next morning run.">' + (action === 'add_contact' ? 'Added next run' : 'Off next run') + '</span>';
+    if (st) return st;
+    return '<button type="button" class="btn sm" data-req="' + action + '" data-aid="' + esc(a.id) + '" data-cid="' + esc(cid) + '" data-nm="' + esc(nm) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + label + '</button>';
+  }
+  function inRow(a, c) {
+    var tel = telHref(c.phone), nm = cname(c.contact, c.channel), line = nm === 'the restaurant line';
+    return '<tr><td class="who">' + (line ? '<a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">Restaurant line</a>'
+        : '<a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>' + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : ''))
+      + '<div class="hist">' + lastCallText(c) + '</div></td>'
+      + '<td class="ch">' + chIcon(c.channel) + ' ' + (c.channel === 'Mobile' ? 'Mobile' : 'Restaurant line') + '</td>'
+      + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
+      + '<td class="st">' + (c.status === 'Active' ? steps(c) : '') + stateTag(c) + '</td>'
+      + '<td class="act">' + reqCell('remove_contact', a, c.contact_id, c.contact, 'Remove', 'Meez stops calling this number on its next morning run and won\'t pick it again.') + '</td></tr>';
+  }
+  function outRow(a, r) {
+    var o = r.o, tel = r.strike ? '' : telHref(r.num);
+    return '<tr class="oth"><td class="who">' + (r.line ? '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">Restaurant line</a>'
+        : '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(String(o.contact || '(no name)').replace(/\s*-+\s*$/, '')) + '</a>' + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '')) + '</td>'
+      + '<td class="ch">' + (r.line ? '☎️ Restaurant line' : r.mob ? '📱 Mobile' : '') + '</td>'
+      + '<td class="ph">' + (r.strike ? '<s>' + esc(r.num) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(r.num) + '</a>' : '') + '</td>'
+      + '<td class="st"><span class="why-tag" title="' + esc(r.tip) + '">' + esc(r.why) + '</span></td>'
+      + '<td class="act">' + (r.add ? reqCell('add_contact', a, o.contact_id, r.line ? 'the restaurant line' : o.contact, 'Add', 'Meez starts calling this number on its next morning run.') : '') + '</td></tr>';
+  }
+  function peopleHTML(a) {
+    var now = a.cs.filter(function (c) { return TODAY_KS[c.k]; }), later = a.cs.filter(function (c) { return !TODAY_KS[c.k]; }), out = notCalled(a), h = '';
+    var grp = function (t, sub, rows) { return rows ? '<h4 class="pg">' + t + (sub ? ' <span>' + sub + '</span>' : '') + '</h4><table class="ct">' + rows + '</table>' : ''; };
+    h += grp('Calling today', '', now.map(function (c) { return inRow(a, c); }).join(''));
+    h += grp('In the cadence, not due today', '', later.map(function (c) { return inRow(a, c); }).join(''));
+    h += grp('Not being called', 'hover a reason for why', out.map(function (r) { return outRow(a, r); }).join(''));
+    return h || '<p class="know">No contacts on this account yet.</p>';
+  }
+  function newContactLink(a) {
+    if (!/^[A-Za-z0-9]{15,18}$/.test(String(a.id))) return '';
+    return '<a class="btn" target="_blank" rel="noopener" href="' + esc(SF.replace('/lightning/r/', '/lightning/o/') + 'Contact/new?defaultFieldValues=' + encodeURIComponent('AccountId=' + a.id + ',Contact_Role__c=Decisionmaker'))
+      + '" title="Opens Salesforce with this account filled in. Add the mobile and keep Contact Role = Decisionmaker: Meez starts calling it on its next morning run.">+ New contact in Salesforce</a>';
+  }
+  // Reject Account: temp reject (try again in 90 days) or disqualify (never call again), each with its reasons.
+  function rejectHTML(a) {
+    if (!canAsk()) return '';
+    var r = reqFor('temp_reject', a.id, '') || null, d = reqFor('disqualify', a.id, '') || null;
+    var st = (d && reqState(d)) || (r && reqState(r));
+    if (st) return st;
+    var opt = function (act) { return function (x) { return '<option value="' + act + '|' + esc(x) + '">' + esc(x) + '</option>'; }; };
+    return '<select class="btn" data-req="reject" data-aid="' + esc(a.id) + '" aria-label="Reject ' + esc(a.name) + '"><option value="">Reject account…</option>'
+      + '<optgroup label="Temp reject: try again in 90 days">' + TR_REASONS.map(opt('temp_reject')).join('') + '</optgroup>'
+      + (DQ_LIVE ? '<optgroup label="Disqualify: never call again">' + DQ_REASONS.map(opt('disqualify')).join('') + '</optgroup>' : '') + '</select>'
+      + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '');
+  }
+  function cardLine(a) {
+    var now = a.cs.filter(function (c) { return NOW_KS[c.k]; }), cb = a.cs.some(function (c) { return c.k === 'missed' || c.k === 'cb_miss' || c.k === 'cb_today' || c.k === 'cb_none'; });
+    var na = nextAction(a, []);
+    if (cb || !now.length) return '<div class="card-line ' + (na[0] || 'plain') + '">' + na[1] + '<span>' + na[2] + '</span></div>';
+    var late = Math.max.apply(null, now.map(function (c) { return c.late || 0; }));
+    return '<div class="card-line ' + (late ? 'late' : 'due') + '">Call ' + plural(now.length, 'number') + ' now<span>' + (late ? plural(late, 'workday') + ' overdue' : 'due today') + '</span></div>';
+  }
   function accHTML(a, lead) {
-    var tags = [];
+    var tags = [], open = !!openCards[a.id];
     if (a.cs.some(function (c) { return +c.callable_now === 1 && (c.k === 'due' || c.k === 'behind'); })) tags.push('<span class="tag t-now" title="Restaurant is open (or opens within the hour), so you can call now">Callable now</span>');
     if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
     var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
     var stc = a.has('behind') || a.has('cb_miss') || a.has('cb_none') ? 's-late' : a.has('due') ? 's-due' : a.has('cb_today') || a.has('cb_up') ? 's-cb' : a.has('done') || a.has('cb_done') ? 's-done' : '';
     var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
-      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('') + '<button type="button" class="hbtn" data-acc="' + esc(a.id) + '">History</button></span></div>' + (lead == null ? whyLine(a) : lead) + '<table class="ct">';
-    a.cs.forEach(function (c) {
-      var tel = telHref(c.phone), hist = c.hist || [];
-      h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>'
-        + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '')
-        + (hist.length > 1 ? '<div class="hist">Calls: ' + hist.slice(-6).map(function (x) { return esc(shortDay(x.d)) + ' ' + esc(x.res); }).join(' · ') + '</div>' : '') + '</td>'
-        + '<td class="ch">' + (c.channel === 'Mobile' ? '📱 Mobile' : c.channel === 'Restaurant' ? '☎️ Restaurant line' : esc(c.channel || '')) + '</td>'
-        + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
-        + '<td class="st">' + (c.status === 'Active' ? steps(c) : '') + stateTag(c) + '</td>'
-        + '<td class="dt hide-sm">' + lastCallText(c) + '</td></tr>';
-    });
-    var digits = function (p) { return String(p || '').replace(/\D/g, '').slice(-10); };
-    var inCad = {}; a.cs.forEach(function (c) { if (digits(c.phone)) inCad[digits(c.phone)] = 1; });
-    // Gatekeepers aren't Meez contacts (Meez only calls decision-maker mobiles and the restaurant line), so they're left out.
-    a.other.filter(function (o) { return o.role !== 'Gatekeeper' && !(o.status === 'Done' && (inCad[digits(o.phone)] || inCad[digits(o.mobile)])); }).forEach(function (o) {
-      var badMob = !!(o.mobile && +o.bad_mobile);
-      var num = (badMob ? '' : o.mobile) || o.phone, tel = telHref(num), isMob = !!o.mobile;
-      h += '<tr class="oth"><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(o.contact || '(no name)') + '</a>'
-        + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '') + '</td>'
-        + '<td class="ch">' + (isMob ? '📱 Mobile' : '☎️ Phone') + '</td>'
-        + '<td class="ph">' + (+o.do_not_call ? 'Do not call' : badMob ? '<s title="Marked Bad Mobile in Salesforce">' + esc(o.mobile) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
-        + '<td class="st">' + (badMob ? '<span class="tag t-miss" title="Bad Mobile is checked on this contact in Salesforce, so Meez won\'t call it. Uncheck it if the number is good.">Bad mobile</span>'
-          : inCad[digits(num)] ? '<span class="tag t-fin" title="This number is already being called on another contact on this account, so Meez won\'t call it twice.">Same number as above</span>' : o.status
-          ? '<span class="tag t-fin" title="This contact already went through Meez (' + esc(o.status) + '). Info you get from them counts for the account.">' + (o.status === 'Done' ? 'Cadence done' : o.status === 'Opp' ? 'On an opp' : 'Meez: ' + esc(o.status)) + '</span>'
-          : '<span class="tag t-up" title="This contact has never been in a Meez cadence. Info you get from them counts for the account.">Not in cadence</span>') + '</td>'
-        + '<td class="dt hide-sm">' + esc(o.role === 'Decisionmaker' ? 'Decision maker' : o.role || '') + '</td></tr>';
-    });
-    return h + '</table></div>';
+      + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('')
+      + '<button type="button" class="hbtn" data-tog="' + esc(a.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide details ▴' : 'Details ▾') + '</button></span></div>';
+    h += lead == null ? cardLine(a) : lead;
+    var now = a.cs.filter(function (c) { return NOW_KS[c.k]; });
+    if (now.length && !open) h += '<div class="chips2">' + now.map(function (c) {
+      var tel = telHref(c.phone), nm = cname(c.contact, c.channel);
+      return '<a class="chip"' + (tel ? ' href="' + esc(tel) + '"' : '') + ' title="' + esc(c.phone || '') + '">' + chIcon(c.channel) + ' ' + esc(nm === 'the restaurant line' ? 'Restaurant line' : nm) + (c.title && nm !== 'the restaurant line' ? ', ' + esc(c.title) : '')
+        + ' <b>call ' + stepOf(c) + ' of ' + MAX_STEPS + '</b></a>'; }).join('') + '</div>';
+    var out = notCalled(a), addable = out.filter(function (r) { return r.add; }), noLine = !a.cs.some(function (c) { return c.channel === 'Restaurant'; });
+    var called = a.cs.some(function (c) { return (c.hist || []).length || c.last_call || +c.attempt > 0; });
+    var know = [a.cs.some(function (c) { return +c.dm_connect === 1; }) ? 'A decision maker was reached here before.' : called ? 'No one reached yet.' : 'Not called yet.'];
+    if (noLine) know.push('No restaurant line in the cadence.');
+    if (addable.length) know.push(plural(addable.length, 'number') + ' you could add.');
+    if (!open) h += '<div class="know">' + know.join(' ') + '</div>';
+    if (open) h += '<div class="acc-d">' + peopleHTML(a) + '<div class="acc-f tri-r">' + newContactLink(a)
+      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + rejectHTML(a) + '</div></div>';
+    return h + '</div>';
   }
   function section(key, title, why, accs, sortFn) {
     accs = accs.slice().sort(sortFn);
     var n = shown[key] || SHOW, h = '<section class="sec" id="s-' + key + '"><h2>' + esc(title) + ' <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>';
     if (why) h += '<p class="why">' + why + '</p>';
     if (!accs.length) return h + '<div class="empty">Nothing here right now.</div></section>';
-    h += accs.slice(0, n).map(accHTML).join('');
+    h += accs.slice(0, n).map(function (a) { return accHTML(a); }).join('');   // not map(accHTML): the index would land in `lead` and print on the card
     if (accs.length > n) h += '<button class="more" data-more="' + key + '">Show ' + Math.min(SHOW, accs.length - n) + ' more of ' + (accs.length - n) + '</button>';
     return h + '</section>';
   }
@@ -863,7 +970,7 @@
   }
   // ---------- Requests to Meez ----------
   function reqFor(action, aid, cid) {   // the newest request of this kind, if any
-    var r = REQS.filter(function (x) { return x.action === action && x.account_id === aid && (action === 'temp_reject' || x.contact_id === cid) && x.status !== 'Cancelled'; });
+    var r = REQS.filter(function (x) { return x.action === action && x.account_id === aid && (action === 'temp_reject' || action === 'disqualify' || x.contact_id === cid) && x.status !== 'Cancelled'; });
     return r[r.length - 1] || null;
   }
   function reqState(r) {
@@ -883,10 +990,8 @@
       var r2 = reqFor('remove_contact', a.id, c.contact_id);
       h += live(r2) || reqState(r2) ? reqState(r2) : '<button type="button" class="btn" data-req="remove_contact" data-aid="' + esc(a.id) + '" data-cid="' + esc(c.contact_id) + '" data-nm="' + esc(c.contact) + '" title="Stops this callback. Meez won\'t pick this contact again.">Take ' + esc(cname(c.contact, c.channel)) + ' off</button>';
     }
-    var r3 = reqFor('temp_reject', a.id, '');
-    h += live(r3) || reqState(r3) ? reqState(r3) : '<select class="btn" data-req="temp_reject" data-aid="' + esc(a.id) + '" aria-label="Temp reject ' + esc(a.name) + '"><option value="">Temp reject…</option>'
-      + TR_REASONS.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>';
-    return '<p class="tri-b tri-r"><span class="lbl">Ask Meez:</span>' + h + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '') + '</p>';
+    h += rejectHTML(a);
+    return '<p class="tri-b tri-r"><span class="lbl">Ask Meez:</span>' + h + '</p>';
   }
   var idTok = null;
   function idToken() {   // a short-lived Google token that proves who is asking (email only)
@@ -1043,11 +1148,7 @@
       : 'Meez keeps calling this account. To pause it, set a callback time in Nooks on your next call.') + '</p>';
     // same gate as the Ask Meez buttons; Meez itself checks the account is in the asker's book (managers: any book)
     if (!REQ_URL || (REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0)) return h + '</section>';
-    var r = reqFor('temp_reject', a.id, '');
-    if (r && (r.status === 'Requested' || reqState(r))) return h + '<p class="tri-b tri-r">' + reqState(r) + '</p></section>';
-    return h + '<p class="tri-b tri-r"><span class="lbl">Finished with it?</span><select class="btn" data-req="temp_reject" data-aid="' + esc(a.id) + '" aria-label="Done with ' + esc(a.name) + '">'
-      + '<option value="">Done with this account…</option>' + TR_REASONS.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>'
-      + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '') + '</p></section>';
+    return h + '<p class="tri-b tri-r"><span class="lbl">Finished with it?</span>' + rejectHTML(a) + '</p></section>';
   }
   function drawerHTML(a, ev, state) {
     var na = nextAction(a, ev), bp = bestPerson(a, ev);
@@ -1092,21 +1193,7 @@
     if (upcoming.length) h += '<section class="dr-up"><h3>Coming up</h3><ul>' + upcoming.map(function (e) {
       return '<li><span class="d">' + esc(label(e.due)) + '</span>' + esc(e.title) + '</li>'; }).join('') + '</ul></section>';
 
-    h += '<section class="dr-ppl"><h3>People</h3><table class="ct">';
-    var dg = function (p) { return String(p || '').replace(/\D/g, '').slice(-10); }, live = {};
-    a.cs.forEach(function (c) { if (dg(c.phone)) live[dg(c.phone)] = c.contact_id; });
-    a.cs.concat(a.other.filter(function (o) {
-      // gatekeepers aren't Meez contacts; a finished duplicate of a number already being called adds nothing
-      return o.role !== 'Gatekeeper' && !(o.status === 'Done' && (live[dg(o.phone)] || live[dg(o.mobile)]));
-    })).forEach(function (c) {
-      var num = c.phone || ((+c.bad_mobile ? '' : c.mobile) || ''), tel = telHref(num);
-      if (!c.k && (+c.bad_mobile ? '' : c.mobile) && !(live[dg(c.mobile)])) { num = c.mobile; tel = telHref(num); }   // show a person's own mobile first
-      var same = !c.k && live[dg(num)];
-      h += '<tr><td class="who"><a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>' + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : '') + '</td>'
-        + '<td class="ph">' + (+c.do_not_call ? 'Do not call' : tel ? '<a href="' + esc(tel) + '">' + esc(num) + '</a>' : '') + '</td>'
-        + '<td class="st">' + (c.k ? (c.status === 'Active' ? steps(c) : '') + stateTag(c) : same ? '<span class="tag t-fin" title="This number is already being called on another contact on this account.">Same number as above</span>' : c.status ? '<span class="tag t-fin">' + (c.status === 'Done' ? 'Cadence done' : esc(c.status)) + '</span>' : '<span class="tag t-up">Not in cadence</span>') + '</td></tr>';
-    });
-    h += '</table></section>';
+    h += '<section class="dr-ppl"><h3>People</h3>' + peopleHTML(a) + '<p class="tri-b tri-r">' + newContactLink(a) + '</p></section>';
 
     h += '<section class="dr-tl"><div class="tl-h"><h3>History</h3><span class="sm">last 90 days, newest first</span></div>';
     if (state === 'loading') h += '<p class="dr-empty">Loading history…</p>';
@@ -1244,12 +1331,17 @@
   document.addEventListener('change', function (ev) { if (ev.target.id === 'mm-hour') { hourSel = +ev.target.value; render(); } });
   var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
   document.addEventListener('change', function (ev) {
-    var sl = ev.target.closest && ev.target.closest('select[data-req="temp_reject"]'); if (!sl || !sl.value) return;
-    var aid = sl.getAttribute('data-aid'), a = accountFor(aid) || {}, reason = sl.value;
-    if (window.confirm('Done with ' + (a.name || 'this account') + '?\nMeez will temp reject it as "' + reason + '" on its next morning run, and it leaves your book.')) sendReq('temp_reject', aid, '', { reason: reason });
+    var sl = ev.target.closest && ev.target.closest('select[data-req="reject"]'); if (!sl || !sl.value) return;
+    var aid = sl.getAttribute('data-aid'), a = accountFor(aid) || {}, k = sl.value.indexOf('|'), act = sl.value.slice(0, k), reason = sl.value.slice(k + 1);
+    var msg = act === 'disqualify'
+      ? 'Disqualify ' + (a.name || 'this account') + ' as "' + reason + '"?\nIt leaves your book on the next morning run and is not called again.'
+      : 'Temp reject ' + (a.name || 'this account') + ' as "' + reason + '"?\nIt leaves your book on the next morning run and can come back after 90 days.';
+    if (window.confirm(msg)) sendReq(act, aid, '', { reason: reason });
     else sl.value = '';
   });
   document.addEventListener('click', function (ev) {
+    var tg = ev.target.closest('[data-tog]');
+    if (tg) { var tid = tg.getAttribute('data-tog'); openCards[tid] = !openCards[tid]; render(); return; }
     var ac = ev.target.closest('[data-acc]');
     if (ac) { openAccount(ac.getAttribute('data-acc')); return; }
     if (ev.target.closest('[data-close]')) { closeAccount(); return; }
@@ -1264,7 +1356,7 @@
     var rq = ev.target.closest('button[data-req]');
     if (rq) {
       var act = rq.getAttribute('data-req'), nm = rq.getAttribute('data-nm') || '';
-      if (window.confirm((act === 'add_contact' ? 'Ask Meez to add ' + nm + ' to a cadence?' : 'Ask Meez to take ' + nm + ' off? Meez won\'t pick this contact again.') + '\nMeez makes the change on its next morning run.'))
+      if (window.confirm((act === 'add_contact' ? 'Add ' + nm + ' to the cadence?' : 'Remove ' + nm + ' from the cadence? Meez won\'t pick this number again.') + '\nMeez makes the change on its next morning run.'))
         sendReq(act, rq.getAttribute('data-aid'), rq.getAttribute('data-cid'), { nm: nm });
       return;
     }
