@@ -28,7 +28,9 @@ function setupMeezTab() {
 var MEEZ_TAB = 'meez';
 var MEEZ_COLS = ['rep_email', 'rep', 'account_id', 'account', 'market', 'gmv', 'contact_id', 'contact', 'title', 'role',
   'phone', 'channel', 'status', 'attempt', 'priority', 'next_date', 'seq_start', 'seq_count', 'last_call',
-  'callable_now', 'dm_connect', 'assigned', 'calls', 'callable_from', 'callable_until', 'dm_conv_date'];
+  'callable_now', 'dm_connect', 'assigned', 'calls', 'callable_from', 'callable_until', 'dm_conv_date',
+  // callbacks by call time (Meez, 12/23): Missed Callback ticked, and the Nooks callback time on the contact it was set with
+  'missed', 'callback_time'];
 // Other contacts on the same accounts that Meez is NOT calling (e.g. an owner's mobile added after the cadence started).
 var MEEZ_OTHER_TAB = 'meez_other';
 var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call'];
@@ -40,8 +42,8 @@ function refreshMeezTab(e) {
     "Call_Attempt__c, Call_Priority__c, Next_Call_Date__c, Sequence_Start_Date__c, Sequence_Count__c, " +
     "Last_Call_Date__c, Callable_Now_Live__c, DM_Connect__c, AccountId, Account.Name, Account.Seated_Market__c, " +
     "Account.Monthly_Revenue_Prediction__c, Account.Owner.Name, Account.Owner.Email, Account.Distribution_Date__c, " +
-    "Callable_From__c, Callable_Until__c, Account.Last_DM_Conversation__c " +
-    "FROM Contact WHERE Call_Status__c IN ('Active','Callback')";
+    "Callable_From__c, Callable_Until__c, Account.Last_DM_Conversation__c, Missed_Callback__c, Callback_Time__c " +
+    "FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused')";
   var recs = MEEZ_QUERY(soql) || [];
   var calls = meezCalls_();
   var g = function (o, path) {
@@ -61,7 +63,8 @@ function refreshMeezTab(e) {
       g(r, 'Account.Distribution_Date__c'), (calls[r.Id] || []).join(';'),
       // Today's restaurant-line window (Meez writes it each morning; blank on mobiles / unknown hours) and the
       // account's last DM conversation date: what Callable Now (Live) uses, so the page can show callable by hour.
-      g(r, 'Callable_From__c'), g(r, 'Callable_Until__c'), g(r, 'Account.Last_DM_Conversation__c')
+      g(r, 'Callable_From__c'), g(r, 'Callable_Until__c'), g(r, 'Account.Last_DM_Conversation__c'),
+      r.Missed_Callback__c ? 1 : 0, g(r, 'Callback_Time__c')
     ];
   });
   var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk');
@@ -88,7 +91,7 @@ function refreshMeezTab(e) {
 function meezCalls_() {
   var out = {};
   var recs = MEEZ_QUERY("SELECT WhoId, CreatedDate, CallDisposition, Subject, TaskSubtype FROM Task WHERE WhoId IN " +
-    "(SELECT Id FROM Contact WHERE Call_Status__c IN ('Active','Callback')) AND CreatedDate = LAST_N_DAYS:" + MEEZ_CALL_DAYS +
+    "(SELECT Id FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused')) AND CreatedDate = LAST_N_DAYS:" + MEEZ_CALL_DAYS +
     " AND (TaskSubtype = 'Call' OR Subject LIKE 'Call:%') ORDER BY CreatedDate") || [];
   recs.forEach(function (t) {
     var nooks = t.TaskSubtype === 'Call', res;
@@ -105,8 +108,8 @@ function meezCalls_() {
 function meezOther_() {
   var rows = [];
   var recs = MEEZ_QUERY("SELECT Id, (SELECT Id, Name, Title, Contact_Role__c, MobilePhone, Phone, Call_Status__c, Bad_Mobile__c, DoNotCall " +
-    "FROM Contacts WHERE (Call_Status__c = null OR Call_Status__c NOT IN ('Active','Callback')) AND (MobilePhone != null OR Phone != null)) " +
-    "FROM Account WHERE Id IN (SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback'))") || [];
+    "FROM Contacts WHERE (Call_Status__c = null OR Call_Status__c NOT IN ('Active','Callback','Paused')) AND (MobilePhone != null OR Phone != null)) " +
+    "FROM Account WHERE Id IN (SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused'))") || [];
   recs.forEach(function (a) {
     ((a.Contacts && a.Contacts.records) || []).forEach(function (r) {
       rows.push([a.Id, r.Id, r.Name || '', r.Title || '', r.Contact_Role__c || '', r.MobilePhone || '', r.Phone || '',

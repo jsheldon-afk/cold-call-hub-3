@@ -263,6 +263,9 @@
   .empty-state h2 { font-size:18px; font-weight:500; color:#555; }
   .empty-state p { font-size:13px; max-width:380px; line-height:1.6; }
 
+  .meez-bar { grid-column:1/-1; display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--green-lt); border-radius:10px; padding:10px 14px; font-size:13px; color:var(--green); }
+  .meez-bar a { background:var(--green); color:#fff; font-weight:600; text-decoration:none; padding:6px 14px; border-radius:8px; white-space:nowrap; }
+  .meez-bar a:hover, .meez-bar a:focus { filter:brightness(1.1); }
   .footer-note { grid-column:1/-1; text-align:center; font-size:11px; color:var(--muted); font-style:italic; padding:8px 0 20px; }
   .dropdown::-webkit-scrollbar { width:6px; }
   .dropdown::-webkit-scrollbar-thumb { background:#DDD; border-radius:3px; }
@@ -1953,7 +1956,13 @@ function render() {
     + discContent
     + '</div>';
 
-  document.getElementById('main').innerHTML = ''
+  // One click from the call sheet to this account in My Meez: where it stands in the cadence, and the place to say you're
+  // done with it. Doing nothing there leaves it in the cadence.
+  var meezBar = /^[A-Za-z0-9]{15,18}$/.test(String(p.id || ''))
+    ? '<div class="meez-bar"><a href="mymeez.html#acc=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener">Open in My Meez ↗</a>'
+      + '<span>See where this account stands, or tell Meez you\'re done with it. Do nothing and Meez keeps calling.</span></div>'
+    : '';
+  document.getElementById('main').innerHTML = meezBar
     + '<div>' + leftCol + '</div>'
     + '<div>' + rightCol + '</div>'
     + '<div class="footer-note">⚑ Goal of every call: schedule the meeting — earn 20 minutes on a calendar.</div>';

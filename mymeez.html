@@ -190,6 +190,8 @@
   .dr-next.s-done { border-left-color: var(--done); } .dr-next.s-done b { color: var(--done); }
   #mm-dr-body h3 { font-size: 13.5px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
   #mm-dr-body .sm { color: var(--muted); font-size: 13.5px; margin: 0; }
+  .dr-decide { margin-top: 12px; background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 12px 18px; }
+  .dr-decide h3 { margin: 0 0 4px; } .dr-decide .tri-b { margin: 8px 0 0; }
   .dr-two { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; margin-top: 12px; }
   .dr-two > section, .dr-up, .dr-ppl { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
   .bp { margin: 0 0 4px; font-size: 16px; } .bp a { color: var(--mob); text-decoration: none; font-weight: 600; white-space: nowrap; }
@@ -370,6 +372,10 @@
   function classify(c) {
     var nd = c.next_date, lc = c.last_call, calledToday = lc === TODAY;
     c.calledToday = calledToday;
+    // Callbacks by call time (Meez, 12/23): Paused = this account is waiting for a callback set on another contact;
+    // missed = the callback day passed with no call, so Meez put it back at the top of the list.
+    if (c.status === 'Paused') { c.k = 'paused'; return; }
+    if (c.status === 'Active' && +c.missed) { c.k = calledToday ? 'done' : 'missed'; return; }
     if (c.status === 'Callback') {
       if (!nd) { c.k = 'cb_none'; return; }
       if (nd > TODAY) { c.k = 'cb_up'; return; }
@@ -430,11 +436,17 @@
       case 'cb_today': return '<span class="tag t-cb">Callback today</span>';
       case 'cb_done': return '<span class="tag t-done">Called back today</span>';
       case 'cb_miss': return '<span class="tag t-miss">Missed callback · ' + esc(label(c.next_date)) + '</span>';
+      case 'missed': return '<span class="tag t-miss">Missed callback</span>';
+      case 'paused': return '<span class="tag t-up" title="Waiting for the callback you set on this account. It keeps its place in the cadence.">Paused for callback</span>';
       case 'cb_followed': return '<span class="tag t-done">Called back ' + esc(label(c.last_call)) + '</span>';
       case 'cb_up': return '<span class="tag t-cb">Callback ' + esc(label(c.next_date)) + '</span>';
       case 'cb_none': return '<span class="tag t-miss">No reminder set</span>';
     }
     return '';
+  }
+  function cbClock(c) {   // the time of day on the Nooks callback, in the viewer's time zone
+    var t = c.callback_time ? new Date(c.callback_time) : null;
+    return t && !isNaN(t) ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
   }
   function shortDay(d) { return pd(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); }
   function lastCallText(c) {
@@ -761,6 +773,7 @@
     var f = function (k) { return a.cs.filter(function (c) { return c.k === k; }); };
     var demo = ev.filter(function (e) { return e.kind === 'opp' && e.open && e.due >= TODAY; })[0];
     var x;
+    if ((x = f('missed')[0])) return ['late', 'Call ' + who(x) + ' back now', 'You missed this callback, so Meez put the account back at the top of your list. Set a new callback time in Nooks if you agree one.'];
     if ((x = f('cb_miss')[0])) return ['late', 'Call ' + who(x) + ' back now', 'The callback was set for ' + esc(shortDay(x.next_date)) + ' and nobody has called since. Set a new Nooks reminder for the time you agree.'];
     if ((x = f('cb_none')[0])) return ['late', 'Set a Nooks reminder for ' + who(x), 'You reached them, but there\'s no callback date, so Meez can\'t remind you.'];
     if ((x = f('cb_today')[0])) return ['cb', 'Call ' + who(x) + ' back today', 'This is the callback you set in Nooks.'];
@@ -768,7 +781,7 @@
     if ((x = f('due')).length) return ['due', 'Call ' + x.map(who).join(' and ') + ' today', 'Call ' + stepOf(x[0]) + ' of ' + MAX_STEPS + '. Mobile and restaurant line go the same day.'];
     if (demo) return ['cb', 'Demo ' + esc(shortDay(demo.due)), esc(demo.title) + '. Confirm it the day before.'];
     if ((x = f('done').concat(f('cb_done'))).length) return ['done', 'Called today', 'Meez schedules the next call when it runs tomorrow morning.'];
-    if ((x = f('cb_up')[0])) return ['cb', 'Call ' + who(x) + ' back ' + esc(label(x.next_date)), 'Callback set in Nooks.'];
+    if ((x = f('cb_up')[0])) return ['cb', 'Call ' + who(x) + ' back ' + esc(label(x.next_date)) + (cbClock(x) ? ' at ' + esc(cbClock(x)) : ''), 'Callback set in Nooks. The whole account is paused until then' + (f('paused').length ? ', and its other numbers keep their place.' : '.')];
     if ((x = f('up').sort(function (p, q) { return p.next_date < q.next_date ? -1 : 1; })[0])) return ['', 'Next call ' + esc(label(x.next_date)), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' to ' + who(x) + '.'];
     if ((x = f('held')[0])) return ['', 'Next up', 'Due since ' + esc(shortDay(x.next_date)) + '. Today\'s list was full, so Meez adds it as soon as there\'s room (oldest first).'];
     return ['', 'Nothing scheduled', 'Meez picks this up on its next run.'];
@@ -1020,6 +1033,21 @@
     return out + '</ol>';
   }
 
+  // The one decision a rep makes here. Meez keeps calling until they say otherwise: a callback time in Nooks pauses the
+  // account, and Done (a temp reject with the reason) takes it off their name on the next morning run.
+  function decideHTML(a) {
+    var paused = a.cs.some(function (c) { return c.k === 'cb_up' || c.k === 'cb_today' || c.k === 'paused'; });
+    var h = '<section class="dr-decide"><h3>What happens next</h3><p class="sm">' + (paused
+      ? 'This account is paused for your callback. After that day Meez puts it back on your list by itself.'
+      : 'Meez keeps calling this account. To pause it, set a callback time in Nooks on your next call.') + '</p>';
+    // same gate as the Ask Meez buttons; Meez itself checks the account is in the asker's book (managers: any book)
+    if (!REQ_URL || (REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0)) return h + '</section>';
+    var r = reqFor('temp_reject', a.id, '');
+    if (r && (r.status === 'Requested' || reqState(r))) return h + '<p class="tri-b tri-r">' + reqState(r) + '</p></section>';
+    return h + '<p class="tri-b tri-r"><span class="lbl">Finished with it?</span><select class="btn" data-req="temp_reject" data-aid="' + esc(a.id) + '" aria-label="Done with ' + esc(a.name) + '">'
+      + '<option value="">Done with this account…</option>' + TR_REASONS.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>'
+      + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '') + '</p></section>';
+  }
   function drawerHTML(a, ev, state) {
     var na = nextAction(a, ev), bp = bestPerson(a, ev);
     // What we know leads with the last real conversation: a decision maker first, and never a wrong-number call.
@@ -1039,6 +1067,7 @@
       + '<a target="_blank" rel="noopener" href="' + sfLink('Account', a.id) + '">Open in Salesforce</a></p></div>'
       + '<button type="button" class="dr-x" data-close aria-label="Close">✕</button></header>';
     h += '<div class="dr-next s-' + (na[0] || 'none') + '"><b>' + na[1] + '</b><span>' + na[2] + '</span></div>';
+    h += decideHTML(a);
 
     h += '<div class="dr-two">';
     h += '<section><h3>Best person to reach</h3>' + (bp
@@ -1216,7 +1245,7 @@
   document.addEventListener('change', function (ev) {
     var sl = ev.target.closest && ev.target.closest('select[data-req="temp_reject"]'); if (!sl || !sl.value) return;
     var aid = sl.getAttribute('data-aid'), a = accountFor(aid) || {}, reason = sl.value;
-    if (window.confirm('Ask Meez to temp reject ' + (a.name || 'this account') + ' as "' + reason + '"?\nIt leaves your book on the next morning run.')) sendReq('temp_reject', aid, '', { reason: reason });
+    if (window.confirm('Done with ' + (a.name || 'this account') + '?\nMeez will temp reject it as "' + reason + '" on its next morning run, and it leaves your book.')) sendReq('temp_reject', aid, '', { reason: reason });
     else sl.value = '';
   });
   document.addEventListener('click', function (ev) {
