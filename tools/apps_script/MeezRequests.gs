@@ -1,7 +1,8 @@
 /**
  * Meez requests: the inbox behind the "Ask Meez" buttons on My Meez (mymeez.html).
  *
- * A rep asks for one of three changes: add a contact to a cadence, take a contact off, temp reject an account.
+ * A rep asks for one of four changes: add a contact to a cadence, take a contact off, temp reject an account, or
+ * disqualify it ("Reject account" on My Meez offers both; the disqualify reason travels in temp_reject_reason).
  * This script only SAVES the request as a row on the `meez_requests` tab. It never touches Salesforce.
  * Meez (seated-tech/meez, engine/hub_requests.py) reads the open rows on its morning run, checks each one the way it
  * checks an @Meez request in Slack (the account is in the rep's own book, the reason is one Meez allows, no open
@@ -21,9 +22,12 @@
 var MRQ_TAB = 'meez_requests';
 var MRQ_COLS = ['id', 'created_at', 'requester_email', 'action', 'account_id', 'contact_id', 'temp_reject_reason',
   'account', 'contact', 'status', 'detail', 'done_at'];
-var MRQ_ACTIONS = ['add_contact', 'remove_contact', 'temp_reject'];
+var MRQ_ACTIONS = ['add_contact', 'remove_contact', 'temp_reject', 'disqualify'];
 var MRQ_REASONS = ['Unable to connect to a human', 'GK Connect, Unable to Reach DM', 'DM Connect, Not Interested',
   'DM Connect, Timing Not Right', 'Language Barrier', 'Temp Closed', 'Fully Booked (Lilia, 4 Charles, etc.)', 'Churned Partner'];
+// Does Not Qualify values a rep can ask for (the same list as requests.disqualify_reasons in Meez's config).
+var MRQ_DQ_REASONS = ['Business Closed', 'Duplicate Restaurant', 'Fast Casual', 'Not a Restaurant', 'Out of Geographic Target', 'Cash Only',
+  'Hotel Restaurant', 'Venue/Club', 'Campus/Resort/Private', 'DNC', 'Rewards Network Partner'];
 var MRQ_CLIENT = '352874229289-tglifiln7raionffiran3a63p6verre0.apps.googleusercontent.com';   // the Cold Call Hub's Google sign-in
 var MRQ_SHEET = '1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk';
 
@@ -56,10 +60,12 @@ function mrqCheck_(b) {
   if (MRQ_ACTIONS.indexOf(action) < 0) return { error: 'Unknown request.' };
   var aid = mrqId_(b.account_id), cid = mrqId_(b.contact_id), reason = String(b.temp_reject_reason || '');
   if (!aid) return { error: 'No account on the request.' };
-  if (action !== 'temp_reject' && !cid) return { error: 'No contact on the request.' };
+  var onAccount = action === 'temp_reject' || action === 'disqualify';   // these two are about the account, not one contact
+  if (!onAccount && !cid) return { error: 'No contact on the request.' };
   if (action === 'temp_reject' && MRQ_REASONS.indexOf(reason) < 0) return { error: 'Pick a temp reject reason from the list.' };
+  if (action === 'disqualify' && MRQ_DQ_REASONS.indexOf(reason) < 0) return { error: 'Pick a disqualify reason from the list.' };
   var clip = function (s) { return String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/^[=+\-@]+/, '').slice(0, 120); };   // plain text in the sheet
-  return { row: { action: action, account_id: aid, contact_id: action === 'temp_reject' ? '' : cid, temp_reject_reason: action === 'temp_reject' ? reason : '',
+  return { row: { action: action, account_id: aid, contact_id: onAccount ? '' : cid, temp_reject_reason: onAccount ? reason : '',
     account: clip(b.account), contact: clip(b.contact), status: 'Requested', detail: '', done_at: '' } };
 }
 
