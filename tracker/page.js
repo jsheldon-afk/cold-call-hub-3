@@ -587,7 +587,7 @@
       const tr = document.createElement('tr'); tr.dataset.key = r.name;
       if (r.note) tr.title = r.note;
       tr.append(cell(r.role === 'AE BDR' ? r.name + ' · AE BDR' : r.name, 'st-name'), cell(num(r.demosSet, 0), 'n'), cell(num(r.demosHeld, 0), 'n'), cell(num(r.locations, 0), 'n'),
-        cell(r.multiplier == null ? '—' : num(r.multiplier, 1), 'n'), cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, P.pctThrough), pillCell(r.pacing));
+        cell(r.multiplier == null ? '—' : num(r.multiplier, 1), 'n'), cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, r.pctThrough == null ? P.pctThrough : r.pctThrough), pillCell(r.pacing));
       return tr;
     }));
   });
