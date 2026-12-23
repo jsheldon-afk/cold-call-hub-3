@@ -26,8 +26,8 @@
  * The rules themselves are in bdrPointsCompute_(), which is plain JavaScript with no Apps Script calls, so it can be
  * tested outside Apps Script (see tools/test_bdr_points.js).
  *
- * To turn it on: add this file to the project, then add one line to refresh() after the "Month tabs" block:
- *     refreshBdrPoints_(ss, auth, months, failures);
+ * It runs on its own 15-minute trigger, apart from refresh(), so a problem here can't hold up the tracker's other
+ * tabs. To turn it on: add this file to the project and run setupBdrPoints() once.
  */
 
 var BDR_POINTS = {
@@ -51,7 +51,35 @@ var BDR_OPP_FIELDS = 'Id, Name, StageName, IsWon, IsClosed, CloseDate, CreatedDa
   'Account.ParentId, Account.Parent.Name, Account.RecordType.Name, Account.Monthly_Revenue_Prediction__c, ' +
   'Account.Nationwide_Units__c, Account.Child_Accounts__c, Account.Parent.Nationwide_Units__c, Account.Parent.Child_Accounts__c';
 
-// Called from refresh(). months = [[y, m], [py, pm]] as refresh() builds them.
+// Run once: installs the 15-minute trigger and does a first refresh.
+function setupBdrPoints() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'refreshBdrPoints') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('refreshBdrPoints').timeBased().everyMinutes(15).create();
+  refreshBdrPoints();
+}
+
+// This month and last month, for the Digital BDRs. A failed run leaves the tabs as they were and shows as Failed
+// under Executions.
+function refreshBdrPoints() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(120000)) return; // another refresh in this project is still writing
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var auth = signIn_();
+    var now = new Date();
+    var y = Number(Utilities.formatDate(now, TZ, 'yyyy')), m = Number(Utilities.formatDate(now, TZ, 'M'));
+    var months = [[y, m], m === 1 ? [y - 1, 12] : [y, m - 1]];
+    var failures = [];
+    refreshBdrPoints_(ss, auth, months, failures);
+    if (failures.length) throw new Error(failures.join(' | '));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// months = [[y, m], [py, pm]].
 function refreshBdrPoints_(ss, auth, months, failures) {
   var result = null;
   runTab_(ss, 'bdr_points', failures, function () {
@@ -105,6 +133,7 @@ function bdrPointsBuild_(auth, monthKeys, nowIso) {
     cfg.reps.forEach(function (rep) {
       var r = bdrPointsCompute_({opps: opps, children: children, history: history, locks: locks}, rep, mk);
       r.summary.note = note;
+      r.summary.updatedAt = nowIso;
       summary.push(r.summary);
       detail = detail.concat(r.detail);
     });
