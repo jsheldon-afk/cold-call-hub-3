@@ -491,6 +491,9 @@
   // doing with it, with the reason in plain words and Add / Remove on the row. Requests apply on the next morning run.
   var openCards = {};
   var NOW_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1 }, TODAY_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1, done: 1, cb_done: 1 };
+  // Disqualify needs the request web app to know the action (tools/apps_script/MeezRequests.gs, redeployed). Until that
+  // is live the option stays hidden, so a rep never gets "Unknown request". Flip to true once the script is deployed.
+  var DQ_LIVE = false;
   var DQ_REASONS = ['Business Closed', 'Duplicate Restaurant', 'Fast Casual', 'Not a Restaurant', 'Out of Geographic Target', 'Cash Only', 'Hotel Restaurant', 'Venue/Club', 'Campus/Resort/Private', 'DNC', 'Rewards Network Partner'];
   function d10(p) { return String(p || '').replace(/\D/g, '').slice(-10); }
   function canAsk() { return !!REQ_URL && !(REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0); }
@@ -575,7 +578,7 @@
     var opt = function (act) { return function (x) { return '<option value="' + act + '|' + esc(x) + '">' + esc(x) + '</option>'; }; };
     return '<select class="btn" data-req="reject" data-aid="' + esc(a.id) + '" aria-label="Reject ' + esc(a.name) + '"><option value="">Reject account…</option>'
       + '<optgroup label="Temp reject: try again in 90 days">' + TR_REASONS.map(opt('temp_reject')).join('') + '</optgroup>'
-      + '<optgroup label="Disqualify: never call again">' + DQ_REASONS.map(opt('disqualify')).join('') + '</optgroup></select>'
+      + (DQ_LIVE ? '<optgroup label="Disqualify: never call again">' + DQ_REASONS.map(opt('disqualify')).join('') + '</optgroup>' : '') + '</select>'
       + (reqBusy[a.id] ? '<span class="lbl">Sending…</span>' : '');
   }
   function cardLine(a) {
