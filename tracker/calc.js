@@ -292,7 +292,7 @@ dash.calc('bdrs', {
     const count = (rows) => { const o = {}; (rows || []).forEach((r) => { o[r.creator] = (o[r.creator] || 0) + Number(r.n); }); return o; };
     const sets = count(set), helds = count(held);
     const adj = {}; (adjustments || []).filter((a) => String(a.month) === P.month).forEach((a) => { adj[a.rep] = (adj[a.rep] || 0) + (Number(a.points) || 0); });
-    return (roster || []).filter((r) => String(r.month) === P.month && r.role === 'BDR').map((r) => {
+    return (roster || []).filter((r) => String(r.month) === P.month && (r.role === 'BDR' || r.role === 'AE BDR')).map((r) => {
       const mine = (won || []).filter((w) => w['Opportunity_Creator__r.Name'] === r.name);
       let locations = 0, g24 = 0, g59 = 0, g10 = 0;
       mine.forEach((w) => {
