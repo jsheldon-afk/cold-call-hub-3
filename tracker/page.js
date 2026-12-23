@@ -581,12 +581,13 @@
 
   dash.draw('bdrs', (tb) => {
     const rows = ok('bdrs'), P = period();
-    if (!rows || !P) return waitOrFail(tb, 'bdrs', 8);
-    if (!rows.length) return emptyRow(tb, 8, 'No BDRs on this month’s roster yet.');
+    if (!rows || !P) return waitOrFail(tb, 'bdrs', 9);
+    if (!rows.length) return emptyRow(tb, 9, 'No BDRs on this month’s roster yet.');
     tb.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.name;
+      if (r.note) tr.title = r.note;
       tr.append(cell(r.name, 'st-name'), cell(num(r.demosSet, 0), 'n'), cell(num(r.demosHeld, 0), 'n'), cell(num(r.locations, 0), 'n'),
-        cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, P.pctThrough), pillCell(r.pacing));
+        cell(r.multiplier == null ? '—' : num(r.multiplier, 1), 'n'), cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, P.pctThrough), pillCell(r.pacing));
       return tr;
     }));
   });
