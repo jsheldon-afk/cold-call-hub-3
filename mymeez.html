@@ -514,7 +514,7 @@
   }
   // ---------- account card (James 12/23): closed = what to do now; Details = every number, grouped by what Meez is
   // doing with it, with the reason in plain words and Add / Remove on the row. Requests apply on the next morning run.
-  var openCards = {};
+  var openCards = {}, RETURNING = {};
   var NOW_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1 }, TODAY_KS = { missed: 1, cb_miss: 1, cb_today: 1, behind: 1, due: 1, done: 1, cb_done: 1 };
   // Disqualify: the request web app accepts it from its 12/23 deployment (version 2; the code lives in MeezTab.gs of the
   // "Sales Tracker Data — Salesforce refresh" Apps Script project) and Meez applies it like a Business Closed call.
@@ -608,6 +608,7 @@
   }
   function cardLine(a) {
     var now = a.cs.filter(function (c) { return NOW_KS[c.k]; }), cb = a.cs.some(function (c) { return c.k === 'missed' || c.k === 'cb_miss' || c.k === 'cb_today' || c.k === 'cb_none'; });
+    if (RETURNING[a.id]) return '<div class="card-line plain">Coming back to your list<span>An old callback. Meez returns these to the cadence, up to 25 a day.</span></div>';
     var na = nextAction(a, []);
     if (cb || !now.length) return '<div class="card-line ' + (na[0] || 'plain') + '">' + na[1] + '<span>' + na[2] + '</span></div>';
     var late = Math.max.apply(null, now.map(function (c) { return c.late || 0; }));
@@ -618,12 +619,12 @@
     if (a.cs.some(function (c) { return +c.callable_now === 1 && (c.k === 'due' || c.k === 'behind'); })) tags.push('<span class="tag t-now" title="Restaurant is open (or opens within the hour), so you can call now">Callable now</span>');
     if (a.cs.some(function (c) { return +c.dm_connect === 1; })) tags.push('<span class="tag t-dm">DM reached before</span>');
     var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
-    var stc = a.has('behind') || a.has('cb_miss') || a.has('cb_none') ? 's-late' : a.has('due') ? 's-due' : a.has('cb_today') || a.has('cb_up') ? 's-cb' : a.has('done') || a.has('cb_done') ? 's-done' : '';
+    var stc = RETURNING[a.id] ? '' : a.has('behind') || a.has('cb_miss') || a.has('cb_none') ? 's-late' : a.has('due') ? 's-due' : a.has('cb_today') || a.has('cb_up') ? 's-cb' : a.has('done') || a.has('cb_done') ? 's-done' : '';
     var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
       + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('')
       + '<button type="button" class="hbtn" data-tog="' + esc(a.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide details ▴' : 'Details ▾') + '</button></span></div>';
     h += lead == null ? cardLine(a) : lead;
-    var now = a.cs.filter(function (c) { return NOW_KS[c.k]; });
+    var now = RETURNING[a.id] ? [] : a.cs.filter(function (c) { return NOW_KS[c.k]; });
     if (now.length && !open) h += '<div class="chips2">' + now.map(function (c) {
       var tel = telHref(c.phone), nm = cname(c.contact, c.channel);
       return '<a class="chip"' + (tel ? ' href="' + esc(tel) + '"' : '') + ' title="' + esc(c.phone || '') + '">' + chIcon(c.channel) + ' ' + esc(nm === 'the restaurant line' ? 'Restaurant line' : nm) + (c.title && nm !== 'the restaurant line' ? ', ' + esc(c.title) : '')
@@ -791,7 +792,10 @@
     var byQueue = function (a, b) { return qRank(a) - qRank(b) || b.late - a.late || a.prio - b.prio || b.gmv - a.gmv; };
     var doneToday = A(function (a) { return (a.has('done') || a.has('cb_done')) && queue.indexOf(a) < 0; });
     var qTotal = queue.length + doneToday.length, qPct = qTotal ? Math.round(doneToday.length / qTotal * 100) : 0;
-    var nComing = held.length + up.length + cbUp.length;
+    // Old-style callbacks (missed, or never given a time) need no decision any more: with callbacks by call time (Meez,
+    // 12/24) a missed callback is back at the top of the next morning's list, and the old ones return up to 25 a day.
+    RETURNING = {}; cbMiss.forEach(function (a) { RETURNING[a.id] = 1; });
+    var nComing = held.length + up.length + cbUp.length + cbMiss.length;
     var chip = function (key, n, lab, cls, tip) {
       return '<button type="button" class="chip3 ' + (cls || '') + (focus === key ? ' on' : '') + '" data-focus="' + key + '" aria-pressed="' + (focus === key) + '" title="' + esc(tip) + '">' + lab + (n == null ? '' : ' <b>' + n + '</b>') + '</button>';
     };
@@ -833,8 +837,7 @@
       '<div class="qprog"><div class="qp-t"><b>' + doneToday.length + ' of ' + qTotal + '</b> accounts called today' + (lateAcc ? '<span>' + lateAcc + ' overdue</span>' : '') + '</div>'
         + '<div class="qp-b" role="img" aria-label="' + qPct + '% of today\'s accounts called"><i style="width:' + qPct + '%"></i></div></div>'
       + '<div class="chiprow"><span class="cg">Needs you</span>'
-        + chip('', queue.length, 'To do today', lateAcc ? 'late' : 'due', 'Your queue: callbacks first, then your call list, most overdue on top.')
-        + chip('missed', cbMiss.length, 'Needs a decision', cbMiss.length ? 'late' : '', 'You reached someone and the callback was missed or never given a time. Call back, set a time, or reject the account.')
+        + chip('', queue.length, 'To do today', lateAcc ? 'late' : 'due', 'Callbacks first, then your call list, most overdue on top.')
         + '<span class="cg sep">No action needed</span>'
         + chip('upcoming', nComing, 'Coming up', 'plain', 'Meez puts these on your list when it is their turn.')
         + chip('all', cadence.length, 'Everything in cadence', 'plain', 'Every account Meez is working, for reference.')
@@ -842,15 +845,16 @@
       + '</div>';
 
     var S = {
-      queue: section('queue', 'To do today', 'Work it top to bottom: callbacks you set for today, then missed callbacks, then your call list with the most overdue first. Each card says what to do; open Details for every number.', queue, byQueue),
+      queue: section('queue', 'To do today', 'Callbacks first, then your call list, most overdue on top.', queue, byQueue),
       funnel: funnel,
       tocall: section('tocall', 'Call now', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: missedSection(cbMiss),
       callbacks: section('callbacks', 'Callbacks today', 'Callbacks you set in Nooks for today. Call them back; these come before the cold calls.', cbToday, byGmv),
-      upcoming: section('upcoming', 'Coming up', 'No action needed. What goes on your list next. First, accounts already due that didn\'t fit on today\'s list, oldest first: Meez adds them as soon as there\'s room. Then calls and callbacks coming up in the next 5 workdays, by date.', held.slice().sort(byHeld).concat(up.concat(cbUp).sort(byNext)), function () { return 0; }),
+      upcoming: section('upcoming', 'Coming up', 'No action needed. Meez puts these on your list when it is their turn.', held.slice().sort(byHeld).concat(up.concat(cbUp).sort(byNext), cbMiss.slice().sort(byGmv)), function () { return 0; }),
       all: section('all', 'Everything in cadence', 'No action needed, for reference. Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
     };
-    var order = focus ? [focus] : (cbMiss.length ? ['queue', 'missed'] : ['queue']);
+    if (focus === 'missed') focus = '';
+    var order = focus ? [focus] : ['queue'];
     document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
   }
 
