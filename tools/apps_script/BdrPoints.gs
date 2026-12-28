@@ -89,11 +89,74 @@ function refreshBdrPoints() {
 function refreshBdrPoints_(ss, auth, months, failures) {
   var result = null;
   runTab_(ss, 'bdr_points', failures, function () {
-    var keys = months.map(function (ym) { return ym[0] + '-' + ('0' + ym[1]).slice(-2); });
-    result = bdrPointsBuild_(auth, keys, new Date().toISOString(), bdrRsNames_(ss));
+    result = bdrPointsBuild_(auth, keys_(months), new Date().toISOString(), bdrRsNames_(ss));
     return result.summary;
   });
-  if (result) runTab_(ss, 'bdr_points_detail', failures, function () { return result.detail; });
+  // The detail tab also carries the account list for everyone else on the BDR table (see bdrFlatDetail_).
+  if (result) runTab_(ss, 'bdr_points_detail', failures, function () {
+    return result.detail.concat(bdrFlatBuild_(auth, bdrFlatReps_(ss, keys_(months))));
+  });
+}
+
+function keys_(months) { return months.map(function (ym) { return ym[0] + '-' + ('0' + ym[1]).slice(-2); }); }
+
+// month -> the BDRs and AE BDRs on that month's roster who are on the flat 1 / 2 / 3 count (not in BDR_POINTS.reps).
+function bdrFlatReps_(ss, monthKeys) {
+  var out = {};
+  monthKeys.forEach(function (mk) { out[mk] = []; });
+  var sh = ss.getSheetByName('roster');
+  if (!sh) return out;
+  var v = sh.getDataRange().getDisplayValues(), head = v[0].map(String), mi = head.indexOf('month'), n = head.indexOf('name'), r = head.indexOf('role');
+  if (mi < 0 || n < 0 || r < 0) return out;
+  v.slice(1).forEach(function (row) {
+    var mk = String(row[mi]).trim(), name = String(row[n]).trim(), role = String(row[r]).trim();
+    if (out[mk] && name && (role === 'BDR' || role === 'AE BDR') && BDR_POINTS.reps.indexOf(name) < 0 && out[mk].indexOf(name) < 0) out[mk].push(name);
+  });
+  return out;
+}
+
+// The opps behind the tracker's flat counts (bdr_set / bdr_held / bdr_won), one row each, so the BDR table can list
+// the accounts under a rep's number. Same filter as those counts: credit to the Opportunity Creator, and a location
+// under a group is left out (the group's own opp carries it).
+function bdrFlatBuild_(auth, repsByMonth) {
+  var monthKeys = Object.keys(repsByMonth).sort(), all = {};
+  monthKeys.forEach(function (mk) { repsByMonth[mk].forEach(function (n) { all[n] = true; }); });
+  var names = Object.keys(all);
+  if (!names.length) return [];
+  var first = monthKeys[0] + '-01', last = bdrAddMonths_(monthKeys[monthKeys.length - 1], 1) + '-01';
+  var inRange = function (f) { return '(' + f + ' >= ' + first + ' AND ' + f + ' < ' + last + ')'; };
+  var opps = [];
+  for (var i = 0; i < names.length; i += 12) {
+    var list = names.slice(i, i + 12).map(function (n) { return "'" + n.replace(/'/g, "\\'") + "'"; }).join(',');
+    opps = opps.concat(query_(auth, 'SELECT Id, IsWon, CloseDate, RecordType.Name, Opportunity_Creator__r.Name, Demo_Set_Date__c, Date_Held__c, ' +
+      'Locations__c, Account.Name FROM Opportunity WHERE Opportunity_Creator__r.Name IN (' + list + ') AND Account.ParentId = null AND (' +
+      inRange('Demo_Set_Date__c') + ' OR ' + inRange('Date_Held__c') + ' OR (IsWon = true AND ' + inRange('CloseDate') + '))'));
+  }
+  return bdrFlatDetail_(opps, repsByMonth);
+}
+
+// Plain JavaScript: opps -> detail rows in the bdr_points_detail shape. 1 a set, 2 a hold, 3 a location won
+// (a Group Sale counts its # Locations Sold).
+function bdrFlatDetail_(opps, repsByMonth) {
+  var out = [];
+  function add(o, kind, day, tier, points) {
+    var mk = String(day || '').slice(0, 7), rep = o.Opportunity_Creator__r && o.Opportunity_Creator__r.Name;
+    if (!repsByMonth[mk] || repsByMonth[mk].indexOf(rep) < 0) return;
+    out.push({_month: mk, creator: rep, kind: kind, day: String(day).slice(0, 10), account: (o.Account && o.Account.Name) || '', group: '', tier: tier,
+      points: points, bonus: 0, note: '', oppId: o.Id});
+  }
+  opps.forEach(function (o) {
+    var group = o.RecordType && o.RecordType.Name === 'Group Sale';
+    var what = group ? 'Group' : 'Single location';
+    if (o.Demo_Set_Date__c) add(o, 'set', o.Demo_Set_Date__c, what, 1);
+    if (o.Date_Held__c) add(o, 'held', o.Date_Held__c, what, 2);
+    if (o.IsWon && o.CloseDate) {
+      var n = group ? Number(o.Locations__c) || 0 : 1;
+      add(o, 'won', o.CloseDate, group ? 'Group, ' + n + (n === 1 ? ' location' : ' locations') : what, 3 * n);
+    }
+  });
+  out.sort(function (a, b) { return a._month < b._month ? 1 : a._month > b._month ? -1 : a.creator < b.creator ? -1 : a.creator > b.creator ? 1 : a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+  return out;
 }
 
 // Everyone the roster tab lists as Restaurant Success (role RS), in any month.
