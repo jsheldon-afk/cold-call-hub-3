@@ -33,7 +33,7 @@ var MEEZ_COLS = ['rep_email', 'rep', 'account_id', 'account', 'market', 'gmv', '
   'missed', 'callback_time',
   // still running until the rep resolves it (James 12/28): the account's latest "PR – DM Not Interested" and
   // "PR – DM Booked Meeting" calls in the call window, as "yyyy-mm-dd|contact name", on any contact of the account
-  'dm_no', 'mtg'];
+  'dm_no', 'mtg'];   // looked up over the last 120 days
 // Other contacts on the same accounts that Meez is NOT calling (e.g. an owner's mobile added after the cadence started).
 var MEEZ_OTHER_TAB = 'meez_other';
 var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call'];
@@ -117,7 +117,7 @@ function meezNeeds_() {
   var out = {};
   try {
     var recs = MEEZ_QUERY("SELECT AccountId, Who.Name, CreatedDate, CallDisposition FROM Task WHERE TaskSubtype = 'Call' " +
-      "AND CreatedDate = LAST_N_DAYS:" + MEEZ_CALL_DAYS + " AND (CallDisposition LIKE 'PR%DM Not Interested' OR CallDisposition LIKE 'PR%Booked Meeting') " +
+      "AND CreatedDate = LAST_N_DAYS:120 AND (CallDisposition LIKE 'PR%DM Not Interested' OR CallDisposition LIKE 'PR%Booked Meeting') " +
       "AND AccountId IN (SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused')) ORDER BY CreatedDate") || [];
     recs.forEach(function (t) {
       var day = Utilities.formatDate(new Date(t.CreatedDate), 'America/New_York', 'yyyy-MM-dd');
