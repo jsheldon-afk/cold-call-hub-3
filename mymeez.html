@@ -134,6 +134,8 @@
   .t-over, .t-miss { background: var(--late-lt); color: var(--late); }
   .t-cb, .t-dm { background: var(--cb-lt); color: var(--cb); }
   .t-up { background: var(--orange-lt); color: var(--orange); }
+  .t-rej { background: var(--red-lt, #fbe9e7); color: var(--red, #b3261e); }
+  .card-rej { padding: 2px 16px 10px; }
   .t-now { background: var(--done-lt); color: var(--done); }
   .t-fin { background: #EBEEF8; color: #3B4A85; }
   .why-line { padding: 0 16px 10px; font-size: 14px; color: var(--late); }
@@ -151,7 +153,7 @@
   .btn.sm { font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); font-family: inherit; cursor: pointer; }
   .btn.sm:hover { border-color: var(--mob); color: var(--mob); }
   .acc-f { display:flex; flex-wrap:wrap; gap: 8px; align-items:center; padding: 12px 16px 14px; border-top: 1px solid var(--border); margin-top: 8px; }
-  .acc-f .btn { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); text-decoration: none; font-family: inherit; cursor: pointer; }
+  .acc-f .btn, .card-rej .btn { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink); background: var(--white); text-decoration: none; font-family: inherit; cursor: pointer; }
   .acc-f .btn:hover { border-color: var(--mob); color: var(--mob); }
   .why-line.cb { color: var(--cb); }
   .grp { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-size: 19px; font-weight: 700; margin: 22px 0 2px; display:flex; align-items:baseline; gap: 8px; }
@@ -481,6 +483,7 @@
       case 'cb_done': return '<span class="tag t-done">Called back today</span>';
       case 'cb_miss': return '<span class="tag t-up" title="An old callback with no callback time. Meez is putting these back on lists, up to 25 a day.">Old callback · ' + esc(label(c.next_date)) + '</span>';
       case 'missed': return '<span class="tag t-cb" title="The callback day passed with no call, so Meez put it back on your list.">Missed callback · on today\'s list</span>';
+      case 'ended': return '<span class="tag t-rej" title="You logged End Cadence on this account. Meez stopped calling it and is waiting for your reject reason.">Stopped · waiting on you</span>';
       case 'paused': return '<span class="tag t-up" title="Waiting for the callback you set on this account. It keeps its place in the cadence.">Paused for callback</span>';
       case 'cb_followed': return '<span class="tag t-done">Called back ' + esc(label(c.last_call)) + '</span>';
       case 'cb_up': return '<span class="tag t-cb">Callback ' + esc(label(c.next_date)) + (cbClock(c) ? ', ' + esc(cbClock(c)) : '') + '</span>';
@@ -609,7 +612,9 @@
   }
   // Where the account stands for the rep: prospecting, paused for a callback, back after a missed callback, or an old
   // callback Meez is returning. My Meez informs; the dialing order comes from the Nooks list (James 12/24).
+  var ENDED = {};
   function acctStatus(a) {
+    if (ENDED[a.id]) return { key: 'reject', cls: 't-rej', label: 'Ended by you · needs a reject reason', c: null };
     var cb = a.cs.filter(function (c) { return c.status === 'Callback' && c.callback_time; }).sort(function (p, q) { return p.callback_time < q.callback_time ? -1 : 1; })[0];
     if (cb) return { key: 'paused', cls: 't-cb', label: 'Callback set · account paused', c: cb };
     var ms = a.cs.filter(function (c) { return +c.missed; })[0];
@@ -620,6 +625,7 @@
   }
   function cardLine(a) {
     var st = acctStatus(a), line = function (h, sub) { return '<div class="card-line">' + h + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; };
+    if (st.key === 'reject') return line('Pick a reject reason', 'You logged End Cadence here, so nothing is being called.') + (rejectHTML(a) ? '<div class="card-rej">' + rejectHTML(a) + '</div>' : '');
     if (st.key === 'paused') { var d = nyDay(new Date(st.c.callback_time)), t = cbClock(st.c);
       return line(d <= TODAY ? 'Callback today' + (t ? ' at ' + esc(t) : '') : 'Paused until ' + esc(label(d)) + (t ? ', ' + esc(t) : ''), 'Callback with ' + esc(cname(st.c.contact, st.c.channel)) + '. The whole account waits until then.'); }
     if (st.key === 'old') return line('Coming back to your list', 'An old callback with no time on it. Meez returns these to the cadence, up to 25 a day.');
@@ -650,9 +656,9 @@
     var know = [a.cs.some(function (c) { return +c.dm_connect === 1; }) ? 'A decision maker was reached here before.' : called ? 'No decision maker reached yet.' : 'Not called yet.'];
     if (noLine) know.push('No restaurant line in the cadence.');
     if (addable.length) know.push(plural(addable.length, 'number') + ' you could add.');
-    if (!open) h += '<div class="know">' + know.join(' ') + '</div>';
+    if (!open && !ENDED[a.id]) h += '<div class="know">' + know.join(' ') + '</div>';
     if (open) h += '<div class="acc-d">' + peopleHTML(a) + '<div class="acc-f tri-r">' + newContactLink(a)
-      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + rejectHTML(a) + '</div></div>';
+      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + (ENDED[a.id] ? '' : rejectHTML(a)) + '</div></div>';
     return h + '</div>';
   }
   function section(key, title, why, accs, sortFn) {
@@ -789,6 +795,11 @@
     renderToday(rows);
     if (q) rows = rows.filter(function (c) { return (c.account + ' ' + c.contact + ' ' + c.phone).toLowerCase().indexOf(q) >= 0; });
     var accs = byAccount(rows);
+    // Ended by the rep (End Cadence disposition): Meez stopped the numbers and left one contact Paused so the account
+    // waits here for a reject reason. Judged on every contact of the account, not only the ones the search matched.
+    var liveSt = {}; ALL.forEach(function (c) { (liveSt[c.account_id] = liveSt[c.account_id] || []).push(c.status); });
+    ENDED = {}; Object.keys(liveSt).forEach(function (id) { if (liveSt[id].every(function (s) { return s === 'Paused'; })) ENDED[id] = 1; });
+    accs.forEach(function (a) { if (ENDED[a.id]) a.cs.forEach(function (c) { c.k = 'ended'; }); });
     var A = function (f) { return accs.filter(f); };
     var dueAcc = A(function (a) { return a.has('due') || a.has('done') && a.cs.some(function (c) { return c.next_date === TODAY; }); });
     var dueLeft = A(function (a) { return a.has('due'); });
@@ -824,6 +835,7 @@
     RETURNING = {}; cbOld.forEach(function (a) { RETURNING[a.id] = 1; });
     var cbWhen = function (a) { return a.cs.filter(function (c) { return c.status === 'Callback' && c.callback_time; }).map(function (c) { return c.callback_time; }).sort()[0] || ''; };
     var byCbWhen = function (a, b) { var x = cbWhen(a), y = cbWhen(b); return x < y ? -1 : x > y ? 1 : b.gmv - a.gmv; };
+    var needRej = A(function (a) { return ENDED[a.id]; });
     var nComing = held.length + up.length;
     var chip = function (key, n, lab, cls, tip) {
       return '<button type="button" class="chip3 ' + (cls || '') + (focus === key ? ' on' : '') + '" data-focus="' + key + '" aria-pressed="' + (focus === key) + '" title="' + esc(tip) + '">' + lab + (n == null ? '' : ' <b>' + n + '</b>') + '</button>';
@@ -844,12 +856,13 @@
     var ST = [['Not called yet', 'Assigned to you, no call logged.'], ['Called, no one reached', 'No answer or voicemail so far.'], ['Reached the restaurant', 'A gatekeeper picked up, no decision maker yet.'],
       ['Gatekeeper callback', 'The restaurant said when to call back. Callback set, or it needs a new time.'], ['Reached a decision maker', 'You spoke with an owner or decision maker.'],
       ['Decision maker callback', 'A callback with the decision maker. Set, or it needs a new time.']];
-    var stN = [0, 0, 0, 0, 0, 0]; accs.forEach(function (a) { stN[stageOf(a)]++; });
+    var fAccs = accs.filter(function (a) { return !ENDED[a.id]; });
+    var stN = [0, 0, 0, 0, 0, 0]; fAccs.forEach(function (a) { stN[stageOf(a)]++; });
     var stMax = Math.max.apply(null, stN.concat([1]));
-    var funnel = '<section class="sec" id="s-funnel"><h2>My funnel <span class="ct">' + plural(accs.length, 'account') + '</span></h2>'
+    var funnel = '<section class="sec" id="s-funnel"><h2>My funnel <span class="ct">' + plural(fAccs.length, 'account') + '</span></h2>'
       + '<p class="why">Where every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ' stands in prospecting, each counted once at the furthest stage it has reached.</p>'
       + '<div class="kc fun">' + ST.map(function (t, k) { return '<div class="fr"><div class="fl"><b>' + t[0] + '</b><span>' + t[1] + '</span></div><div class="fb"><i class="f' + k + '" style="width:' + Math.max(stN[k] ? 3 : 0, Math.round(stN[k] / stMax * 100)) + '%"></i></div><div class="fn">' + stN[k]
-        + '<span>' + (accs.length ? Math.round(stN[k] / accs.length * 100) : 0) + '%</span></div></div>'; }).join('') + '</div>';
+        + '<span>' + (fAccs.length ? Math.round(stN[k] / fAccs.length * 100) : 0) + '%</span></div></div>'; }).join('') + '</div>';
     var bar = function (rows, cls) {
       var mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
       return rows.map(function (r) { return '<div class="cr"><span class="cl">' + r[0] + '</span><span class="cb"><i class="' + (r[2] || cls) + '" style="width:' + Math.round(r[1] / mx * 100) + '%"></i></span><span class="cn">' + r[1] + '</span></div>'; }).join('');
@@ -867,6 +880,7 @@
         + '<div class="qp-b" role="img" aria-label="' + qPct + '% of today\'s accounts called"><i style="width:' + qPct + '%"></i></div></div>'
       + '<div class="chiprow"><span class="cg">Your accounts</span>'
         + chip('', queue.length, 'Up today', 'due', 'The accounts on your Nooks list today: callbacks first, then Call Priority order.')
+        + (needRej.length ? chip('rej', needRej.length, 'Needs a reject reason', 'due', 'Accounts where you logged End Cadence. Nothing is called until you pick temp reject or disqualify.') : '')
         + chip('cbs', cbSet.length + cbMissed.length + cbOld.length, 'Callbacks', 'cbk', 'Accounts paused for a callback, back after a missed one, and old callbacks on their way back.')
         + '<span class="cg sep">No action needed</span>'
         + chip('upcoming', nComing, 'Coming up', 'plain', 'Meez puts these on your list when it is their turn.')
@@ -879,6 +893,7 @@
       cbs: section('cbset', 'Callback set · account paused', 'You set a callback time in Nooks. The whole account waits until then; soonest first.', cbSet, byCbWhen)
         + section('cbmissed', 'Missed callback · back on your list', 'The callback day passed with no call, so Meez put the account back on your list.', cbMissed, byGmv)
         + section('cbold', 'Old callbacks · returning to your list', 'Callbacks from before callback times, with no time on them. Meez returns up to 25 a day as missed callbacks, biggest accounts first.', cbOld, byGmv),
+      rej: section('rej', 'Needs a reject reason', 'You logged End Cadence on these, so Meez stopped calling them. Pick temp reject or disqualify and Meez takes the account off your name on its next morning run.', needRej, byGmv),
       funnel: funnel,
       tocall: section('tocall', 'Call now', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: missedSection(cbMiss),
@@ -886,7 +901,7 @@
       upcoming: section('upcoming', 'Coming up', 'No action needed. Meez puts these on your list when it is their turn.', held.slice().sort(byHeld).concat(up.slice().sort(byNext)), function () { return 0; }),
       all: section('all', 'Everything in cadence', 'No action needed, for reference. Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
     };
-    if (focus === 'missed') focus = '';
+    if (focus === 'missed' || (focus === 'rej' && !needRej.length)) focus = '';
     var order = focus ? [focus] : ['queue'];
     document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
   }
