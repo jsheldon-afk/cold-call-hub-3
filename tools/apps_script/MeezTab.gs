@@ -77,6 +77,8 @@ function refreshMeezTab(e) {
   var sh = ss.getSheetByName(MEEZ_TAB) || ss.insertSheet(MEEZ_TAB);
   // Dates and phone numbers stay text so the page reads them exactly as Salesforce has them.
   var all = [MEEZ_COLS].concat(rows);
+  // the tab grows with MEEZ_COLS: on a sheet narrower than the header the write below would fail after the clear
+  if (sh.getMaxColumns() < MEEZ_COLS.length) sh.insertColumnsAfter(sh.getMaxColumns(), MEEZ_COLS.length - sh.getMaxColumns());
   sh.clearContents();
   if (sh.getMaxRows() < all.length + 1) sh.insertRowsAfter(sh.getMaxRows(), all.length + 1 - sh.getMaxRows());
   sh.getRange(1, 1, all.length, MEEZ_COLS.length).setNumberFormat('@').setValues(all.map(function (r) {
