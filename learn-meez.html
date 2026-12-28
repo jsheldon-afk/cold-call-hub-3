@@ -64,7 +64,7 @@
   .mk.pop { animation: pop .35s ease-out; }
   @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .mk.pop { animation: none; } }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); margin: 4px 0 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); margin: 4px 0 10px; min-height: 22px; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend .mk { display: grid; flex: 0 0 20px; width: 20px; height: 20px; font-size: 10.5px; }
   .legend .sw { width: 20px; height: 14px; border-radius: 3px; }
@@ -234,7 +234,9 @@
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   var TIP = { call: 'Call made (try number)', plan: 'Next try, scheduled by Meez', no: 'The call that ends it', book: 'Meeting booked', cb: 'You set a callback time', due: 'Callback due', cbk: 'Callback made on time', miss: 'Callback missed', you: 'Something you do', bad: 'Bad number' };
 
+  var used = {};   // what the timeline on screen actually shows, so the key lists only that
   function timeline(s, f) {
+    used = {};
     var fr = s.fr[f], h = '<div class="tl-wrap"><div class="tl" role="img" aria-label="Two-week timeline of the account">';
     var col = function (d) { return d < 5 ? d + 2 : d + 3; };
     h += '<span style="grid-column:1;grid-row:1"></span>';
@@ -264,18 +266,22 @@
           else if (q.plan != null && q.plan <= f) plan = { type: q.type === 'due' ? 'due' : 'plan', text: q.text };
         });
         var m = done || plan;
+        if (m) used[m.type] = 1; if (zone) used[zone] = 1;
         h += '<span class="cell ' + zone + (d === fr.day ? ' now' : d > fr.day ? ' fut' : '') + '" style="grid-column:' + col(d) + ';grid-row:' + (i + 3) + '">'
           + (m ? '<span class="mk mk-' + m.type + (m.pop ? ' pop' : '') + '" title="' + TIP[m.type] + '">' + esc(m.text) + '</span>' : '') + '</span>';
       }
     });
     // what the rep does on the account itself sits on the band row
+    s.ev.forEach(function (q) { if (q.row === 'a' && q.at <= f && q.day <= fr.day) used.you = 1; });
     s.ev.forEach(function (q) { if (q.row === 'a' && q.at <= f && q.day <= fr.day) h += '<span style="grid-column:' + col(q.day) + ';grid-row:2;display:grid;place-items:center end;padding-right:4px;z-index:3"><span class="mk mk-you' + (q.at === f ? ' pop' : '') + '" style="width:22px;height:22px;font-size:12px" title="' + TIP.you + '">' + esc(q.text) + '</span></span>'; });
     return h + '</div></div>';
   }
   function legend() {
-    var L = [['call', '1', 'call made (try number)'], ['plan', '2', 'next try, scheduled'], ['cb', '↩', 'callback time set'], ['due', '⏰', 'callback due'], ['book', '★', 'meeting booked'], ['no', '✕', 'the call that ends it'], ['you', '✓', 'you act']];
-    return '<div class="legend">' + L.map(function (l) { return '<span><span class="mk mk-' + l[0] + '">' + l[1] + '</span>' + l[2] + '</span>'; }).join('')
-      + '<span><span class="sw" style="background:#EEEDFE"></span>paused</span><span><span class="sw" style="background:var(--red-lt)"></span>stopped</span></div>';
+    var L = [['call', '1', 'call made (try number)'], ['plan', '2', 'next try, scheduled'], ['cb', '↩', 'callback time set'], ['due', '⏰', 'callback due'], ['cbk', '✓', 'callback made'],
+      ['miss', '!', 'callback missed'], ['book', '★', 'meeting booked'], ['no', '✕', 'the call that ends it'], ['bad', '✕', 'bad number'], ['you', '✓', 'you act']];
+    var Z = [['z-pause', '#EEEDFE', 'paused'], ['z-stop', 'var(--red-lt)', 'stopped'], ['z-opp', 'var(--green-lt)', 'opportunity']];
+    return '<div class="legend">' + L.filter(function (l) { return used[l[0]]; }).map(function (l) { return '<span><span class="mk mk-' + l[0] + '">' + l[1] + '</span>' + l[2] + '</span>'; }).join('')
+      + Z.filter(function (q) { return used[q[0]]; }).map(function (q) { return '<span><span class="sw" style="background:' + q[1] + '"></span>' + q[2] + '</span>'; }).join('') + '</div>';
   }
   function render() {
     var s = S[cur], n = s.fr.length, fr = s.fr[step], h = '<div class="steps">';
@@ -285,7 +291,7 @@
     if (fr.t) h += '<p class="say">' + esc(fr.t) + '</p>';
     if (fr.you) h += '<p class="you">You: ' + esc(fr.you) + '</p>';
     if (fr.guess != null) h += '<p class="does"><b>What Meez does:</b> ' + esc(G[fr.guess]) + '</p>';
-    h += '</div>' + timeline(s, step) + legend();
+    h += '</div>' + timeline(s, step); h += legend();
     var last = step === n - 1, end = last && cur === S.length - 1;
     h += '<div class="nav"><button type="button" data-nav="-1"' + (step === 0 ? ' disabled' : '') + '>Back</button><span class="cnt">Situation ' + (cur + 1) + ' of ' + S.length + '</span>'
       + '<button type="button" class="go" data-nav="1">' + (end ? 'Start over' : last ? 'Next situation →' : 'Next →') + '</button></div>';
