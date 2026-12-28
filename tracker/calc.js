@@ -293,11 +293,11 @@ dash.calc('people_daily', {
 // AE BDRs (roster role 'AE BDR') are on the table too, on the flat count, against the goal on their roster row.
 // Digital BDRs with a row in bdr_points (written by tools/apps_script/BdrPoints.gs) use that row instead: it counts
 // a group once, credits location closes under groups they opened, adds the hold and close multipliers and applies
-// the month lock. Everyone else keeps the flat count from bdr_set / bdr_held / bdr_won.
+// the month lock. Everyone else keeps the flat count from bdr_set / bdr_held / bdr_won, until their account list is in.
 dash.calc('bdrs', {
   title: 'BDR scorecard',
-  inputs: ['bdr_set', 'bdr_held', 'bdr_won', 'roster', 'period', 'adjustments', 'bdr_points'],
-  fn: (set, held, won, roster, period, adjustments, bdrPoints) => {
+  inputs: ['bdr_set', 'bdr_held', 'bdr_won', 'roster', 'period', 'adjustments', 'bdr_points', 'bdr_points_detail'],
+  fn: (set, held, won, roster, period, adjustments, bdrPoints, bdrDetail) => {
     const P = period && period[0];
     if (!P) return [];
     const count = (rows) => { const o = {}; (rows || []).forEach((r) => { o[r.creator] = (o[r.creator] || 0) + Number(r.n); }); return o; };
@@ -320,6 +320,14 @@ dash.calc('bdrs', {
         g24 = Number(bp.groups24) || 0; g59 = Number(bp.groups59) || 0; g10 = Number(bp.groups10) || 0;
         note = bp.note || '';
       }
+      // The accounts behind the number (bdr_points_detail). For a rep on the flat count, the list is the count once
+      // it has arrived, so the row and the list under it can't disagree.
+      const detail = (bdrDetail || []).filter((d) => d.creator === r.name).map((d) => ({kind: String(d.kind), day: d.day || '', account: d.account || '',
+        group: d.group || '', tier: d.tier || '', points: Number(d.points) || 0, bonus: Number(d.bonus) || 0, note: d.note || '', oppId: d.oppId || ''}));
+      if (!bp && detail.length) {
+        const of = (k) => detail.filter((d) => d.kind === k);
+        demosSet = of('set').length; demosHeld = of('held').length; locations = of('won').reduce((t, d) => t + d.points / 3, 0);
+      }
       const points = demosSet + 2 * demosHeld + 3 * locations + (multiplier || 0) + (adj[r.name] || 0);
       const goal = Number(r.goal) || 0;
       const pct = goal ? points / goal : 0;
@@ -337,7 +345,7 @@ dash.calc('bdrs', {
         through = Math.min(gone, paceDays) / paceDays;
       }
       return {name: r.name, role: r.role, manager: r.manager || '', demosSet, demosHeld, locations, multiplier, points, goal, pctGoal: pct,
-        pctThrough: through, pacing: through ? pct / through : 0, groups24: g24, groups59: g59, groups10: g10, adjPoints: adj[r.name] || 0, note};
+        pctThrough: through, pacing: through ? pct / through : 0, groups24: g24, groups59: g59, groups10: g10, adjPoints: adj[r.name] || 0, note, detail};
     }).sort((a, b) => b.pctGoal - a.pctGoal);
   },
 });

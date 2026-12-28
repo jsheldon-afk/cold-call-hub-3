@@ -579,17 +579,89 @@
     }));
   });
 
+  // ---- BDR table: click a rep to see the accounts behind their points ----
+  let openBdr = '';
+  const BDR_KINDS = [['set', 'Set', '1 point each'], ['held', 'Held', '2 points each'], ['won', 'Won', '3 points a location']];
+  function bdrPanel(r) {
+    const box = document.createElement('div'); box.className = 'st-acct';
+    const rows = r.detail || [];
+    const counted = rows.filter((d) => !d.kind.startsWith('skip'));
+    const skipped = rows.filter((d) => d.kind.startsWith('skip'));
+    if (!counted.length) {
+      const p = document.createElement('p'); p.className = 'st-sub';
+      p.textContent = r.points ? 'The account list for ' + r.name + ' hasn’t come through from Salesforce yet.' : 'Nothing counted yet this month.';
+      box.append(p);
+    } else {
+      const cols = document.createElement('div'); cols.className = 'st-acct-cols';
+      BDR_KINDS.forEach(([kind, label, rule]) => {
+        const list = counted.filter((d) => d.kind === kind).sort((x, y) => String(x.day).localeCompare(String(y.day)));
+        const col = document.createElement('div');
+        const h = document.createElement('h3'); h.textContent = label + ' · ' + (kind === 'won' ? num(r.locations, 0) : list.length);
+        const sub = document.createElement('small'); sub.textContent = rule; h.append(sub);
+        const ul = document.createElement('ul');
+        list.forEach((d) => {
+          const li = document.createElement('li');
+          const main = document.createElement('div');
+          if (/^006[A-Za-z0-9]{12,15}$/.test(d.oppId)) {
+            const a = document.createElement('a'); a.href = SF_OPP + d.oppId + '/view'; a.target = '_blank'; a.rel = 'noopener';
+            a.title = 'Open the opportunity in Salesforce'; a.textContent = d.account || 'Opportunity'; main.append(a);
+          } else main.append(d.account || '—');
+          const meta = document.createElement('small');
+          meta.textContent = [date(d.day), d.group ? 'under ' + d.group : '', d.tier, d.note].filter(Boolean).join(' · ');
+          main.append(meta);
+          const pts = document.createElement('span'); pts.className = 'st-acct-pts'; pts.textContent = num(d.points - d.bonus, 1);
+          if (d.bonus) { const m = document.createElement('small'); m.textContent = '+' + num(d.bonus, 1) + ' multiplier'; pts.append(m); }
+          li.append(main, pts); ul.append(li);
+        });
+        if (!list.length) { const li = document.createElement('li'); li.className = 'st-empty'; li.textContent = 'None yet'; ul.append(li); }
+        col.append(h, ul); cols.append(col);
+      });
+      box.append(cols);
+    }
+    const parts = [num(r.demosSet, 0) + ' set × 1', num(r.demosHeld, 0) + ' held × 2', num(r.locations, 0) + ' won × 3'];
+    if (r.multiplier) parts.push(num(r.multiplier, 1) + ' multiplier');
+    if (r.adjPoints) parts.push(signed(r.adjPoints) + ' manager adjustment');
+    const sum = document.createElement('p'); sum.className = 'st-acct-sum';
+    const b = document.createElement('b'); b.textContent = num(r.points, 1) + ' points';
+    sum.append(parts.join(' + ') + ' = ', b);
+    box.append(sum);
+    if (skipped.length) {
+      const det = document.createElement('details');
+      const sm = document.createElement('summary'); sm.textContent = 'Didn’t count · ' + skipped.length;
+      const ul = document.createElement('ul');
+      skipped.forEach((d) => {
+        const li = document.createElement('li'); const main = document.createElement('div');
+        main.append((d.account || '—') + ' (' + ({'skip-set': 'set', 'skip-held': 'held', 'skip-won': 'won'}[d.kind] || d.kind) + (d.day ? ', ' + date(d.day) : '') + ')');
+        const meta = document.createElement('small'); meta.textContent = d.note || ''; main.append(meta);
+        li.append(main); ul.append(li);
+      });
+      det.append(sm, ul); box.append(det);
+    }
+    return box;
+  }
   dash.draw('bdrs', (tb) => {
     const rows = ok('bdrs'), P = period();
     if (!rows || !P) return waitOrFail(tb, 'bdrs', 9);
     if (!rows.length) return emptyRow(tb, 9, 'No BDRs on this month’s roster yet.');
-    tb.replaceChildren(...rows.map((r) => {
-      const tr = document.createElement('tr'); tr.dataset.key = r.name;
+    const out = [];
+    rows.forEach((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.name; tr.className = 'st-click';
+      const open = openBdr === r.name;
       if (r.note) tr.title = r.note;
-      tr.append(cell(r.role === 'AE BDR' ? r.name + ' · AE BDR' : r.name, 'st-name'), cell(num(r.demosSet, 0), 'n'), cell(num(r.demosHeld, 0), 'n'), cell(num(r.locations, 0), 'n'),
+      const name = cell('', 'st-name');
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'st-rowbtn'; btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = r.role === 'AE BDR' ? r.name + ' · AE BDR' : r.name;
+      name.append(btn);
+      tr.append(name, cell(num(r.demosSet, 0), 'n'), cell(num(r.demosHeld, 0), 'n'), cell(num(r.locations, 0), 'n'),
         cell(r.multiplier == null ? '—' : num(r.multiplier, 1), 'n'), cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, r.pctThrough == null ? P.pctThrough : r.pctThrough), pillCell(r.pacing));
-      return tr;
-    }));
+      tr.addEventListener('click', (e) => { if (e.target.closest('a')) return; openBdr = open ? '' : r.name; dash.setParams({}); });
+      out.push(tr);
+      if (open) {
+        const dr = document.createElement('tr'); dr.className = 'st-acct-row';
+        const td = document.createElement('td'); td.colSpan = 9; td.append(bdrPanel(r)); dr.append(td); out.push(dr);
+      }
+    });
+    tb.replaceChildren(...out);
   });
 
   dash.draw('rs', (tb) => {
