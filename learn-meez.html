@@ -27,13 +27,15 @@
   .steps { display: flex; gap: 6px; margin-bottom: 14px; }
   .steps span { flex: 1; height: 5px; border-radius: 3px; background: var(--border); }
   .steps span.on { background: var(--blue); }
-  .cap { min-height: 150px; }
+  .cap { min-height: 132px; }
   .kicker { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); margin: 0 0 4px; }
   .stage h2 { font-size: 22px; margin: 0 0 6px; line-height: 1.25; }
   .say { font-size: 15.5px; margin: 0 0 8px; max-width: 70ch; }
   .log { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 14px; }
   .log code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 13.5px; background: var(--blue-lt); color: var(--blue-dk, #0C447C); padding: 3px 9px; border-radius: 7px; font-weight: 600; }
   .log .plus { background: #EEEDFE; color: #3C3489; padding: 3px 9px; border-radius: 7px; font-weight: 600; }
+  .does { font-size: 15.5px; margin: 0 0 8px; padding: 7px 12px; border-radius: 8px; background: var(--blue-lt); display: inline-block; }
+  .does b { color: var(--blue-dk, #0C447C); }
   .you { display: inline-block; background: var(--orange-lt); color: var(--orange); font-weight: 600; font-size: 14.5px; padding: 5px 11px; border-radius: 8px; margin: 0 0 8px; }
 
   /* the timeline */
@@ -282,8 +284,7 @@
     if (fr.log) h += '<div class="log">You log <code>' + esc(fr.log) + '</code>' + (fr.plus2 ? '<span>' + esc(fr.plus2) + '</span>' : '') + (fr.plus ? '<span>and</span><span class="plus">' + esc(fr.plus) + '</span>' : '') + '</div>';
     if (fr.t) h += '<p class="say">' + esc(fr.t) + '</p>';
     if (fr.you) h += '<p class="you">You: ' + esc(fr.you) + '</p>';
-    if (fr.guess != null) h += '<p class="say"><b>What does Meez do with this?</b></p><div class="opts">' + G.map(function (g, i) {
-      return '<button type="button" data-pick="' + i + '"' + (picked != null ? ' disabled' : '') + ' class="' + (picked == null ? '' : i === fr.guess ? 'right' : i === picked ? 'wrong' : '') + '">' + g + '</button>'; }).join('') + '</div>';
+    if (fr.guess != null) h += '<p class="does"><b>What Meez does:</b> ' + esc(G[fr.guess]) + '</p>';
     h += '</div>' + timeline(s, step) + legend();
     var last = step === n - 1, end = last && cur === S.length - 1;
     h += '<div class="nav"><button type="button" data-nav="-1"' + (step === 0 ? ' disabled' : '') + '>Back</button><span class="cnt">Situation ' + (cur + 1) + ' of ' + S.length + '</span>'
@@ -299,7 +300,6 @@
   document.addEventListener('click', function (ev) {
     var bt = ev.target.closest('button'); if (!bt) return;
     if (bt.dataset.s != null) { cur = +bt.dataset.s; step = 0; picked = null; render(); return; }
-    if (bt.dataset.pick != null) { picked = +bt.dataset.pick; render(); return; }
     if (bt.dataset.nav) {
       var n = S[cur].fr.length;
       if (+bt.dataset.nav < 0) { if (step > 0) step--; }
