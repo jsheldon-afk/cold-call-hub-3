@@ -13,18 +13,26 @@ dash.calc('period', {
     const start = Date.UTC(y, m - 1, 1), end = Date.UTC(y, m, 0);
     const weekdays = (a, b) => { let n = 0; for (let t = a; t <= b; t += DAY) { const w = new Date(t).getUTCDay(); if (w && w < 6) n++; } return n; };
     const set = (months || []).find((r) => String(r.month) === key) || {};
+    // sellingDays sets the goals (ramp x selling days) and pacing runs over the same number, so the two stay in step.
+    // The months tab can list holidays (YYYY-MM-DD, comma separated): those weekdays don't count as days gone.
+    // When the office is open more days than sellingDays (a floating day off), the month's last open day counts as over.
     const sellingDays = Number(set.sellingDays) || weekdays(start, end);
+    const iso = (t) => new Date(t).toISOString().slice(0, 10);
+    const holidays = [...new Set(String(set.holidays == null ? '' : set.holidays).match(/\d{4}-\d{2}-\d{2}/g) || [])]
+      .filter((k) => { const t = Date.parse(k + 'T00:00:00Z'); const w = new Date(t).getUTCDay(); return t >= start && t <= end && w && w < 6; }).sort();
+    const off = new Set(holidays);
+    const open = (a, b) => { let n = 0; for (let t = a; t <= b; t += DAY) { const w = new Date(t).getUTCDay(); if (w && w < 6 && !off.has(iso(t))) n++; } return n; };
     const now = new Date();
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    const elapsed = today > end ? sellingDays : weekdays(start, today - DAY);
+    const elapsed = today > end ? sellingDays : Math.min(open(start, today - DAY), sellingDays);
     const daysLeft = Math.max(sellingDays - elapsed, 0);
-    const iso = (t) => new Date(t).toISOString().slice(0, 10);
     return [{
       month: key,
       label: new Date(start).toLocaleDateString('en-US', {month: 'long', year: 'numeric', timeZone: 'UTC'}),
       start: iso(start), end: iso(end), today: iso(today),
       sellingDays, confirmed: set.confirmed === true || String(set.confirmed).toUpperCase() === 'TRUE',
       companyGoal: Number(set.companyGoal) || null,
+      holidays,
       daysLeft, pctThrough: (sellingDays - daysLeft) / sellingDays,
     }];
   },
@@ -236,10 +244,11 @@ dash.calc('daily', {
     (sales || []).forEach((s) => { if (s.CloseDate) { const k = String(s.CloseDate).slice(0, 10); perDay[k] = (perDay[k] || 0) + 1; } });
     const start = D(P.start), end = D(P.end), today = D(P.today);
     const rows = [];
+    const off = new Set(P.holidays || []);
     let total = 0, gone = 0;
     for (let t = start; t <= end; t += DAY) {
       const k = iso(t), w = new Date(t).getUTCDay();
-      if (w && w < 6) gone++;
+      if (w && w < 6 && !off.has(k)) gone++;
       total += perDay[k] || 0;
       rows.push({date: k, sold: perDay[k] || 0, total: t <= today ? total : null, onPace: goal * Math.min(gone / P.sellingDays, 1)});
     }
@@ -267,10 +276,11 @@ dash.calc('people_daily', {
     groups.forEach((g) => {
       const set = new Set(g.members), perDay = {};
       (dealPoints || []).forEach((d) => { if (set.has(d.rep) && d.closeDate) { const k = String(d.closeDate).slice(0, 10); perDay[k] = (perDay[k] || 0) + 1; } });
+      const off = new Set(P.holidays || []);
       let total = 0, gone = 0;
       for (let t = start; t <= end; t += DAY) {
         const k = iso(t), w = new Date(t).getUTCDay();
-        if (w && w < 6) gone++;
+        if (w && w < 6 && !off.has(k)) gone++;
         total += perDay[k] || 0;
         out.push({who: g.who, kind: g.kind, date: k, sold: perDay[k] || 0, total: t <= today ? total : null, onPace: g.goal * Math.min(gone / P.sellingDays, 1), goal: g.goal});
       }
@@ -323,7 +333,7 @@ dash.calc('bdrs', {
       if (paceDays > 0 && isFinite(startMs)) {
         const last = Date.parse(P.today + 'T00:00:00Z') - 864e5; // through yesterday, like the month's own pacing
         let gone = 0;
-        for (let t = startMs; t <= last; t += 864e5) { const w = new Date(t).getUTCDay(); if (w && w < 6) gone++; }
+        for (let t = startMs; t <= last; t += 864e5) { const w = new Date(t).getUTCDay(); if (w && w < 6 && !(P.holidays || []).includes(new Date(t).toISOString().slice(0, 10))) gone++; }
         through = Math.min(gone, paceDays) / paceDays;
       }
       return {name: r.name, role: r.role, manager: r.manager || '', demosSet, demosHeld, locations, multiplier, points, goal, pctGoal: pct,
@@ -407,8 +417,10 @@ dash.calc('rep_pay', {
     const iso = (t) => new Date(t).toISOString().slice(0, 10);
     const start = D(P.start), end = D(P.end), today = D(P.today);
     const days = [];
-    for (let t = start; t <= Math.min(end, today); t += DAY) { const w = new Date(t).getUTCDay(); if (w && w < 6) days.push(t); }
-    const onDay = (s) => { let t = D(s); while ([0, 6].includes(new Date(t).getUTCDay())) t += DAY; return t; };
+    // Holidays aren't selling days: they don't break a streak, and a sale on one counts for the next selling day.
+    const off = new Set(P.holidays || []);
+    for (let t = start; t <= Math.min(end, today); t += DAY) { const w = new Date(t).getUTCDay(); if (w && w < 6 && !off.has(iso(t))) days.push(t); }
+    const onDay = (s) => { let t = D(s); while ([0, 6].includes(new Date(t).getUTCDay()) || off.has(iso(t))) t += DAY; return t; };
     return (reps || []).map((r) => {
       const mine = (deals || []).filter((d) => d.rep === r.name);
       const sold = new Set(mine.filter((d) => d.closeDate).map((d) => onDay(d.closeDate)));
@@ -502,7 +514,7 @@ dash.calc('morning', {
     const dayIso = (v) => (v == null || v === '' ? '' : typeof v === 'number' ? iso(Date.UTC(1899, 11, 30) + v * DAY) : String(v).slice(0, 10));
     // Prior selling day: step back from today over weekends.
     let t = D(P.today) - DAY;
-    while ([0, 6].includes(new Date(t).getUTCDay())) t -= DAY;
+    while ([0, 6].includes(new Date(t).getUTCDay()) || (P.holidays || []).includes(iso(t))) t -= DAY;
     const yDate = iso(t);
     const gmvOf = (s) => { const v = s['Account.Monthly_Revenue_Prediction__c']; const n = v == null ? NaN : Number(v); return isFinite(n) ? n : 0; };
     const all = sales || [];
