@@ -451,6 +451,20 @@
       var ks = a.cs.map(function (c) { return c.k; });
       a.has = function (k) { return ks.indexOf(k) >= 0; };
       a.late = Math.max.apply(null, a.cs.map(function (c) { return c.late || 0; }));
+      // Still running until the rep resolves it (James 12/28): the latest "owner said no" and "meeting booked" calls on
+      // the account since it was assigned. From the sheet's dm_no / mtg columns (every contact on the account, including
+      // ones Meez has stopped), with the calls on the live contacts as a fallback.
+      var since = a.assigned ? dayStr(a.assigned) : '', pick = function (col, re) {
+        var best = null, take = function (d, who) { if (d && d >= since && (!best || d > best.d)) best = { d: d, who: who || '' }; };
+        a.cs.forEach(function (c) {
+          var v = String(c[col] || '').split('|'); if (v[0]) take(v[0], v[1]);
+          (c.hist || []).forEach(function (h) { if (re.test(h.res || '')) take(h.d, c.contact); });
+        });
+        return best;
+      };
+      a.dmNo = pick('dm_no', /^PR.*DM Not Interested/i); a.mtg = pick('mtg', /^PR.*Booked Meeting/i);
+      var live = a.cs.some(function (c) { return c.status === 'Active'; });
+      a.need = !live ? '' : (a.mtg && (!a.dmNo || a.mtg.d >= a.dmNo.d)) ? 'mtg' : a.dmNo ? 'no' : '';
       a.prio = Math.min.apply(null, a.cs.map(function (c) { return +c.priority || 9e9; }));
       var up = a.cs.filter(function (c) { return c.k === 'up' || c.k === 'cb_up'; }).map(function (c) { return c.next_date; }).sort();
       a.nextUp = up[0] || '';
@@ -642,6 +656,8 @@
     var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
     var stc = '', ast = acctStatus(a);   // no coloured edge: the status chip says where the account stands
     tags.unshift('<span class="tag ' + ast.cls + '">' + ast.label + '</span>');
+    if (a.need === 'mtg') tags.push('<span class="tag t-rej" title="A booked meeting was logged, but there is no opportunity in Salesforce. Meez keeps calling until the opportunity exists.">Meeting booked · no opp</span>');
+    if (a.need === 'no') tags.push('<span class="tag t-rej" title="An owner said no. That number stopped; the account\'s other numbers are still being called until you reject the account.">Owner said no · still running</span>');
     var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
       + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('')
       + '<button type="button" class="hbtn" data-tog="' + esc(a.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide details ▴' : 'Details ▾') + '</button></span></div>';
@@ -661,12 +677,12 @@
       + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + (ENDED[a.id] ? '' : rejectHTML(a)) + '</div></div>';
     return h + '</div>';
   }
-  function section(key, title, why, accs, sortFn) {
+  function section(key, title, why, accs, sortFn, leadFn) {
     accs = accs.slice().sort(sortFn);
     var n = shown[key] || SHOW, h = '<section class="sec" id="s-' + key + '"><h2>' + esc(title) + ' <span class="ct">' + accs.length + ' account' + (accs.length === 1 ? '' : 's') + '</span></h2>';
     if (why) h += '<p class="why">' + why + '</p>';
     if (!accs.length) return h + '<div class="empty">Nothing here right now.</div></section>';
-    h += accs.slice(0, n).map(function (a) { return accHTML(a); }).join('');   // not map(accHTML): the index would land in `lead` and print on the card
+    h += accs.slice(0, n).map(function (a) { return accHTML(a, leadFn ? leadFn(a) : null); }).join('');   // not map(accHTML): the index would land in `lead` and print on the card
     if (accs.length > n) h += '<button class="more" data-more="' + key + '">Show ' + Math.min(SHOW, accs.length - n) + ' more of ' + (accs.length - n) + '</button>';
     return h + '</section>';
   }
@@ -836,6 +852,13 @@
     var cbWhen = function (a) { return a.cs.filter(function (c) { return c.status === 'Callback' && c.callback_time; }).map(function (c) { return c.callback_time; }).sort()[0] || ''; };
     var byCbWhen = function (a, b) { var x = cbWhen(a), y = cbWhen(b); return x < y ? -1 : x > y ? 1 : b.gmv - a.gmv; };
     var needRej = A(function (a) { return ENDED[a.id]; });
+    var needMtg = A(function (a) { return !ENDED[a.id] && a.need === 'mtg'; }), needNo = A(function (a) { return !ENDED[a.id] && a.need === 'no'; });
+    var nNeed = needRej.length + needMtg.length + needNo.length;
+    var nLive = function (a) { return plural(a.cs.filter(function (c) { return c.status === 'Active'; }).length, 'number'); };
+    var needLine = function (hd, sub, act) { return '<div class="card-line">' + hd + '<span>' + sub + '</span></div>' + (act ? '<div class="card-rej">' + act + '</div>' : ''); };
+    var leadMtg = function (a) { return needLine('Create the opportunity', 'Meeting booked ' + esc(label(a.mtg.d)) + (a.mtg.who ? (cname(a.mtg.who, '') === 'the restaurant line' ? ' on the restaurant line' : ' with ' + esc(cname(a.mtg.who, ''))) : '') + '. Still calling ' + nLive(a) + ' until the opp exists.',
+      '<a class="btn" target="_blank" rel="noopener" href="' + esc(sfLink('Account', a.id)) + '">Open the account in Salesforce</a>'); };
+    var leadNo = function (a) { return needLine('Reject it, or keep going', (a.dmNo.who && cname(a.dmNo.who, '') !== 'the restaurant line' ? esc(cname(a.dmNo.who, '')) + ' said no ' : 'An owner said no ') + esc(label(a.dmNo.d)) + '. Still calling ' + nLive(a) + ' until you reject the account.', rejectHTML(a)); };
     var nComing = held.length + up.length;
     var chip = function (key, n, lab, cls, tip) {
       return '<button type="button" class="chip3 ' + (cls || '') + (focus === key ? ' on' : '') + '" data-focus="' + key + '" aria-pressed="' + (focus === key) + '" title="' + esc(tip) + '">' + lab + (n == null ? '' : ' <b>' + n + '</b>') + '</button>';
@@ -880,7 +903,7 @@
         + '<div class="qp-b" role="img" aria-label="' + qPct + '% of today\'s accounts called"><i style="width:' + qPct + '%"></i></div></div>'
       + '<div class="chiprow"><span class="cg">Your accounts</span>'
         + chip('', queue.length, 'Up today', 'due', 'The accounts on your Nooks list today: callbacks first, then Call Priority order.')
-        + (needRej.length ? chip('rej', needRej.length, 'Needs a reject reason', 'due', 'Accounts where you logged End Cadence. Nothing is called until you pick temp reject or disqualify.') : '')
+        + chip('need', nNeed, 'Needs your input', nNeed ? 'due' : 'plain', 'Accounts only you can resolve: a meeting with no opportunity, an owner who said no, a cadence you ended. Meez keeps going until you do.')
         + chip('cbs', cbSet.length + cbMissed.length + cbOld.length, 'Callbacks', 'cbk', 'Accounts paused for a callback, back after a missed one, and old callbacks on their way back.')
         + '<span class="cg sep">No action needed</span>'
         + chip('upcoming', nComing, 'Coming up', 'plain', 'Meez puts these on your list when it is their turn.')
@@ -893,7 +916,10 @@
       cbs: section('cbset', 'Callback set · account paused', 'You set a callback time in Nooks. The whole account waits until then; soonest first.', cbSet, byCbWhen)
         + section('cbmissed', 'Missed callback · back on your list', 'The callback day passed with no call, so Meez put the account back on your list.', cbMissed, byGmv)
         + section('cbold', 'Old callbacks · returning to your list', 'Callbacks from before callback times, with no time on them. Meez returns up to 25 a day as missed callbacks, biggest accounts first.', cbOld, byGmv),
-      rej: section('rej', 'Needs a reject reason', 'You logged End Cadence on these, so Meez stopped calling them. Pick temp reject or disqualify and Meez takes the account off your name on its next morning run.', needRej, byGmv),
+      need: (nNeed ? '' : '<section class="sec"><h2>Needs your input <span class="ct">0 accounts</span></h2><div class="empty">Nothing needs you right now.</div></section>')
+        + (needMtg.length ? section('needmtg', 'Meeting booked · no opportunity yet', 'Still in the cadence. Create the opportunity in Salesforce and the account leaves prospecting.', needMtg, byGmv, leadMtg) : '')
+        + (needNo.length ? section('needno', 'Owner said no · other numbers still running', 'That owner won\'t be called again. The rest of the account stays in the cadence until you reject it.', needNo, byGmv, leadNo) : '')
+        + (needRej.length ? section('rej', 'Ended by you · needs a reject reason', 'You logged End Cadence, so nothing is being called. Pick temp reject or disqualify to take the account off your name.', needRej, byGmv) : ''),
       funnel: funnel,
       tocall: section('tocall', 'Call now', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: missedSection(cbMiss),
@@ -901,7 +927,7 @@
       upcoming: section('upcoming', 'Coming up', 'No action needed. Meez puts these on your list when it is their turn.', held.slice().sort(byHeld).concat(up.slice().sort(byNext)), function () { return 0; }),
       all: section('all', 'Everything in cadence', 'No action needed, for reference. Every account Meez is working for ' + (sel === '*' ? 'the team' : 'you') + ', highest predicted revenue first.', cadence, byGmv)
     };
-    if (focus === 'missed' || (focus === 'rej' && !needRej.length)) focus = '';
+    if (focus === 'missed' || focus === 'rej') focus = focus === 'rej' ? 'need' : '';
     var order = focus ? [focus] : ['queue'];
     document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
   }
