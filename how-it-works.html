@@ -142,7 +142,7 @@
 <section id="day">
   <p class="eyebrow">How it works · Meez + Nooks</p>
   <h1>How prospecting works</h1>
-  <p class="lede">Meez is Seated's lead engine. Every weekday morning it reads the calls you logged in Nooks, updates Salesforce, and builds today's call list. You dial in Nooks, log every call, and set a callback time when someone gives you one. <a href="mymeez.html">My Meez</a> shows where every account stands.</p>
+  <p class="lede">Meez is Seated's lead engine. Every weekday morning it reads the calls you logged in Nooks, updates Salesforce, and builds today's call list. You dial in Nooks, log every call, and set a callback time when someone gives you one. <a href="mymeez.html">My Meez</a> shows where every account stands. New here? <a href="learn-meez.html"><b>Click through the situations in Learn Meez</b></a>.</p>
   <h3 class="dg-h">The whole idea</h3>
   <p class="rule1">A disposition only changes <b>the number you called</b>. What happens to <b>the account</b> is your call.</p>
   <div class="dz-grid">
@@ -354,7 +354,7 @@
   <details class="faq"><summary>What happens when I click Add, Remove or Reject account in My Meez?</summary>
     <p>The request is saved and Meez applies it on its next morning run, so nothing changes in Nooks until tomorrow. Meez checks that the account is in your book and has no open opportunity. The button shows the result once the run is done.</p></details>
   <details class="faq"><summary>When do I use End Cadence?</summary>
-    <p><code>End Cadence – Not a Fit</code> for accounts that are too big for us (mid-market or enterprise). <code>End Cadence – Other</code> for any other reason the account shouldn't be called, with a Salesforce note saying why. Meez stops calling every contact on the account, and it shows in My Meez under <b>Needs a reject reason</b> until you pick one.</p></details>
+    <p><code>End Cadence – Not a Fit</code> for accounts that are too big for us (mid-market or enterprise). <code>End Cadence – Other</code> for any other reason the account shouldn't be called, with a Salesforce note saying why. Meez stops calling every contact on the account, and it shows in My Meez under <b>Needs your input</b> until you pick one.</p></details>
   <details class="faq"><summary>Something on my list looks wrong.</summary>
     <p>Tell your manager or James in Slack with the restaurant name. Meez runs once a morning, so a fix shows up the next day.</p></details>
 </section>
@@ -388,8 +388,8 @@
       { q: "Asked you to call back or send info", d: "PR – DM Callback / Send Info", meez: ["The whole account drops off your list for the rest of today.", "With a callback time set in Nooks, the account pauses until that day and this contact gets 2 extra tries.", "With no time set, the account stays in its cadence.", "DM Connect is checked. Meez never removes an account where you reached a decision maker."], you: ["Set the callback time in Nooks for the time you agreed.", "Send the info if they asked for it.", "If it's going nowhere, reject the account in My Meez."] },
       { q: "Hung up right away", d: "PR – DM HU Immediately", meez: ["The whole account drops off your list for the rest of today.", "It stays in its cadence: the next try comes up as scheduled.", "DM Connect is checked on the contact and the account."], you: ["Want another go with a different angle? Set a callback time in Nooks. The account pauses until then.", "Fine for it to come up again on its normal schedule? Don't set a time."] },
       { q: "Said no", d: "PR – DM Not Interested", meez: ["That owner's number stops. You won't dial them again this round.", "The account's other numbers keep going.", "If that was the last number, the account runs out and goes to the Chilling Pool."], you: ["Still worth trying another owner or the restaurant line? Do nothing.", "Done with it? Reject the account in My Meez."] },
-      { q: "Too big for us (mid-market, enterprise)", d: "End Cadence – Not a Fit", meez: ["Every contact on the account stops.", "The account shows in My Meez under Needs a reject reason."], you: ["Pick the reason in My Meez: temp reject or disqualify."] },
-      { q: "Shouldn't be called for another reason", d: "End Cadence – Other", meez: ["Every contact on the account stops.", "The account shows in My Meez under Needs a reject reason, and is flagged for James."], you: ["Leave a Salesforce note saying why.", "Pick the reason in My Meez: temp reject or disqualify."] }
+      { q: "Too big for us (mid-market, enterprise)", d: "End Cadence – Not a Fit", meez: ["Every contact on the account stops.", "The account shows in My Meez under Needs your input."], you: ["Pick the reason in My Meez: temp reject or disqualify."] },
+      { q: "Shouldn't be called for another reason", d: "End Cadence – Other", meez: ["Every contact on the account stops.", "The account shows in My Meez under Needs your input, and is flagged for James."], you: ["Leave a Salesforce note saying why.", "Pick the reason in My Meez: temp reject or disqualify."] }
     ]}
   };
   var whoTabs = document.getElementById('whoTabs'), options = document.getElementById('options'), result = document.getElementById('result');
