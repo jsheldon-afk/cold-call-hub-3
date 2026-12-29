@@ -455,6 +455,22 @@
     c.k = 'behind'; c.late = workdaysBetween(nd, TODAY);
   }
 
+  // An account is not due until its sequence has started, i.e. someone has made the first call (James 12/29). Until then
+  // it is ready to call: never carried over or overdue, however long it has been on the list.
+  function markReady(rows) {
+    var started = {};
+    rows.forEach(function (c) {
+      var since = c.assigned ? dayStr(c.assigned) : '';
+      if (+c.attempt > 0 || c.calledToday || +c.missed || c.status === 'Callback' || c.status === 'Paused' || (c.last_call && c.last_call >= since)
+          || (c.hist || []).some(function (h) { return h.d >= since; })) started[c.account_id] = 1;
+    });
+    rows.forEach(function (c) {
+      if (started[c.account_id]) return;
+      c.ready = true;
+      if (c.k === 'behind') { c.k = 'due'; c.late = 0; }
+    });
+  }
+
   function byAccount(rows) {
     var m = {}, out = [];
     rows.forEach(function (c) {
@@ -523,7 +539,7 @@
   var TRY_KEY = '<div class="trykey">' + Object.keys(TRY_NAME).map(function (k) { return '<span><i class="' + k + '"></i>' + TRY_NAME[k] + '</span>'; }).join('') + '<span><i></i>Not called yet</span></div>';
   function stateTag(c) {
     switch (c.k) {
-      case 'due': return '<span class="tag t-today">On today\'s list</span>';
+      case 'due': return '<span class="tag t-today">' + (c.ready ? 'Ready to call' : 'On today\'s list') + '</span>';
       case 'done': return '<span class="tag t-done">Called today</span>';
       case 'behind': return '<span class="tag t-today" title="It was first on your list ' + c.late + ' workday' + (c.late === 1 ? '' : 's') + ' ago and has not been called since.">On today\'s list · carried over ' + c.late + 'd</span>';
       case 'waiting': return '<span class="tag t-done">Called ' + esc(label(c.last_call)) + '</span>';
@@ -562,7 +578,7 @@
         + ', ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue, ' + (since ? since + ' call' + (since === 1 ? '' : 's') + ' logged since' : 'no call since') + '</div>';
     }
     var w = a.cs.filter(function (c) { return c.k === 'held'; })[0];
-    if (w && !a.cs.some(function (c) { return c.k === 'due' || c.k === 'done'; })) return '<div class="why-line nx">Next up: due since ' + esc(shortDay(w.next_date)) + '. Meez adds it to your list as soon as there\'s room</div>';
+    if (w && !a.cs.some(function (c) { return c.k === 'due' || c.k === 'done'; })) return '<div class="why-line nx">Next up: ' + (w.ready ? 'ready to call' : 'due since ' + esc(shortDay(w.next_date))) + '. Meez adds it to your list as soon as there\'s room</div>';
     var m = a.cs.filter(function (c) { return c.k === 'cb_miss'; })[0];
     if (m) return '<div class="why-line cb">Callback was set for ' + esc(shortDay(m.next_date)) + ', ' + m.late + ' workday' + (m.late === 1 ? '' : 's') + ' ago, no call logged since</div>';
     if (a.cs.some(function (c) { return c.k === 'cb_none'; })) return '<div class="why-line cb">You reached the owner, but there\'s no Nooks reminder to call them back</div>';
@@ -1130,7 +1146,7 @@
     if ((x = f('missed')[0])) return ['cb', 'Missed callback with ' + who(x), 'The callback day passed with no call, so the account is back on your Nooks list. A new callback time in Nooks pauses it again.'];
     if ((x = f('cb_today')[0])) return ['cb', 'Callback today' + (cbClock(x) ? ' at ' + esc(cbClock(x)) : '') + ' with ' + who(x), 'The callback you set in Nooks. The account is paused until it is made.'];
     if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0])) return ['due', 'Up today: ' + who(x), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + '. On your list since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
-    if ((x = f('due')).length) return ['due', 'Up today: ' + x.map(who).join(' and '), 'Call ' + stepOf(x[0]) + ' of ' + MAX_STEPS + '. Mobiles and the restaurant line go the same day.'];
+    if ((x = f('due')).length) return ['due', (x[0].ready ? 'Ready to call: ' : 'Up today: ') + x.map(who).join(' and '), x[0].ready ? 'Not started yet. Your first call starts the 4 tries.' : 'Call ' + stepOf(x[0]) + ' of ' + MAX_STEPS + '. Mobiles and the restaurant line go the same day.'];
     if ((x = f('cb_miss').concat(f('cb_none'))[0])) return ['', 'Old callback with ' + who(x), 'It never had a callback time. Meez is putting these back on lists, up to 25 a day.'];
     if (demo) return ['cb', 'Demo ' + esc(shortDay(demo.due)), esc(demo.title) + '. Confirm it the day before.'];
     if ((x = f('done').concat(f('cb_done'))).length) return ['done', 'Called today', 'Meez schedules the next call when it runs tomorrow morning.'];
@@ -1551,6 +1567,7 @@
         c.hist = String(c.calls || '').split(';').filter(Boolean).map(function (x) { var p = x.split('|'); return { d: p[0], res: p[1] || '', src: p[2] || '' }; });
         classify(c); return c;
       });
+      markReady(ALL);
       status = (data.meez_status || [])[0] || {};
       OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
       var oldIdx = HINDEX; HINDEX = {};
