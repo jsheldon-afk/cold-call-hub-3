@@ -35,7 +35,9 @@ var MEEZ_COLS = ['rep_email', 'rep', 'account_id', 'account', 'market', 'gmv', '
   // "PR – DM Booked Meeting" calls in the call window, as "yyyy-mm-dd|contact name", on any contact of the account
   'dm_no', 'mtg',
   // callback times set on the contact, for the extra tries
-  'cb_sets'];   // looked up over the last 120 days
+  'cb_sets',
+  // the day an open opportunity was created on the account (nothing left to prospect)
+  'opp'];
 // Other contacts on the same accounts that Meez is NOT calling (e.g. an owner's mobile added after the cadence started).
 var MEEZ_OTHER_TAB = 'meez_other';
 var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call', 'attempt', 'ended', 'inactive', 'end_calls', 'dm_call'];
@@ -73,7 +75,8 @@ function refreshMeezTab(e) {
       g(r, 'Callable_From__c'), g(r, 'Callable_Until__c'), g(r, 'Account.Last_DM_Conversation__c'),
       r.Missed_Callback__c ? 1 : 0, g(r, 'Callback_Time__c'),
       (need[r.AccountId] || {}).no || '', (need[r.AccountId] || {}).mtg || '',
-      (cbs[r.Id] || []).join(';')
+      (cbs[r.Id] || []).join(';'),
+      (need[r.AccountId] || {}).opp || ''
     ];
   });
   var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk');
@@ -148,6 +151,13 @@ function meezNeeds_() {
       o[/Booked Meeting/i.test(t.CallDisposition) ? 'mtg' : 'no'] = day + '|' + who;   // oldest first, so the latest wins
     });
   } catch (e) { Logger.log('meezNeeds_: ' + e); }
+  // An open opportunity ends prospecting (Meez's rule), so the page stops asking for one without waiting for the next run.
+  try {
+    (MEEZ_QUERY("SELECT AccountId, CreatedDate FROM Opportunity WHERE IsClosed = false AND AccountId IN " +
+      "(SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused')) ORDER BY CreatedDate") || []).forEach(function (t) {
+      (out[t.AccountId] = out[t.AccountId] || {}).opp = Utilities.formatDate(new Date(t.CreatedDate), 'America/New_York', 'yyyy-MM-dd');
+    });
+  } catch (e) { Logger.log('meezNeeds_ opps: ' + e); }
   return out;
 }
 

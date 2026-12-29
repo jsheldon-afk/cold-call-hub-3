@@ -178,6 +178,16 @@
   .tri-r { align-items: center; } .tri-r .lbl { font-size: 13px; color: var(--muted); } .tri-r select.btn { font-family: inherit; cursor: pointer; } .tri-r button.btn { font-family: inherit; cursor: pointer; }
   .tri-b .btn.pri { background: var(--cb); border-color: var(--cb); color: #fff; } .tri-b .btn.pri:hover { color: #fff; filter: brightness(1.1); }
   .why-line.nx { color: var(--orange); }
+  .lf { display:flex; flex-wrap:wrap; gap: 10px 12px; align-items:flex-end; margin: 8px 0 14px; }
+  .lf label, .lf-d > span { display:flex; flex-direction:column; gap: 3px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .lf select, .lf input[type=date], .lf-b { font-size: 14px; color: var(--ink); padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--white); height: 34px; }
+  .lf-d { position: relative; display:flex; flex-direction:column; gap: 3px; } .lf-b { cursor:pointer; min-width: 110px; text-align:left; } .lf-b em { font-style: normal; }
+  #lf-dlist { position:absolute; top: 100%; left: 0; z-index: 20; width: 330px; max-height: 320px; overflow:auto; background: var(--white); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; }
+  #lf-dlist label { flex-direction: row; align-items:center; gap: 8px; padding: 5px 6px; font-size: 14px; font-weight: 400; color: var(--ink); cursor:pointer; } #lf-dlist label span { margin-left:auto; color: var(--muted); }
+  .lf-sum { display:flex; gap: 10px; align-items:baseline; margin-bottom: 8px; font-size: 15px; } .lf-sum .btn { margin-left:auto; }
+  .lf-wrap { overflow-x:auto; background: var(--white); border: 1px solid var(--border); border-radius: 12px; }
+  .lf-t { border-top: 0; } .lf-t th { text-align:left; font-size: 12.5px; color: var(--muted); padding: 9px 16px; border-bottom: 1px solid var(--border); }
+  .lf-t td { padding: 8px 16px; } .lf-t button.nm { all: unset; cursor:pointer; font-weight: 600; } .lf-t button.nm:hover { text-decoration: underline; }
   table.ct { width: 100%; border-collapse: collapse; font-size: 14px; border-top: 1px solid var(--border); }
   table.ct td { padding: 9px 16px; vertical-align: top; }
   /* same column positions on every account card */
@@ -499,6 +509,7 @@
       a.cs.push(c);
     });
     out.forEach(function (a) {
+      a.opp = a.cs.some(function (c) { return c.opp; });
       a.cs.sort(function (x, y) { return (x.channel === 'Mobile' ? 0 : 1) - (y.channel === 'Mobile' ? 0 : 1) || (+x.priority || 9e9) - (+y.priority || 9e9); });
       var ks = a.cs.map(function (c) { return c.k; });
       a.has = function (k) { return ks.indexOf(k) >= 0; };
@@ -515,6 +526,7 @@
         return best;
       };
       a.dmNo = pick('dm_no', /^PR.*DM Not Interested/i); a.mtg = pick('mtg', /^PR.*Booked Meeting/i);
+      if (a.opp) a.dmNo = a.mtg = null;
       var live = a.cs.some(function (c) { return c.status === 'Active'; });
       a.need = !live ? '' : (a.mtg && (!a.dmNo || a.mtg.d >= a.dmNo.d)) ? 'mtg' : a.dmNo ? 'no' : '';
       a.prio = Math.min.apply(null, a.cs.map(function (c) { return +c.priority || 9e9; }));
@@ -574,6 +586,7 @@
   var TRY_KEY = '<span class="trykey">' + Object.keys(TRY_NAME).map(function (k) { return '<span><i class="' + k + '"></i>' + TRY_NAME[k] + '</span>'; }).join('') + '</span>';
   function stateTag(c) {
     switch (c.k) {
+      case 'opp': return '<span class="tag t-done">Opportunity created</span>';
       case 'due': return '<span class="tag t-today">' + (c.ready ? 'Ready to call' : 'On today\'s list') + '</span>';
       case 'done': return '<span class="tag t-done">Called today</span>';
       case 'behind': return '<span class="tag t-today" title="It was first on your list ' + c.late + ' workday' + (c.late === 1 ? '' : 's') + ' ago and has not been called since.">Carried over ' + c.late + 'd</span>';
@@ -779,6 +792,7 @@
     return w && cname(w, '') !== 'the restaurant line' ? cname(w, '') : 'An owner';
   }
   function acctStatus(a) {
+    if (a.opp) return { key: 'opp', cls: 't-done', label: 'Opportunity created', c: null };
     var hp = pauseAt(a.id, '');
     if (hp.on && a.cs.some(function (c) { return c.k === 'hold'; })) return { key: 'hold', cls: 't-hold', label: 'Paused by you · until ' + shortDay(hp.until), c: null, until: hp.until };
     if (ENDED[a.id]) return { key: 'reject', cls: 't-rej', label: a.mtg ? 'Meeting booked · stopped until there\'s an opp' : 'Stopped · needs a reject reason', c: null };
@@ -792,6 +806,7 @@
   }
   function cardLine(a) {
     var st = acctStatus(a), line = function (h, sub) { return '<div class="card-line">' + h + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; };
+    if (st.key === 'opp') return line('Nothing to prospect', 'There is an open opportunity, so this leaves Meez on its next morning run.');
     if (st.key === 'reject') return line(a.mtg ? 'Create the opportunity' : 'Pick a reject reason', a.mtg ? 'A meeting was booked ' + esc(label(a.mtg.d)) + ', so nothing is being called.' : 'You ended this cadence, so nothing is being called.') + (rejectHTML(a) ? '<div class="card-rej">' + rejectHTML(a) + '</div>' : '');
     if (st.key === 'hold') return line('Paused until ' + esc(label(st.until)), 'Back on your list that morning, from the same try.') + '<div class="card-rej">' + pauseAccHTML(a) + '</div>';
     if (st.key === 'paused') { var d = nyDay(new Date(st.c.callback_time)), t = cbClock(st.c);
@@ -831,7 +846,7 @@
     if (addable.length) know.push(plural(addable.length, 'number') + ' you could add.');
     if (!open && !ENDED[a.id]) h += '<div class="know">' + know.join(' ') + '</div>';
     if (open) h += '<div class="acc-d">' + peopleHTML(a) + '<div class="acc-f tri-r">' + newContactLink(a)
-      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + (ENDED[a.id] ? '' : pauseAccHTML(a) + rejectHTML(a)) + '</div></div>';
+      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + (ENDED[a.id] || a.opp ? '' : pauseAccHTML(a) + rejectHTML(a)) + '</div></div>';
     return h + '</div>';
   }
   function section(key, title, why, accs, sortFn, leadFn) {
@@ -864,7 +879,7 @@
     var t = Date.parse(String(v).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
     return isNaN(t) ? null : t;
   }
-  function onList(c) { return c.status === 'Active' && c.priority !== '' && c.priority != null && c.next_date && c.next_date <= TODAY; }
+  function onList(c) { return !c.opp && c.status === 'Active' && c.priority !== '' && c.priority != null && c.next_date && c.next_date <= TODAY; }
   function callableAt(c, t) {
     if (dayStr(c.dm_conv_date) === TODAY && t >= Date.now() - 36e5) return false;
     if (c.channel !== 'Restaurant') return true;
@@ -998,7 +1013,7 @@
     var queue = A(function (a) { return a.has('cb_today') || a.has('missed') || a.has('due') || a.has('behind'); });
     var qRank = function (a) { return a.has('cb_today') ? 0 : a.has('missed') ? 1 : a.has('behind') ? 2 : 3; };
     var byQueue = function (a, b) { return (qRank(a) < 2 ? qRank(a) : 2) - (qRank(b) < 2 ? qRank(b) : 2) || a.prio - b.prio || b.gmv - a.gmv; };   // callbacks, missed callbacks, then Call Priority as in Nooks
-    var doneToday = A(function (a) { return (a.has('done') || a.has('cb_done')) && queue.indexOf(a) < 0; });
+    var doneToday = A(function (a) { return (a.has('done') || a.has('cb_done') || a.opp && a.cs.some(function (c) { return c.calledToday; })) && queue.indexOf(a) < 0; });
     var qTotal = queue.length + doneToday.length, qPct = qTotal ? Math.round(doneToday.length / qTotal * 100) : 0;
     // Callbacks, by where the account stands: paused for a callback time, back on the list after a missed one, or an
     // old callback with no time that Meez is returning (up to 25 a day).
@@ -1075,7 +1090,8 @@
         + chip('upcoming', nComing, 'Coming up', 'plain', 'Meez puts these on your list when it is their turn.')
         + (PAUSE_LIVE ? chip('holds', holds.length, 'Paused by you', 'hold', 'Accounts and numbers you paused. They come back by themselves on the resume date.') : '')
         + chip('all', cadence.length, 'Everything in cadence', 'plain', 'Every account Meez is working, for reference.')
-        + '<span class="cg sep">See</span>' + chip('funnel', null, 'My funnel', 'plain', 'Your accounts by stage, plus how overdue the list is.')
+        + '<span class="cg sep">See</span>' + chip('list', null, 'Build a list', 'plain', 'Filter your contacts by call date, disposition, callback and more, and download the list.')
+        + chip('funnel', null, 'My funnel', 'plain', 'Your accounts by stage, plus how overdue the list is.')
       + '</div>';
 
     var S = {
@@ -1089,6 +1105,7 @@
         + (needRej.length ? section('rej', 'Stopped · needs a reject reason', 'You ended the cadence, so nothing is being called. Pick temp reject or disqualify to take the account off your name.', needRej, byGmv) : ''),
       holds: section('holds', 'Paused by you', 'Nothing is being called on a paused number. It comes back on the resume date, from the same try. Soonest first.', holds, byHold),
       funnel: funnel,
+      list: listView(),
       tocall: section('tocall', 'Call now', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: missedSection(cbMiss),
       callbacks: section('callbacks', 'Callbacks today', 'Callbacks you set in Nooks for today. Call them back; these come before the cold calls.', cbToday, byGmv),
@@ -1098,6 +1115,7 @@
     if (focus === 'missed' || focus === 'rej') focus = focus === 'rej' ? 'need' : '';
     var order = focus ? [focus] : ['queue'];
     document.getElementById('mm-body').innerHTML = order.map(function (k) { return S[k]; }).join('');
+    if (focus === 'list') listOut();
   }
 
   function renderTeam() {
@@ -1142,6 +1160,127 @@
     s.innerHTML = '<option value="">Team overview</option>' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(reps[k]) + (k === me ? ' (you)' : '') + '</option>'; }).join('') + '<option value="*">Everyone (all accounts)</option>';
     if (sel === null || sel === undefined || (sel && sel !== '*' && !reps[sel])) sel = reps[me] ? me : '';
     s.value = sel;
+  }
+
+  // ---------- Build a list (James 12/29) ----------
+  // Contacts on the rep's Meez accounts, filtered by call date, disposition, callback and more. Calls come from the
+  // account history tabs (every logged call, not only the last 45 days), so finished numbers are included.
+  var LF = { from: '', to: '', disp: {}, last: '', cb: '', cad: '', line: '', market: '', open: false }, LROWS = [], LSHOW = 100;
+  function dispName(t) {
+    var s = String(t || '').replace(/^PR\s*[–-]\s*/, '').trim();
+    return !s ? 'No result logged' : /^(in|out)bound:/i.test(s) ? 'No result logged' : s;
+  }
+  function listReps() {
+    if (sel !== '*') return [sel];
+    var m = {}; ALL.forEach(function (c) { if (c.rep_email) m[c.rep_email] = 1; }); return Object.keys(m);
+  }
+  function listPeople() {
+    var q = (document.getElementById('mm-q').value || '').trim().toLowerCase(), people = {}, accs = {};
+    var key = function (aid, cid) { return aid + '|' + cid; };
+    ALL.forEach(function (c) {
+      if (sel !== '*' && c.rep_email !== sel) return;
+      var a = accs[c.account_id] = accs[c.account_id] || { id: c.account_id, name: c.account, market: c.market, rep: c.rep, email: c.rep_email, opp: false };
+      if (c.opp) a.opp = true;
+      var cb = c.status === 'Callback' && c.callback_time ? nyDay(new Date(c.callback_time)) : '';
+      people[key(a.id, c.contact_id)] = { a: a, cid: c.contact_id, contact: c.contact, title: c.title, channel: c.channel, phone: c.phone, calls: [],
+        cb: +c.missed || c.k === 'cb_miss' ? 'missed' : cb || c.status === 'Callback' ? 'set' : '', cbDay: cb || (c.status === 'Callback' ? c.next_date : ''),
+        cad: c.opp ? 'Opportunity' : c.status === 'Active' ? 'Being called' : c.status === 'Callback' ? 'Callback' : 'Paused', live: !c.opp };
+    });
+    Object.keys(accs).forEach(function (id) {
+      (OTHER[id] || []).forEach(function (o) {
+        if (people[key(id, o.contact_id)]) return;
+        people[key(id, o.contact_id)] = { a: accs[id], cid: o.contact_id, contact: o.contact, title: o.title, channel: o.mobile ? 'Mobile' : 'Restaurant', phone: o.mobile || o.phone,
+          calls: [], cb: '', cbDay: '', cad: 'Not being called', live: false };
+      });
+    });
+    listReps().forEach(function (em) {
+      var h = HIST[em] || {};
+      Object.keys(accs).forEach(function (id) {
+        if (accs[id].email !== em) return;
+        (h[id] || []).forEach(function (e) {
+          if (e.kind !== 'call' || !e.contact_id || eDay(e) < addDays(TODAY, -90)) return;   // older open tasks aside
+          var p = people[key(id, e.contact_id)];
+          if (!p) p = people[key(id, e.contact_id)] = { a: accs[id], cid: e.contact_id, contact: e.contact, title: '', channel: '', phone: '', calls: [], cb: '', cbDay: '', cad: 'Not being called', live: false };
+          p.calls.push({ d: eDay(e), res: dispName(e.title), at: String(e.at) });
+        });
+      });
+    });
+    return Object.keys(people).map(function (k) { var p = people[k]; p.calls.sort(function (x, y) { return x.at < y.at ? 1 : -1; }); return p; })
+      .filter(function (p) { return !q || (p.a.name + ' ' + p.contact + ' ' + p.phone).toLowerCase().indexOf(q) >= 0; });
+  }
+  // Date and disposition are about the same call: any call that fits both, or only the latest one.
+  function listMatches(people) {
+    var picked = Object.keys(LF.disp).filter(function (k) { return LF.disp[k]; }), byCall = LF.from || LF.to || picked.length || LF.last;
+    return people.filter(function (p) {
+      if (LF.cb === 'set' && p.cb !== 'set') return false;
+      if (LF.cb === 'missed' && p.cb !== 'missed') return false;
+      if (LF.cb === 'none' && p.cb) return false;
+      if (LF.cad === 'live' && !p.live) return false;
+      if (LF.cad === 'off' && p.live) return false;
+      if (LF.line && p.channel !== LF.line) return false;
+      if (LF.market && p.a.market !== LF.market) return false;
+      var pool = LF.last ? p.calls.slice(0, 1) : p.calls;
+      p.hits = pool.filter(function (c) { return (!LF.from || c.d >= LF.from) && (!LF.to || c.d <= LF.to) && (!picked.length || LF.disp[c.res]); });
+      return byCall ? p.hits.length > 0 : true;
+    }).sort(function (x, y) {
+      var a = x.hits[0] ? x.hits[0].at : '', b = y.hits[0] ? y.hits[0].at : '';
+      return a < b ? 1 : a > b ? -1 : String(x.a.name).localeCompare(String(y.a.name));
+    });
+  }
+  function listOut() {
+    var box = document.getElementById('lf-out'); if (!box) return;
+    var waiting = listReps().filter(function (em) { return !HIST[em]; });
+    if (waiting.length) { box.innerHTML = '<div class="empty">Loading call history…</div>'; Promise.all(waiting.map(loadHist)).then(function () { if (focus === 'list') render(); }); return; }
+    if (listReps().some(function (em) { return HIST[em].__error; })) { box.innerHTML = '<div class="empty">Call history didn\'t load, so the list can\'t be built. Refresh the page to try again.</div>'; return; }
+    var people = listPeople(), counts = {};
+    people.forEach(function (p) { p.calls.forEach(function (c) { counts[c.res] = (counts[c.res] || 0) + 1; }); });
+    var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+    Object.keys(LF.disp).forEach(function (k) { if (LF.disp[k] && !counts[k]) { names.push(k); counts[k] = 0; } });
+    var nPick = Object.keys(LF.disp).filter(function (k) { return LF.disp[k]; }).length;
+    document.getElementById('lf-dsum').textContent = nPick ? nPick + ' picked' : 'Any';
+    document.getElementById('lf-dlist').innerHTML = names.map(function (n) {
+      return '<label><input type="checkbox" data-lfd="' + esc(n) + '"' + (LF.disp[n] ? ' checked' : '') + '> ' + esc(n) + ' <span>' + counts[n] + '</span></label>'; }).join('');
+    LROWS = listMatches(people);
+    var na = {}; LROWS.forEach(function (p) { na[p.a.id] = 1; });
+    var h = '<div class="lf-sum"><b>' + plural(LROWS.length, 'contact') + '</b> at ' + plural(Object.keys(na).length, 'account')
+      + (LROWS.length ? '<button type="button" class="btn sm" data-lf="csv">Download CSV</button>' : '') + '</div>';
+    if (!LROWS.length) { box.innerHTML = h + '<div class="empty">No one matches those filters.</div>'; return; }
+    h += '<div class="lf-wrap"><table class="ct lf-t"><thead><tr><th>Restaurant</th><th>Contact</th><th>Phone</th><th>Call</th><th>Calls</th><th>Callback</th><th>Now</th></tr></thead><tbody>'
+      + LROWS.slice(0, LSHOW).map(function (p) {
+        var c = p.hits[0], nm = cname(p.contact, p.channel), tel = telHref(p.phone);
+        return '<tr><td class="who"><button type="button" class="nm" data-acc="' + esc(p.a.id) + '">' + esc(p.a.name) + '</button></td>'
+          + '<td>' + esc(nm === 'the restaurant line' ? 'Restaurant line' : nm) + '</td><td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(p.phone) + '</a>' : '') + '</td>'
+          + '<td>' + (c ? esc(shortDay(c.d)) + ' · ' + esc(c.res) : '<span class="dt">Not called</span>') + '</td><td>' + p.calls.length + '</td>'
+          + '<td>' + (p.cb === 'missed' ? 'Missed' : p.cbDay ? esc(shortDay(p.cbDay)) : p.cb ? 'Set' : '') + '</td><td>' + p.cad + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    if (LROWS.length > LSHOW) h += '<p class="why">Showing the first ' + LSHOW + '. The CSV has all ' + LROWS.length + '.</p>';
+    box.innerHTML = h;
+  }
+  function listView() {
+    var mk = {}; ALL.forEach(function (c) { if ((sel === '*' || c.rep_email === sel) && c.market) mk[c.market] = 1; });
+    var opts = function (cur, list) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+    var sl = function (key, lab, list) { return '<label>' + lab + '<select data-lfk="' + key + '">' + opts(LF[key], list) + '</select></label>'; };
+    var dt = function (key, lab) { return '<label>' + lab + '<input type="date" data-lfk="' + key + '" value="' + LF[key] + '"></label>'; };
+    return '<section class="sec" id="s-list"><h2>Build a list</h2><p class="why">Contacts on the accounts Meez is working, with calls from the last 90 days.</p><div class="lf">'
+      + dt('from', 'Called from') + dt('to', 'to')
+      + '<div class="lf-d"><span>Disposition</span><button type="button" class="lf-b" data-lf="dopen" aria-expanded="' + LF.open + '"><em id="lf-dsum">Any</em> ▾</button><div id="lf-dlist"' + (LF.open ? '' : ' hidden') + '></div></div>'
+      + sl('last', 'Look at', [['', 'Any call'], ['1', 'Last call only']])
+      + sl('cb', 'Callback', [['', 'Any'], ['set', 'Scheduled'], ['missed', 'Missed'], ['none', 'None']])
+      + sl('cad', 'Cadence', [['', 'Any'], ['live', 'Being worked'], ['off', 'Not being called']])
+      + sl('line', 'Line', [['', 'Any'], ['Mobile', 'Mobile'], ['Restaurant', 'Restaurant line']])
+      + sl('market', 'Market', [['', 'Any']].concat(Object.keys(mk).sort().map(function (m) { return [m, m]; })))
+      + '<button type="button" class="btn sm" data-lf="clear">Clear</button></div><div id="lf-out"></div></section>';
+  }
+  function listCSV() {
+    var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var rows = [['Account', 'Contact', 'Title', 'Phone', 'Market', 'Rep', 'Call date', 'Disposition', 'Calls logged', 'Callback', 'Cadence', 'Account ID', 'Contact ID']]
+      .concat(LROWS.map(function (p) {
+        var c = p.hits[0] || {};
+        return [p.a.name, cname(p.contact, p.channel) === 'the restaurant line' ? 'Restaurant line' : cname(p.contact, p.channel), p.title, p.phone, p.a.market, p.a.rep,
+          c.d || '', c.res || '', p.calls.length, p.cb === 'missed' ? 'Missed' : p.cbDay || '', p.cad, p.a.id, p.cid];
+      }));
+    var url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }));
+    var a = document.createElement('a'); a.href = url; a.download = 'meez-list-' + TODAY + '.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
 
   // ---------- Account history panel ----------
@@ -1630,6 +1769,7 @@
       });
       markCallbacks(ALL);
       markReady(ALL);
+      ALL.forEach(function (c) { if (c.opp) c.k = 'opp'; });   // an open opportunity: nothing left to prospect (James 12/29)
       status = (data.meez_status || [])[0] || {};
       OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
       var oldIdx = HINDEX; HINDEX = {};
@@ -1656,6 +1796,11 @@
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && openId) closeAccount(); });
   document.addEventListener('change', function (ev) { if (ev.target.id === 'mm-hour') { hourSel = +ev.target.value; render(); } });
   var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target, k = t.getAttribute && t.getAttribute('data-lfk'), d = t.getAttribute && t.getAttribute('data-lfd');
+    if (k) { LF[k] = k === 'last' ? (t.value ? '1' : '') : t.value; listOut(); }
+    if (d) { LF.disp[d] = t.checked; listOut(); }
+  });
   document.addEventListener('change', function (ev) { if (pauseAsk && ev.target.matches && ev.target.matches('[data-pz-date]')) pauseAsk.until = ev.target.value; });
   document.addEventListener('change', function (ev) {
     var sl = ev.target.closest && ev.target.closest('select[data-req="reject"]'); if (!sl || !sl.value) return;
@@ -1667,6 +1812,15 @@
     else sl.value = '';
   });
   document.addEventListener('click', function (ev) {
+    var lf = ev.target.closest('[data-lf]');
+    if (lf) {
+      var what = lf.getAttribute('data-lf');
+      if (what === 'csv') listCSV();
+      else if (what === 'dopen') { LF.open = !LF.open; lf.setAttribute('aria-expanded', LF.open); document.getElementById('lf-dlist').hidden = !LF.open; }
+      else { LF = { from: '', to: '', disp: {}, last: '', cb: '', cad: '', line: '', market: '', open: false }; render(); }
+      return;
+    }
+    if (LF.open && !ev.target.closest('.lf-d')) { LF.open = false; var dl = document.getElementById('lf-dlist'); if (dl) dl.hidden = true; }
     var tg = ev.target.closest('[data-tog]');
     if (tg) { var tid = tg.getAttribute('data-tog'); openCards[tid] = !openCards[tid]; render(); return; }
     var ac = ev.target.closest('[data-acc]');
