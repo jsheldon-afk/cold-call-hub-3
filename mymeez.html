@@ -8,7 +8,7 @@
 <style>
   /* My Meez: a rep's calling day. Barlow (two widths) for a call-floor scoreboard feel; hub palette.
      Color means one thing each: green = called, red = overdue / missed, purple = callbacks, blue = mobiles / selection,
-     grey = capacity only (what's left on a track), never an activity. */
+     teal = paused by you, grey = capacity only (what's left on a track), never an activity. */
   :root { --done:#0F6E56; --done-lt:#E1F5EE; --late:#A3321E; --late-lt:#FBE9E5; --cb:#3C3489; --cb-lt:#EEEDFE;
           --mob:#185FA5; --rest:#7FA9D6; --track:#E4E1D9; --ink:#1A1A1A; }
   main { max-width: 1180px; }
@@ -135,6 +135,12 @@
   .t-cb, .t-dm { background: var(--cb-lt); color: var(--cb); }
   .t-up { background: var(--orange-lt); color: var(--orange); }
   .t-rej { background: var(--red-lt, #fbe9e7); color: var(--red, #b3261e); }
+  .t-hold { background: #E0F1F3; color: #17616E; }
+  .chip3.hold b { color: #17616E; }
+  .pz { display:inline-flex; flex-wrap:wrap; gap: 6px; align-items:center; font-size: 13px; color: var(--muted); }
+  .pz input { font: inherit; padding: 3px 6px; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); background: var(--white); }
+  .pz .go { border-color: #17616E; color: #17616E; }
+  td.act { white-space: nowrap; } td.act:has(.pz) { white-space: normal; text-align: right; } td.act .pz { justify-content: flex-end; margin-bottom: 6px; } td.act .btn.sm + .btn.sm, td.act .tag + .btn.sm, td.act .btn.sm + .tag { margin-left: 6px; }
   .card-rej { padding: 2px 16px 10px; }
   .t-now { background: var(--done-lt); color: var(--done); }
   .t-fin { background: #EBEEF8; color: #3B4A85; }
@@ -354,7 +360,7 @@
     <p><b>Left to call</b> is everything on your Nooks list today: calls due today plus calls from earlier days you haven't made yet (red, oldest first). It's the same list as the bars at the top.</p>
     <p><b>Callbacks</b> are owners you reached, on the date of your Nooks reminder. <b>Missed</b> means the date passed with no call logged; <b>no reminder</b> means you reached the owner but never set one.</p>
     <p><b>Next up</b>: due, but today's list was already full (or the restaurant is closed). Meez adds these back to your list as soon as there's room, oldest first, so clearing overdue calls is what makes room. Nothing to do on them until they're on your list.</p>
-    <p>Each account says what to do now. <b>Details</b> shows every number: what you're calling today, what's in the cadence for later, and what Meez isn't calling and why. Dots show the cadence step: filled is done, open is to go, out of 4. Add, Remove and Reject account take effect on Meez's next morning run.</p>
+    <p>Each account says what to do now. <b>Details</b> shows every number: what you're calling today, what's in the cadence for later, and what Meez isn't calling and why. Dots show the cadence step: filled is done, open is to go, out of 4. Add, Remove, Pause and Reject account take effect on Meez's next morning run.</p>
     <p><b>History</b> (click a restaurant's name) shows everything on the account from the last 90 days: calls with your notes and the Nooks AI summary, emails, replies, texts, notes and demos, plus what to do next and who to ask for. Quiet calls (no answer, voicemail) fold into one line. It refreshes every 30 minutes.</p>
     <p>Something look wrong? Tell your manager or James in Slack, with the restaurant's name.</p>
   </div>
@@ -374,6 +380,10 @@
   var REQ_ONLY = [];
   var TR_REASONS = ['Unable to connect to a human', 'GK Connect, Unable to Reach DM', 'DM Connect, Not Interested', 'DM Connect, Timing Not Right', 'Language Barrier', 'Temp Closed', 'Fully Booked (Lilia, 4 Charles, etc.)', 'Churned Partner'];
   var REQS = [], reqBusy = {}, reqErr = '';
+  // Pause / resume (12/29): a rep pauses a whole account or one number until a date, at most PAUSE_DAYS days out. Meez
+  // stops the numbers on its next morning run (Call Status Paused, the try kept) and brings them back on the date. The
+  // request web app accepts these from its version 3 deployment; false hides the buttons.
+  var PAUSE_LIVE = true, PAUSE_DAYS = 14, PAUSE = {}, pauseAsk = null;
   var TOKEN_KEYS = ['seated_cch_auth', 'seated_ccb_auth', 'seated_pi_auth', 'seated_tracker_auth'];
   var TABS = ['meez', 'meez_status', 'meez_other', 'mh_index', 'meez_requests'];
   var RELOAD_MS = 5 * 60 * 1000;
@@ -420,7 +430,7 @@
     c.calledToday = calledToday;
     // Callbacks by call time (Meez, 12/23): Paused = this account is waiting for a callback set on another contact;
     // missed = the callback day passed with no call, so Meez put it back at the top of the list.
-    if (c.status === 'Paused') { c.k = 'paused'; return; }
+    if (c.status === 'Paused') { c.k = pauseOn(c.account_id, '') || pauseOn(c.account_id, c.contact_id) ? 'hold' : 'paused'; return; }   // hold = paused by the rep
     if (c.status === 'Active' && +c.missed) { c.k = calledToday ? 'done' : 'missed'; return; }
     if (c.status === 'Callback') {
       if (!nd) { c.k = 'cb_none'; return; }
@@ -498,6 +508,7 @@
       case 'cb_miss': return '<span class="tag t-up" title="An old callback with no callback time. Meez is putting these back on lists, up to 25 a day.">Old callback · ' + esc(label(c.next_date)) + '</span>';
       case 'missed': return '<span class="tag t-cb" title="The callback day passed with no call, so Meez put it back on your list.">Missed callback · on today\'s list</span>';
       case 'ended': return '<span class="tag t-rej" title="You logged End Cadence on this account. Meez stopped calling it and is waiting for your reject reason.">Stopped · waiting on you</span>';
+      case 'hold': return '<span class="tag t-hold" title="You paused this. It keeps its place in the cadence and comes back by itself.">Paused' + (holdUntil(c) ? ' until ' + esc(shortDay(holdUntil(c))) : '') + '</span>';
       case 'paused': return '<span class="tag t-up" title="Waiting for the callback you set on this account. It keeps its place in the cadence.">Paused for callback</span>';
       case 'cb_followed': return '<span class="tag t-done">Called back ' + esc(label(c.last_call)) + '</span>';
       case 'cb_up': return '<span class="tag t-cb">Callback ' + esc(label(c.next_date)) + (cbClock(c) ? ', ' + esc(cbClock(c)) : '') + '</span>';
@@ -588,7 +599,7 @@
       + '<td class="ch">' + chIcon(c.channel) + ' ' + (c.channel === 'Mobile' ? 'Mobile' : 'Restaurant line') + '</td>'
       + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
       + '<td class="st">' + (c.status === 'Active' && !+c.missed ? steps(c) : '') + stateTag(c) + '</td>'
-      + '<td class="act">' + reqCell('remove_contact', a, c.contact_id, c.contact, 'Remove', 'Meez stops calling this number on its next morning run and won\'t pick it again.') + '</td></tr>';
+      + '<td class="act">' + pauseCell(a, c) + reqCell('remove_contact', a, c.contact_id, c.contact, 'Remove', 'Meez stops calling this number on its next morning run and won\'t pick it again.') + '</td></tr>';
   }
   function outRow(a, r) {
     var o = r.o, tel = r.strike ? '' : telHref(r.num);
@@ -612,6 +623,45 @@
     return '<a class="btn" target="_blank" rel="noopener" href="' + esc(SF.replace('/lightning/r/', '/lightning/o/') + 'Contact/new?defaultFieldValues=' + encodeURIComponent('AccountId=' + a.id + ',Contact_Role__c=Decisionmaker'))
       + '" title="Opens Salesforce with this account filled in. Add the mobile and keep Contact Role = Decisionmaker: Meez starts calling it on its next morning run.">+ New contact in Salesforce</a>';
   }
+  // ---------- Pause / resume ----------
+  // Where each pause stands, from the request rows (oldest first): on = Meez applied it and the resume day is still
+  // ahead; pend = asked, waiting for the next morning run ('pause' or 'resume').
+  function buildPauses() {
+    PAUSE = {};
+    REQS.forEach(function (x) {
+      var m = /^(pause|resume)_(account|contact)$/.exec(x.action || ''); if (!m || (x.status !== 'Applied' && x.status !== 'Requested')) return;
+      var k = x.account_id + '|' + (m[2] === 'contact' ? x.contact_id : ''), p = PAUSE[k] || (PAUSE[k] = { on: false, until: '', pend: '', pendUntil: '' });
+      if (x.status === 'Requested') { p.pend = m[1]; p.pendUntil = dayStr(x.until); return; }
+      p.pend = ''; p.on = m[1] === 'pause' && dayStr(x.until) > TODAY; p.until = p.on ? dayStr(x.until) : '';
+    });
+  }
+  function pauseAt(aid, cid) { return PAUSE[aid + '|' + (cid || '')] || { on: false, until: '', pend: '', pendUntil: '' }; }
+  function pauseOn(aid, cid) { return pauseAt(aid, cid).on; }
+  function holdUntil(c) { return pauseAt(c.account_id, c.contact_id).until || pauseAt(c.account_id, '').until; }
+  // The button for one target (cid '' = the whole account): Pause, the date picker, Resume, or what was asked.
+  function pauseBtn(a, cid, nm, sm) {
+    if (!PAUSE_LIVE || !canAsk()) return '';
+    var p = pauseAt(a.id, cid), cls = 'btn' + (sm ? ' sm' : ''), at = ' data-aid="' + esc(a.id) + '" data-cid="' + esc(cid || '') + '" data-nm="' + esc(nm || '') + '"';
+    if (p.pend === 'resume') return '<span class="tag t-hold" title="Meez puts it back on your list on its next morning run.">Resumes next run</span>';
+    if (p.pend === 'pause') return '<span class="tag t-hold" title="Meez pauses it on its next morning run, until ' + esc(shortDay(p.pendUntil)) + '.">Pauses next run</span>'
+      + '<button type="button" class="' + cls + '" data-pz="resume"' + at + ' title="Cancels the pause before it starts.">Undo</button>';
+    if (p.on) return '<button type="button" class="' + cls + '" data-pz="resume"' + at + ' title="Back on your list on Meez\'s next morning run, from the same try.">Resume' + (cid ? '' : ' account') + '</button>';
+    if (pauseAsk && pauseAsk.aid === a.id && pauseAsk.cid === (cid || ''))
+      return '<span class="pz"><label>Resume on <input type="date" data-pz-date min="' + addDays(TODAY, 1) + '" max="' + addDays(TODAY, PAUSE_DAYS) + '" value="' + esc(pauseAsk.until) + '"></label>'
+        + '<button type="button" class="' + cls + ' go" data-pz="ok"' + at + '>Pause</button><button type="button" class="' + cls + '" data-pz="x">Cancel</button></span>';
+    return '<button type="button" class="' + cls + '" data-pz="ask"' + at + ' title="' + (cid ? 'Stops this number until a date you pick. The account\'s other numbers carry on.' : 'Stops every number on this account until a date you pick, up to ' + PAUSE_DAYS + ' days.') + ' It keeps its place in the cadence.">Pause' + (cid ? '' : ' account') + '</button>';
+  }
+  function pauseCell(a, c) {   // one number: only while it is being called, or paused by you; not under a whole-account pause
+    var pa = pauseAt(a.id, ''), p = pauseAt(a.id, c.contact_id);
+    if (pa.on || pa.pend === 'pause') return '';
+    if (c.status !== 'Active' && !p.on && !p.pend) return '';
+    return pauseBtn(a, c.contact_id, cname(c.contact, c.channel), 1);
+  }
+  function pauseAccHTML(a) {   // the whole account: while something is being called, or paused by you
+    var p = pauseAt(a.id, '');
+    if (!p.on && !p.pend && !a.cs.some(function (c) { return c.status === 'Active'; })) return '';
+    return pauseBtn(a, '', a.name, 0);
+  }
   // Reject Account: temp reject (try again in 90 days) or disqualify (never call again), each with its reasons.
   function rejectHTML(a) {
     if (!canAsk()) return '';
@@ -628,6 +678,8 @@
   // callback Meez is returning. My Meez informs; the dialing order comes from the Nooks list (James 12/24).
   var ENDED = {};
   function acctStatus(a) {
+    var hp = pauseAt(a.id, '');
+    if (hp.on && a.cs.some(function (c) { return c.k === 'hold'; })) return { key: 'hold', cls: 't-hold', label: 'Paused by you · until ' + shortDay(hp.until), c: null, until: hp.until };
     if (ENDED[a.id]) return { key: 'reject', cls: 't-rej', label: a.mtg ? 'Meeting booked · stopped until there\'s an opp' : 'Stopped · needs a reject reason', c: null };
     var cb = a.cs.filter(function (c) { return c.status === 'Callback' && c.callback_time; }).sort(function (p, q) { return p.callback_time < q.callback_time ? -1 : 1; })[0];
     if (cb) return { key: 'paused', cls: 't-cb', label: 'Callback set · account paused', c: cb };
@@ -640,6 +692,7 @@
   function cardLine(a) {
     var st = acctStatus(a), line = function (h, sub) { return '<div class="card-line">' + h + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; };
     if (st.key === 'reject') return line(a.mtg ? 'Create the opportunity' : 'Pick a reject reason', a.mtg ? 'A meeting was booked ' + esc(label(a.mtg.d)) + ', so nothing is being called.' : 'You ended this cadence, so nothing is being called.') + (rejectHTML(a) ? '<div class="card-rej">' + rejectHTML(a) + '</div>' : '');
+    if (st.key === 'hold') return line('Paused until ' + esc(label(st.until)), 'Back on your list that morning, from the same try.') + '<div class="card-rej">' + pauseAccHTML(a) + '</div>';
     if (st.key === 'paused') { var d = nyDay(new Date(st.c.callback_time)), t = cbClock(st.c);
       return line(d <= TODAY ? 'Callback today' + (t ? ' at ' + esc(t) : '') : 'Paused until ' + esc(label(d)) + (t ? ', ' + esc(t) : ''), 'Callback with ' + esc(cname(st.c.contact, st.c.channel)) + '. The whole account waits until then.'); }
     if (st.key === 'old') return line('Coming back to your list', 'An old callback with no time on it. Meez returns these to the cadence, up to 25 a day.');
@@ -656,6 +709,9 @@
     var meta = [a.market, money(a.gmv), a.assigned ? 'assigned ' + shortDay(dayStr(a.assigned)) : '', sel === '*' ? a.rep : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
     var stc = '', ast = acctStatus(a);   // no coloured edge: the status chip says where the account stands
     tags.unshift('<span class="tag ' + ast.cls + '">' + ast.label + '</span>');
+    var ap = pauseAt(a.id, '');
+    if (ap.pend) tags.push('<span class="tag t-hold">' + (ap.pend === 'pause' ? 'Pauses next run' : 'Resumes next run') + '</span>');
+    else if (ast.key !== 'hold' && a.cs.some(function (c) { return c.k === 'hold'; })) tags.push('<span class="tag t-hold" title="You paused one number. The others carry on.">1 number paused</span>');
     if (a.need === 'mtg') tags.push('<span class="tag t-rej" title="A booked meeting was logged, but there is no opportunity in Salesforce. Meez stops calling the account on its next morning run and it waits for you.">Meeting booked · no opp</span>');
     if (a.need === 'no') tags.push('<span class="tag t-rej" title="An owner said no. That number stopped; the account\'s other numbers are still being called until you reject the account.">Owner said no · still running</span>');
     var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
@@ -674,7 +730,7 @@
     if (addable.length) know.push(plural(addable.length, 'number') + ' you could add.');
     if (!open && !ENDED[a.id]) h += '<div class="know">' + know.join(' ') + '</div>';
     if (open) h += '<div class="acc-d">' + peopleHTML(a) + '<div class="acc-f tri-r">' + newContactLink(a)
-      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + (ENDED[a.id] ? '' : rejectHTML(a)) + '</div></div>';
+      + '<button type="button" class="btn" data-acc="' + esc(a.id) + '">History</button>' + (ENDED[a.id] ? '' : pauseAccHTML(a) + rejectHTML(a)) + '</div></div>';
     return h + '</div>';
   }
   function section(key, title, why, accs, sortFn, leadFn) {
@@ -813,7 +869,7 @@
     var accs = byAccount(rows);
     // Ended by the rep (End Cadence disposition): Meez stopped the numbers and left one contact Paused so the account
     // waits here for a reject reason. Judged on every contact of the account, not only the ones the search matched.
-    var liveSt = {}; ALL.forEach(function (c) { (liveSt[c.account_id] = liveSt[c.account_id] || []).push(c.status); });
+    var liveSt = {}; ALL.forEach(function (c) { (liveSt[c.account_id] = liveSt[c.account_id] || []).push(c.k === 'hold' ? 'Hold' : c.status); });   // paused by the rep is not "ended"
     ENDED = {}; Object.keys(liveSt).forEach(function (id) { if (liveSt[id].every(function (s) { return s === 'Paused'; })) ENDED[id] = 1; });
     accs.forEach(function (a) { if (ENDED[a.id]) a.cs.forEach(function (c) { c.k = 'ended'; }); });
     var A = function (f) { return accs.filter(f); };
@@ -851,6 +907,10 @@
     RETURNING = {}; cbOld.forEach(function (a) { RETURNING[a.id] = 1; });
     var cbWhen = function (a) { return a.cs.filter(function (c) { return c.status === 'Callback' && c.callback_time; }).map(function (c) { return c.callback_time; }).sort()[0] || ''; };
     var byCbWhen = function (a, b) { var x = cbWhen(a), y = cbWhen(b); return x < y ? -1 : x > y ? 1 : b.gmv - a.gmv; };
+    // Paused by the rep (12/29): the whole account, one number, or a pause asked for and waiting on the next run
+    var holdOf = function (a) { var u = a.cs.filter(function (c) { return c.k === 'hold'; }).map(holdUntil).filter(Boolean).sort()[0]; return u || pauseAt(a.id, '').pendUntil || '9'; };
+    var holds = A(function (a) { return a.cs.some(function (c) { return c.k === 'hold' || pauseAt(a.id, c.contact_id).pend === 'pause'; }) || pauseAt(a.id, '').pend === 'pause'; });
+    var byHold = function (a, b) { var x = holdOf(a), y = holdOf(b); return x < y ? -1 : x > y ? 1 : b.gmv - a.gmv; };
     var needRej = A(function (a) { return ENDED[a.id]; });
     // a booked meeting stops the account (Meez, 12/28): it waits here until the opportunity exists
     var needMtg = A(function (a) { return a.mtg && (ENDED[a.id] || a.need === 'mtg'); }), needNo = A(function (a) { return !ENDED[a.id] && a.need === 'no'; });
@@ -909,6 +969,7 @@
         + chip('cbs', cbSet.length + cbMissed.length + cbOld.length, 'Callbacks', 'cbk', 'Accounts paused for a callback, back after a missed one, and old callbacks on their way back.')
         + '<span class="cg sep">No action needed</span>'
         + chip('upcoming', nComing, 'Coming up', 'plain', 'Meez puts these on your list when it is their turn.')
+        + (PAUSE_LIVE ? chip('holds', holds.length, 'Paused by you', 'hold', 'Accounts and numbers you paused. They come back by themselves on the resume date.') : '')
         + chip('all', cadence.length, 'Everything in cadence', 'plain', 'Every account Meez is working, for reference.')
         + '<span class="cg sep">See</span>' + chip('funnel', null, 'My funnel', 'plain', 'Your accounts by stage, plus how overdue the list is.')
       + '</div>';
@@ -922,6 +983,7 @@
         + (needMtg.length ? section('needmtg', 'Meeting booked · no opportunity yet', 'Stopped, and waiting on you. Create the opportunity in Salesforce and it leaves prospecting. Meeting fell through? Reject it.', needMtg, byGmv, leadMtg) : '')
         + (needNo.length ? section('needno', 'Owner said no · other numbers still running', 'That owner won\'t be called again. The rest of the account stays in the cadence until you reject it.', needNo, byGmv, leadNo) : '')
         + (needRej.length ? section('rej', 'Stopped · needs a reject reason', 'You ended the cadence, so nothing is being called. Pick temp reject or disqualify to take the account off your name.', needRej, byGmv) : ''),
+      holds: section('holds', 'Paused by you', 'Nothing is being called on a paused number. It comes back on the resume date, from the same try. Soonest first.', holds, byHold),
       funnel: funnel,
       tocall: section('tocall', 'Call now', 'Your Nooks list for today, accounts not called yet. Overdue ones first (oldest at the top), then today\'s in Call Priority order.', toCall, byToCall),
       missed: missedSection(cbMiss),
@@ -1036,7 +1098,8 @@
   function nextAction(a, ev) {
     var f = function (k) { return a.cs.filter(function (c) { return c.k === k; }); };
     var demo = ev.filter(function (e) { return e.kind === 'opp' && e.open && e.due >= TODAY; })[0];
-    var x;
+    var x, hp = pauseAt(a.id, '');
+    if (hp.on && f('hold').length) return ['', 'Paused until ' + esc(label(hp.until)), 'You paused this account. It comes back on your list that morning, from the same try.'];
     if ((x = f('missed')[0])) return ['cb', 'Missed callback with ' + who(x), 'The callback day passed with no call, so the account is back on your Nooks list. A new callback time in Nooks pauses it again.'];
     if ((x = f('cb_today')[0])) return ['cb', 'Callback today' + (cbClock(x) ? ' at ' + esc(cbClock(x)) : '') + ' with ' + who(x), 'The callback you set in Nooks. The account is paused until it is made.'];
     if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0])) return ['due', 'Up today: ' + who(x), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + '. On your list since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
@@ -1161,13 +1224,13 @@
   function sendReq(action, aid, cid, extra) {
     var a = accountFor(aid) || {}; reqBusy[aid] = 1; reqErr = ''; render();
     return idToken().then(function (t) {
-      var body = { token: t, action: action, account_id: aid, contact_id: cid || '', account: a.name || '', contact: (extra && extra.nm) || '', temp_reject_reason: (extra && extra.reason) || '', page: 'mymeez' };
+      var body = { token: t, action: action, account_id: aid, contact_id: cid || '', account: a.name || '', contact: (extra && extra.nm) || '', temp_reject_reason: (extra && extra.reason) || '', until: (extra && extra.until) || '', page: 'mymeez' };
       // text/plain keeps this a simple cross-site request, which is what an Apps Script web app accepts
       return fetch(REQ_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
     }).then(function (r) {
       delete reqBusy[aid];
       if (!r || !r.ok) throw new Error((r && r.error) || 'Meez didn’t take the request.');
-      REQS = REQS.filter(function (x) { return x.id !== r.row.id; }).concat([r.row]); render();
+      REQS = REQS.filter(function (x) { return x.id !== r.row.id; }).concat([r.row]); buildPauses(); render();
     }).catch(function (e) { delete reqBusy[aid]; reqErr = 'Request not sent: ' + (e.message || e); render(); });
   }
   var GROUPS = [
@@ -1297,13 +1360,15 @@
   // The one decision a rep makes here. Meez keeps calling until they say otherwise: a callback time in Nooks pauses the
   // account, and Done (a temp reject with the reason) takes it off their name on the next morning run.
   function decideHTML(a) {
-    var paused = a.cs.some(function (c) { return c.k === 'cb_up' || c.k === 'cb_today' || c.k === 'paused'; });
-    var h = '<section class="dr-decide"><h3>What happens next</h3><p class="sm">' + (paused
-      ? 'This account is paused for your callback. After that day Meez puts it back on your list by itself.'
-      : 'Meez keeps calling this account. To pause it, set a callback time in Nooks on your next call.') + '</p>';
+    var paused = a.cs.some(function (c) { return c.k === 'cb_up' || c.k === 'cb_today' || c.k === 'paused'; }), hp = pauseAt(a.id, '');
+    var h = '<section class="dr-decide"><h3>What happens next</h3><p class="sm">' + (hp.on && a.has('hold')
+      ? 'You paused this account until ' + esc(label(hp.until)) + '. Meez puts it back on your list that morning.'
+      : paused ? 'This account is paused for your callback. After that day Meez puts it back on your list by itself.'
+      : 'Meez keeps calling this account. To pause it, set a callback time in Nooks on your next call' + (PAUSE_LIVE ? ', or pause it here.' : '.')) + '</p>';
     // same gate as the Ask Meez buttons; Meez itself checks the account is in the asker's book (managers: any book)
     if (!REQ_URL || (REQ_ONLY.length && REQ_ONLY.indexOf(me) < 0)) return h + '</section>';
-    return h + '<p class="tri-b tri-r"><span class="lbl">Finished with it?</span>' + rejectHTML(a) + '</p></section>';
+    var pz = ENDED[a.id] ? '' : pauseAccHTML(a);
+    return h + (pz ? '<p class="tri-b tri-r"><span class="lbl">Not now?</span>' + pz + '</p>' : '') + '<p class="tri-b tri-r"><span class="lbl">Finished with it?</span>' + rejectHTML(a) + '</p></section>';
   }
   function drawerHTML(a, ev, state) {
     var na = nextAction(a, ev), bp = bestPerson(a, ev);
@@ -1452,6 +1517,7 @@
   function load() {
     var st = document.getElementById('mm-status');
     loadSheet().then(function (data) {
+      REQS = data.meez_requests || []; buildPauses();   // before classify: it tells a rep pause from a callback pause
       ALL = (data.meez || []).map(function (c) {
         c.rep_email = String(c.rep_email || '').toLowerCase();
         c.next_date = dayStr(c.next_date); c.last_call = dayStr(c.last_call); c.seq_start = dayStr(c.seq_start);
@@ -1459,7 +1525,6 @@
         classify(c); return c;
       });
       status = (data.meez_status || [])[0] || {};
-      REQS = data.meez_requests || [];
       OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
       var oldIdx = HINDEX; HINDEX = {};
       (data.mh_index || []).forEach(function (r) { HINDEX[String(r.rep_email).toLowerCase()] = r; });
@@ -1485,6 +1550,7 @@
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && openId) closeAccount(); });
   document.addEventListener('change', function (ev) { if (ev.target.id === 'mm-hour') { hourSel = +ev.target.value; render(); } });
   var qt; document.getElementById('mm-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { shown = {}; render(); }, 150); });
+  document.addEventListener('change', function (ev) { if (pauseAsk && ev.target.matches && ev.target.matches('[data-pz-date]')) pauseAsk.until = ev.target.value; });
   document.addEventListener('change', function (ev) {
     var sl = ev.target.closest && ev.target.closest('select[data-req="reject"]'); if (!sl || !sl.value) return;
     var aid = sl.getAttribute('data-aid'), a = accountFor(aid) || {}, k = sl.value.indexOf('|'), act = sl.value.slice(0, k), reason = sl.value.slice(k + 1);
@@ -1508,6 +1574,19 @@
     if (hb) { hourSel = +hb.getAttribute('data-hour'); render(); return; }
     var k = ev.target.closest('[data-focus]');
     if (k) { var f = k.getAttribute('data-focus'); focus = focus === f ? '' : f; render(); return; }
+    var pz = ev.target.closest('button[data-pz]');
+    if (pz) {
+      var how = pz.getAttribute('data-pz'), paid = pz.getAttribute('data-aid'), pcid = pz.getAttribute('data-cid') || '', pnm = pz.getAttribute('data-nm') || '';
+      if (how === 'ask') { pauseAsk = { aid: paid, cid: pcid, until: addDays(TODAY, 7) }; render(); if (openId) renderDrawer(); return; }
+      if (how === 'x') { pauseAsk = null; render(); if (openId) renderDrawer(); return; }
+      if (how === 'ok') {
+        var box = pz.parentNode.querySelector('[data-pz-date]'), u = (box && box.value) || (pauseAsk && pauseAsk.until) || '';
+        if (!u || u <= TODAY || u > addDays(TODAY, PAUSE_DAYS)) { window.alert('Pick a resume date in the next ' + PAUSE_DAYS + ' days.'); return; }
+        pauseAsk = null; sendReq(pcid ? 'pause_contact' : 'pause_account', paid, pcid, { nm: pnm, until: u }).then(function () { if (openId) renderDrawer(); }); return;
+      }
+      if (how === 'resume') { sendReq(pcid ? 'resume_contact' : 'resume_account', paid, pcid, { nm: pnm }).then(function () { if (openId) renderDrawer(); }); return; }
+      return;
+    }
     var rq = ev.target.closest('button[data-req]');
     if (rq) {
       var act = rq.getAttribute('data-req'), nm = rq.getAttribute('data-nm') || '';
