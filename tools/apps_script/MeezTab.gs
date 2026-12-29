@@ -38,7 +38,7 @@ var MEEZ_COLS = ['rep_email', 'rep', 'account_id', 'account', 'market', 'gmv', '
   'cb_sets'];   // looked up over the last 120 days
 // Other contacts on the same accounts that Meez is NOT calling (e.g. an owner's mobile added after the cadence started).
 var MEEZ_OTHER_TAB = 'meez_other';
-var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call'];
+var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call', 'attempt', 'ended', 'inactive', 'end_calls', 'dm_call'];
 var MEEZ_CALL_DAYS = 45;   // call history window
 
 function refreshMeezTab(e) {
@@ -151,17 +151,47 @@ function meezNeeds_() {
   return out;
 }
 
+// How each finished contact ended (James 12/29): its own last call that ends a number, and the last time someone else on
+// the account was reached by then (Meez stops the other numbers when that happens). Never stops the refresh.
+function meezEnds_() {
+  var out = { own: {}, dm: {} };
+  try {
+    var recs = MEEZ_QUERY("SELECT WhoId, AccountId, Who.Name, CreatedDate, CallDisposition FROM Task WHERE TaskSubtype = 'Call' " +
+      "AND CreatedDate = LAST_N_DAYS:120 AND (CallDisposition LIKE 'PR%DM Not Interested' OR CallDisposition = 'DM Not Interested' " +
+      "OR CallDisposition LIKE '%Bad Number' OR CallDisposition LIKE 'Wrong Number%' OR CallDisposition IN " +
+      "('Not in Service','Bad Contact','No Longer at Restaurant','Meeting','Booked Demo','Phone Demo','Demo Scheduled','Connected with DM') " +
+      "OR CallDisposition LIKE '%Business Closed' OR CallDisposition LIKE 'End Cadence%' OR CallDisposition LIKE 'PR%Booked Meeting' " +
+      "OR CallDisposition LIKE 'PR%DM Callback%' OR CallDisposition LIKE 'PR%DM HU Immediately' OR CallDisposition LIKE 'PR%GK Got DM Mobile') " +
+      "AND AccountId IN (SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused')) ORDER BY CreatedDate") || [];
+    recs.forEach(function (t) {
+      var day = Utilities.formatDate(new Date(t.CreatedDate), 'America/New_York', 'yyyy-MM-dd');
+      var res = String(t.CallDisposition).replace(/[|;]/g, '/'), who = String((t.Who && t.Who.Name) || '').replace(/[|;]/g, '/');
+      if (t.WhoId) (out.own[t.WhoId] = out.own[t.WhoId] || []).push(day + '|' + res);
+      // a decision maker conversation: what stops the account's other numbers
+      if (/DM Not Interested|DM Callback|DM HU|Connected with DM|Booked|Meeting|Demo/i.test(res))
+        (out.dm[t.AccountId] = out.dm[t.AccountId] || []).push(day + '|' + who + '|' + (t.WhoId || ''));
+    });
+  } catch (e) { Logger.log('meezEnds_: ' + e); }
+  return out;
+}
+
 // Contacts with a phone number on Meez's accounts that have no Meez Call Status (not Active / Callback): numbers the
 // rep may not know about, like an owner's mobile added after the cadence started.
 function meezOther_() {
   var rows = [];
-  var recs = MEEZ_QUERY("SELECT Id, (SELECT Id, Name, Title, Contact_Role__c, MobilePhone, Phone, Call_Status__c, Bad_Mobile__c, DoNotCall " +
+  var ends = meezEnds_();
+  var recs = MEEZ_QUERY("SELECT Id, (SELECT Id, Name, Title, Contact_Role__c, MobilePhone, Phone, Call_Status__c, Bad_Mobile__c, DoNotCall, " +
+    "Call_Attempt__c, Sequence_End_Date__c, Inactive__c " +
     "FROM Contacts WHERE (Call_Status__c = null OR Call_Status__c NOT IN ('Active','Callback','Paused')) AND (MobilePhone != null OR Phone != null)) " +
     "FROM Account WHERE Id IN (SELECT AccountId FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused'))") || [];
   recs.forEach(function (a) {
     ((a.Contacts && a.Contacts.records) || []).forEach(function (r) {
       rows.push([a.Id, r.Id, r.Name || '', r.Title || '', r.Contact_Role__c || '', r.MobilePhone || '', r.Phone || '',
-        r.Call_Status__c || '', r.Bad_Mobile__c ? 1 : 0, r.DoNotCall ? 1 : 0].map(String));
+        r.Call_Status__c || '', r.Bad_Mobile__c ? 1 : 0, r.DoNotCall ? 1 : 0,
+        r.Call_Attempt__c || 0, r.Sequence_End_Date__c || '', r.Inactive__c ? 1 : 0, (ends.own[r.Id] || []).slice(-4).join(';'),
+        // the last decision maker conversation with someone else on the account, on or before the day this one stopped
+        (ends.dm[a.Id] || []).filter(function (x) { var p = x.split('|'); return p[2] !== r.Id && (!r.Sequence_End_Date__c || p[0] <= r.Sequence_End_Date__c); })
+          .slice(-1).join('')].map(String));
     });
   });
   return rows;

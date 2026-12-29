@@ -633,6 +633,25 @@
   function chIcon(ch) { return ch === 'Mobile' ? '📱' : '☎️'; }
   // What Meez is not calling on this account, as numbers (a restaurant line is one row however many people are filed
   // under it) and people (someone with no number of their own is reached through the restaurant line).
+  // How a finished number ended (James 12/29): something that happened on a call, or it simply ran out of tries.
+  var END_CALLS = [[/DM Not Interested/i, 'Said no', 't-rej'], [/bad number|wrong number|not in service|bad contact/i, 'Bad number', 't-rej'],
+    [/no longer at/i, 'Left the restaurant', 't-rej'], [/business closed/i, 'Business closed', 't-rej'], [/end cadence/i, 'You ended it', 't-rej'],
+    [/booked|meeting|demo/i, 'Meeting booked', 't-done'], [/got dm mobile/i, 'Got the owner\'s mobile', 't-dm']];
+  function endInfo(o) {
+    var end = dayStr(o.ended), from = end ? addDays(end, -7) : '', near = function (d) { return !end || (d <= end && d >= from); };
+    var calls = String(o.end_calls || '').split(';').filter(Boolean).reverse();
+    for (var i = 0; i < calls.length; i++) {
+      var p = calls[i].split('|'); if (!near(p[0])) continue;
+      for (var k = 0; k < END_CALLS.length; k++) if (END_CALLS[k][0].test(p[1])) return { tag: END_CALLS[k][2], text: END_CALLS[k][1] + ' · ' + shortDay(p[0]), tip: 'Ended by the call logged as "' + p[1] + '".' };
+    }
+    if (+o.inactive) return { tag: 't-rej', text: 'Left the restaurant', tip: 'Inactive is ticked on this contact in Salesforce.' };
+    var n = +o.attempt || 0;
+    if (n >= MAX_STEPS) return { text: 'Ran out · ' + n + ' tries', tip: 'All its tries were made and nothing ended it on a call.' };
+    var dm = String(o.dm_call || '').split('|');
+    if (dm[0] && near(dm[0])) return { tag: 't-dm', text: 'Stopped · ' + (cname(dm[1], '') === 'the restaurant line' || !dm[1] ? 'owner' : cname(dm[1], '')) + ' reached ' + shortDay(dm[0]), tip: 'A decision maker was reached on another number, so Meez stopped this one.' };
+    if (o.attempt === undefined) return { text: 'Finished', tip: 'This number already went through a Meez cadence.' };
+    return { text: n ? 'Stopped after ' + n + (n === 1 ? ' try' : ' tries') : 'Stopped · never dialed', tip: 'Meez stopped this number before its tries were used.' };
+  }
   function notCalled(a) {
     var inCad = {}, rows = [], lines = {}, order = [];
     a.cs.forEach(function (c) { if (d10(c.phone)) inCad[d10(c.phone)] = c; });
@@ -644,7 +663,7 @@
       if (badMob && !o.phone) { rows.push({ o: o, num: o.mobile, strike: 1, why: 'Bad mobile', tip: 'Bad Mobile is ticked in Salesforce, so Meez won\'t call it. Untick it if the number is good.' }); return; }
       if (mob) {
         var same = inCad[d10(mob)];
-        rows.push({ o: o, num: mob, mob: 1, why: same ? 'Same number as ' + cname(same.contact, same.channel) : o.status === 'Done' ? 'All calls made' : o.status === 'Opp' ? 'On an opportunity' : o.status ? 'Meez: ' + o.status : 'Never added',
+        rows.push({ o: o, num: mob, mob: 1, end: !same && o.status === 'Done' ? endInfo(o) : null, why: same ? 'Same number as ' + cname(same.contact, same.channel) : o.status === 'Done' ? 'Finished' : o.status === 'Opp' ? 'On an opportunity' : o.status ? 'Meez: ' + o.status : 'Never added',
           tip: same ? 'This number is already being called on another contact, so Meez won\'t call it twice.' : o.status ? 'This contact already went through a Meez cadence.' : 'This mobile has never been in a Meez cadence.', add: !same && !o.status });
         return;
       }
@@ -656,7 +675,7 @@
     order.forEach(function (k) {
       var L = lines[k], live = inCad[k], team = L.filter(function (o) { return cname(o.contact) === 'the restaurant line'; })[0] || L.filter(function (o) { return o.role === 'General'; })[0] || L[0];
       var done = L.filter(function (o) { return o.status; })[0];
-      if (!live) out.push({ line: 1, o: team, num: team.phone, why: done ? (done.status === 'Done' ? 'All calls made' : 'Meez: ' + done.status) : 'Not in the cadence',
+      if (!live) out.push({ line: 1, o: team, num: team.phone, end: done && done.status === 'Done' ? endInfo(done) : null, why: done ? (done.status === 'Done' ? 'Finished' : 'Meez: ' + done.status) : 'Not in the cadence',
         tip: done ? 'The restaurant line already went through a Meez cadence.' : 'Meez is not calling the restaurant\'s main number on this account.', add: !done });
       L.forEach(function (o) { if (cname(o.contact) !== 'the restaurant line') out.push({ o: o, num: '', why: 'No direct number', tip: 'The only number on this contact is the restaurant line, ' + o.phone + '. Ask for them when you call it.' }); });
     });
@@ -684,6 +703,7 @@
         : '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(String(o.contact || '(no name)').replace(/\s*-+\s*$/, '')) + '</a>' + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '')) + '</td>'
       + '<td class="ph">' + (r.num ? '<span title="' + (r.line ? 'Restaurant line' : 'Mobile') + '">' + chIcon(r.line ? 'Restaurant' : 'Mobile') + '</span> ' : '') + (r.strike ? '<s>' + esc(r.num) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(r.num) + '</a>' : '') + '</td>'
       + '<td class="st">' + (a.dmNo && o.contact && a.dmNo.who === o.contact ? '<span class="tag t-rej">Said no · ' + esc(shortDay(a.dmNo.d)) + '</span>'
+        : r.end ? '<span class="' + (r.end.tag ? 'tag ' + r.end.tag : 'why-tag') + '" title="' + esc(r.end.tip) + '">' + esc(r.end.text) + '</span>'
         : '<span class="why-tag" title="' + esc(r.tip) + '">' + esc(r.why) + '</span>') + '</td>'
       + '<td class="act">' + (r.add ? reqCell('add_contact', a, o.contact_id, r.line ? 'the restaurant line' : o.contact, 'Add', 'Meez starts calling this number on its next morning run.') : '') + '</td></tr>';
   }
