@@ -182,8 +182,9 @@
   table.ct td { padding: 9px 16px; vertical-align: top; }
   /* same column positions on every account card */
   .acc table.ct { table-layout: fixed; }
-  .acc table.ct td.who { width: 28%; overflow-wrap: anywhere; } .acc table.ct td.ch { width: 15%; } .acc table.ct td.ph { width: 16%; }
-  .acc table.ct td.st { width: 23%; } .acc table.ct td.dt { width: 18%; }
+  .acc table.ct td { vertical-align: middle; }
+  .acc table.ct td.who { width: 31%; overflow-wrap: anywhere; } .acc table.ct td.ph { width: 19%; }
+  .acc table.ct td.st { width: 30%; white-space: normal; } .acc table.ct tr.oth td { padding-top: 6px; padding-bottom: 6px; }
   .acc table.ct td.st .tag { white-space: normal; }
   table.ct .ph s { color: var(--muted); }
   table.ct tr + tr td { border-top: 1px solid #F0EEE8; }
@@ -205,7 +206,8 @@
   .steps i.bk, .trykey i.bk { background: var(--done); border-color: var(--done); }
   .steps i.rj, .trykey i.rj { background: var(--late); border-color: var(--late); }
   .steps-n { font-size: 12.5px; color: var(--muted); margin-right: 8px; white-space: nowrap; }
-  .trykey { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); padding: 8px 0 0; }
+  .trykey { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-left: auto; }
+  .pg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .trykey i { margin-right: 5px; vertical-align: -1px; }
   .more { font-size: 14px; border: 1px solid var(--border); background: var(--white); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
 
@@ -531,17 +533,17 @@
     return out;
   }
   function steps(c) {
-    var t = tries(c), slots = Math.max(MAX_STEPS, t.length), txt = t.length + ' of ' + slots + ' tries';
-    var s = '<span class="steps" title="' + txt + (t.length ? ': ' + t.map(function (k) { return TRY_NAME[k].toLowerCase(); }).join(', ') : '') + '">';
+    var t = tries(c), slots = Math.max(MAX_STEPS, t.length), txt = t.length + ' of ' + slots;
+    var s = '<span class="steps" title="' + txt + ' tries' + (t.length ? ': ' + t.map(function (k) { return TRY_NAME[k].toLowerCase(); }).join(', ') : '') + '">';
     for (var i = 0; i < slots; i++) s += '<i class="' + (t[i] || '') + '"></i>';
     return s + '</span><span class="steps-n">' + txt + '</span>';
   }
-  var TRY_KEY = '<div class="trykey">' + Object.keys(TRY_NAME).map(function (k) { return '<span><i class="' + k + '"></i>' + TRY_NAME[k] + '</span>'; }).join('') + '<span><i></i>Not called yet</span></div>';
+  var TRY_KEY = '<span class="trykey">' + Object.keys(TRY_NAME).map(function (k) { return '<span><i class="' + k + '"></i>' + TRY_NAME[k] + '</span>'; }).join('') + '</span>';
   function stateTag(c) {
     switch (c.k) {
       case 'due': return '<span class="tag t-today">' + (c.ready ? 'Ready to call' : 'On today\'s list') + '</span>';
       case 'done': return '<span class="tag t-done">Called today</span>';
-      case 'behind': return '<span class="tag t-today" title="It was first on your list ' + c.late + ' workday' + (c.late === 1 ? '' : 's') + ' ago and has not been called since.">On today\'s list · carried over ' + c.late + 'd</span>';
+      case 'behind': return '<span class="tag t-today" title="It was first on your list ' + c.late + ' workday' + (c.late === 1 ? '' : 's') + ' ago and has not been called since.">Carried over ' + c.late + 'd</span>';
       case 'waiting': return '<span class="tag t-done">Called ' + esc(label(c.last_call)) + '</span>';
       case 'up': return '<span class="tag t-up">' + esc(label(c.next_date)) + '</span>';
       case 'unsched': return '<span class="tag t-up">Not scheduled</span>';
@@ -549,7 +551,7 @@
       case 'cb_today': return '<span class="tag t-cb">Callback today' + (cbClock(c) ? ', ' + esc(cbClock(c)) : '') + '</span>';
       case 'cb_done': return '<span class="tag t-done">Called back today</span>';
       case 'cb_miss': return '<span class="tag t-up" title="An old callback with no callback time. Meez is putting these back on lists, up to 25 a day.">Old callback · ' + esc(label(c.next_date)) + '</span>';
-      case 'missed': return '<span class="tag t-cb" title="The callback day passed with no call, so Meez put it back on your list.">Missed callback · on today\'s list</span>';
+      case 'missed': return '<span class="tag t-cb" title="The callback day passed with no call, so Meez put it back on your list.">Missed callback</span>';
       case 'ended': return '<span class="tag t-rej" title="You logged End Cadence on this account. Meez stopped calling it and is waiting for your reject reason.">Stopped · waiting on you</span>';
       case 'hold': return '<span class="tag t-hold" title="You paused this. It keeps its place in the cadence and comes back by itself.">Paused' + (holdUntil(c) ? ' until ' + esc(shortDay(holdUntil(c))) : '') + '</span>';
       case 'paused': return '<span class="tag t-up" title="Waiting for the callback you set on this account. It keeps its place in the cadence.">Paused for callback</span>';
@@ -623,7 +625,7 @@
       var done = L.filter(function (o) { return o.status; })[0];
       if (!live) out.push({ line: 1, o: team, num: team.phone, why: done ? (done.status === 'Done' ? 'All calls made' : 'Meez: ' + done.status) : 'Not in the cadence',
         tip: done ? 'The restaurant line already went through a Meez cadence.' : 'Meez is not calling the restaurant\'s main number on this account.', add: !done });
-      L.forEach(function (o) { if (cname(o.contact) !== 'the restaurant line') out.push({ o: o, num: '', why: 'No direct number, ask on the restaurant line', tip: 'The only number on this contact is the restaurant line, ' + o.phone + '. Ask for them when you call it.' }); });
+      L.forEach(function (o) { if (cname(o.contact) !== 'the restaurant line') out.push({ o: o, num: '', why: 'No direct number', tip: 'The only number on this contact is the restaurant line, ' + o.phone + '. Ask for them when you call it.' }); });
     });
     return out.filter(function (r) { return r.line; }).concat(rows, out.filter(function (r) { return !r.line; }));
   }
@@ -639,17 +641,15 @@
     return '<tr><td class="who">' + (line ? '<a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">Restaurant line</a>'
         : '<a target="_blank" rel="noopener" href="' + sfLink('Contact', c.contact_id) + '">' + esc(c.contact || '(no name)') + '</a>' + (c.title ? ' <span class="ttl">' + esc(c.title) + '</span>' : ''))
       + '<div class="hist">' + lastCallText(c) + '</div></td>'
-      + '<td class="ch">' + chIcon(c.channel) + ' ' + (c.channel === 'Mobile' ? 'Mobile' : 'Restaurant line') + '</td>'
-      + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
-      + '<td class="st">' + (c.status && c.status !== 'Done' ? steps(c) : '') + stateTag(c) + '</td>'
+      + '<td class="ph">' + (tel ? '<span title="' + (c.channel === 'Mobile' ? 'Mobile' : 'Restaurant line') + '">' + chIcon(c.channel) + '</span> <a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
+      + '<td class="st">' + (c.status && c.status !== 'Done' ? steps(c) : '') + (c.k === 'due' && !c.ready ? '' : stateTag(c)) + '</td>'
       + '<td class="act">' + pauseCell(a, c) + reqCell('remove_contact', a, c.contact_id, c.contact, 'Remove', 'Meez stops calling this number on its next morning run and won\'t pick it again.') + '</td></tr>';
   }
   function outRow(a, r) {
     var o = r.o, tel = r.strike ? '' : telHref(r.num);
     return '<tr class="oth"><td class="who">' + (r.line ? '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">Restaurant line</a>'
         : '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(String(o.contact || '(no name)').replace(/\s*-+\s*$/, '')) + '</a>' + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '')) + '</td>'
-      + '<td class="ch">' + (r.line ? '☎️ Restaurant line' : r.mob ? '📱 Mobile' : '') + '</td>'
-      + '<td class="ph">' + (r.strike ? '<s>' + esc(r.num) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(r.num) + '</a>' : '') + '</td>'
+      + '<td class="ph">' + (r.num ? '<span title="' + (r.line ? 'Restaurant line' : 'Mobile') + '">' + chIcon(r.line ? 'Restaurant' : 'Mobile') + '</span> ' : '') + (r.strike ? '<s>' + esc(r.num) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(r.num) + '</a>' : '') + '</td>'
       + '<td class="st"><span class="why-tag" title="' + esc(r.tip) + '">' + esc(r.why) + '</span></td>'
       + '<td class="act">' + (r.add ? reqCell('add_contact', a, o.contact_id, r.line ? 'the restaurant line' : o.contact, 'Add', 'Meez starts calling this number on its next morning run.') : '') + '</td></tr>';
   }
@@ -658,8 +658,8 @@
     var grp = function (t, sub, rows) { return rows ? '<h4 class="pg">' + t + (sub ? ' <span>' + sub + '</span>' : '') + '</h4><table class="ct">' + rows + '</table>' : ''; };
     h += grp('Calling today', '', now.map(function (c) { return inRow(a, c); }).join(''));
     h += grp('In the cadence, not due today', '', later.map(function (c) { return inRow(a, c); }).join(''));
-    h += grp('Not being called', 'hover a reason for why', out.map(function (r) { return outRow(a, r); }).join(''));
-    return h ? TRY_KEY + h : '<p class="know">No contacts on this account yet.</p>';
+    h += grp('Not being called', '', out.map(function (r) { return outRow(a, r); }).join(''));
+    return h ? h.replace('</h4>', TRY_KEY + '</h4>') : '<p class="know">No contacts on this account yet.</p>';
   }
   function newContactLink(a) {
     if (!/^[A-Za-z0-9]{15,18}$/.test(String(a.id))) return '';
@@ -727,7 +727,7 @@
     var cb = a.cs.filter(function (c) { return c.status === 'Callback' && c.callback_time; }).sort(function (p, q) { return p.callback_time < q.callback_time ? -1 : 1; })[0];
     if (cb) return { key: 'paused', cls: 't-cb', label: 'Callback set · account paused', c: cb };
     var ms = a.cs.filter(function (c) { return +c.missed; })[0];
-    if (ms) return { key: 'missed', cls: 't-cb', label: 'Missed callback · back on your list', c: ms };
+    if (ms) return { key: 'missed', cls: 't-cb', label: 'Missed callback', c: ms };
     var old = a.cs.filter(function (c) { return c.status === 'Callback'; })[0];
     if (old) return { key: 'old', cls: 't-up', label: 'Old callback · returning', c: old };
     return { key: 'pros', cls: 't-today', label: 'Prospecting', c: null };
@@ -741,7 +741,7 @@
     if (st.key === 'old') return line('Coming back to your list', 'An old callback with no time on it. Meez returns these to the cadence, up to 25 a day.');
     var now = a.cs.filter(function (c) { return NOW_KS[c.k]; }), late = Math.max.apply(null, now.map(function (c) { return c.late || 0; }).concat([0]));
     if (now.length) return line('Up today', plural(now.length, 'number') + ' on your Nooks list'
-      + (st.key === 'missed' ? ' · the callback with ' + esc(cname(st.c.contact, st.c.channel)) + ' was missed' : late ? ' · carried over ' + plural(late, 'workday') : ''));
+      + (st.key !== 'missed' && late ? ' · carried over ' + plural(late, 'workday') : ''));
     var na = nextAction(a, []);
     return line(na[1], na[2]);
   }
