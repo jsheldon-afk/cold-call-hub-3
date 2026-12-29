@@ -199,6 +199,15 @@
   table.ct .hist { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
   table.ct .hist b { color: var(--ink); font-weight: 600; }
   table.ct tr.oth td { background: #FBFAF7; }
+  @media (max-width: 640px) {
+    .acc table.ct, .acc table.ct tbody { display: block; }
+    .acc table.ct tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 16px; border-bottom: 1px solid #F0EEE8; }
+    .acc table.ct tr.oth { background: #FBFAF7; }
+    .acc table.ct tr td, .acc table.ct tr.oth td { display: block; width: auto; padding: 0; border: 0; background: none; }
+    .acc table.ct tr td:empty { display: none; }
+    .acc table.ct tr td.who { width: 100%; }
+    .acc table.ct tr td.act { margin-left: auto; }
+  }
   .steps { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 6px; }
   .steps i, .trykey i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--track); box-sizing: border-box; display: inline-block; }
   .steps i.na, .trykey i.na { background: #E9B100; border-color: #E9B100; }
