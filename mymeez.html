@@ -443,6 +443,14 @@
 
   // ---------- classify each contact ----------
   // Active: due today / behind / called (next step set tomorrow) / coming up.  Callback: today / missed / upcoming / no reminder.
+  // Meez writes the account's last call date onto every contact, so an Active contact's own last call comes from its
+  // own calls: one nobody has dialed is not "called yesterday" (James 12/29, The Eighth).
+  function ownLastCall(c) {
+    c.acct_call = c.last_call;   // still says whether anyone on the account has been called (markReady)
+    if (c.status !== 'Active') return;
+    var d = (c.hist || []).map(function (h) { return h.d; }).sort().pop();
+    if (d) c.last_call = d; else if (!(+c.attempt)) c.last_call = '';
+  }
   function classify(c) {
     var nd = c.next_date, lc = c.last_call, calledToday = lc === TODAY;
     c.calledToday = calledToday;
@@ -473,7 +481,7 @@
     var started = {};
     rows.forEach(function (c) {
       var since = c.assigned ? dayStr(c.assigned) : '';
-      if (+c.attempt > 0 || c.calledToday || +c.missed || c.status === 'Callback' || c.status === 'Paused' || (c.last_call && c.last_call >= since)
+      if (+c.attempt > 0 || c.calledToday || +c.missed || c.status === 'Callback' || c.status === 'Paused' || (c.acct_call && c.acct_call >= since)
           || (c.hist || []).some(function (h) { return h.d >= since; })) started[c.account_id] = 1;
     });
     rows.forEach(function (c) {
@@ -675,7 +683,8 @@
     return '<tr class="oth"><td class="who">' + (r.line ? '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">Restaurant line</a>'
         : '<a target="_blank" rel="noopener" href="' + sfLink('Contact', o.contact_id) + '">' + esc(String(o.contact || '(no name)').replace(/\s*-+\s*$/, '')) + '</a>' + (o.title ? ' <span class="ttl">' + esc(o.title) + '</span>' : '')) + '</td>'
       + '<td class="ph">' + (r.num ? '<span title="' + (r.line ? 'Restaurant line' : 'Mobile') + '">' + chIcon(r.line ? 'Restaurant' : 'Mobile') + '</span> ' : '') + (r.strike ? '<s>' + esc(r.num) + '</s>' : tel ? '<a href="' + esc(tel) + '">' + esc(r.num) + '</a>' : '') + '</td>'
-      + '<td class="st"><span class="why-tag" title="' + esc(r.tip) + '">' + esc(r.why) + '</span></td>'
+      + '<td class="st">' + (a.dmNo && o.contact && a.dmNo.who === o.contact ? '<span class="tag t-rej">Said no · ' + esc(shortDay(a.dmNo.d)) + '</span>'
+        : '<span class="why-tag" title="' + esc(r.tip) + '">' + esc(r.why) + '</span>') + '</td>'
       + '<td class="act">' + (r.add ? reqCell('add_contact', a, o.contact_id, r.line ? 'the restaurant line' : o.contact, 'Add', 'Meez starts calling this number on its next morning run.') : '') + '</td></tr>';
   }
   function peopleHTML(a) {
@@ -745,6 +754,10 @@
   // Where the account stands for the rep: prospecting, paused for a callback, back after a missed callback, or an old
   // callback Meez is returning. My Meez informs; the dialing order comes from the Nooks list (James 12/24).
   var ENDED = {};
+  function noName(a) {   // who said no, by name when the call was logged on a person
+    var w = a.dmNo && a.dmNo.who;
+    return w && cname(w, '') !== 'the restaurant line' ? cname(w, '') : 'An owner';
+  }
   function acctStatus(a) {
     var hp = pauseAt(a.id, '');
     if (hp.on && a.cs.some(function (c) { return c.k === 'hold'; })) return { key: 'hold', cls: 't-hold', label: 'Paused by you · until ' + shortDay(hp.until), c: null, until: hp.until };
@@ -781,7 +794,7 @@
     if (ap.pend) tags.push('<span class="tag t-hold">' + (ap.pend === 'pause' ? 'Pauses next run' : 'Resumes next run') + '</span>');
     else if (ast.key !== 'hold' && a.cs.some(function (c) { return c.k === 'hold'; })) tags.push('<span class="tag t-hold" title="You paused one number. The others carry on.">1 number paused</span>');
     if (a.need === 'mtg') tags.push('<span class="tag t-rej" title="A booked meeting was logged, but there is no opportunity in Salesforce. Meez stops calling the account on its next morning run and it waits for you.">Meeting booked · no opp</span>');
-    if (a.need === 'no') tags.push('<span class="tag t-rej" title="An owner said no. That number stopped; the account\'s other numbers are still being called until you reject the account.">Owner said no · still running</span>');
+    if (a.need === 'no') tags.push('<span class="tag t-rej" title="An owner said no. That number stopped; the account\'s other numbers are still being called until you reject the account.">' + esc(noName(a)) + ' said no</span>');
     var h = '<div class="acc ' + stc + '"><div class="acc-h"><button type="button" class="nm" data-acc="' + esc(a.id) + '" title="Open the account history">' + esc(a.name || '(no name)') + '</button>'
       + '<span class="meta">' + meta + '</span><span class="tags">' + tags.join('')
       + '<button type="button" class="hbtn" data-tog="' + esc(a.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide details ▴' : 'Details ▾') + '</button></span></div>';
@@ -988,7 +1001,10 @@
     var needLine = function (hd, sub, act) { return '<div class="card-line">' + hd + '<span>' + sub + '</span></div>' + (act ? '<div class="card-rej">' + act + '</div>' : ''); };
     var leadMtg = function (a) { return needLine('Create the opportunity', 'Meeting booked ' + esc(label(a.mtg.d)) + (a.mtg.who ? (cname(a.mtg.who, '') === 'the restaurant line' ? ' on the restaurant line' : ' with ' + esc(cname(a.mtg.who, ''))) : '') + '. ' + (ENDED[a.id] ? 'Nothing is being called until the opp exists.' : 'Meez stops calling it on its next morning run.'),
       '<a class="btn" target="_blank" rel="noopener" href="' + esc(sfLink('Account', a.id)) + '">Open the account in Salesforce</a>' + rejectHTML(a)); };
-    var leadNo = function (a) { return needLine('Reject it, or keep going', (a.dmNo.who && cname(a.dmNo.who, '') !== 'the restaurant line' ? esc(cname(a.dmNo.who, '')) + ' said no ' : 'An owner said no ') + esc(label(a.dmNo.d)) + '. Still calling ' + nLive(a) + ' until you reject the account.', rejectHTML(a)); };
+    var leadNo = function (a) {
+      var on = a.cs.filter(function (c) { return c.status === 'Active' && c.contact !== a.dmNo.who; }).map(function (c) { var n = cname(c.contact, c.channel); return n === 'the restaurant line' ? n : esc(n); });
+      return needLine(esc(noName(a)) + ' said no', 'On ' + esc(shortDay(a.dmNo.d)) + '. ' + (on.length ? 'Still calling ' + on.join(' and ') + '. ' : '') + 'Reject the account, or keep going.', rejectHTML(a));
+    };
     var nComing = held.length + up.length;
     var chip = function (key, n, lab, cls, tip) {
       return '<button type="button" class="chip3 ' + (cls || '') + (focus === key ? ' on' : '') + '" data-focus="' + key + '" aria-pressed="' + (focus === key) + '" title="' + esc(tip) + '">' + lab + (n == null ? '' : ' <b>' + n + '</b>') + '</button>';
@@ -1590,7 +1606,7 @@
         c.rep_email = String(c.rep_email || '').toLowerCase();
         c.next_date = dayStr(c.next_date); c.last_call = dayStr(c.last_call); c.seq_start = dayStr(c.seq_start);
         c.hist = String(c.calls || '').split(';').filter(Boolean).map(function (x) { var p = x.split('|'); return { d: p[0], res: p[1] || '', src: p[2] || '' }; });
-        classify(c); return c;
+        ownLastCall(c); classify(c); return c;
       });
       markCallbacks(ALL);
       markReady(ALL);
