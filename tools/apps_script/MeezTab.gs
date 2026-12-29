@@ -33,7 +33,9 @@ var MEEZ_COLS = ['rep_email', 'rep', 'account_id', 'account', 'market', 'gmv', '
   'missed', 'callback_time',
   // still running until the rep resolves it (James 12/28): the account's latest "PR – DM Not Interested" and
   // "PR – DM Booked Meeting" calls in the call window, as "yyyy-mm-dd|contact name", on any contact of the account
-  'dm_no', 'mtg'];   // looked up over the last 120 days
+  'dm_no', 'mtg',
+  // callback times set on the contact, for the extra tries
+  'cb_sets'];   // looked up over the last 120 days
 // Other contacts on the same accounts that Meez is NOT calling (e.g. an owner's mobile added after the cadence started).
 var MEEZ_OTHER_TAB = 'meez_other';
 var MEEZ_OTHER_COLS = ['account_id', 'contact_id', 'contact', 'title', 'role', 'mobile', 'phone', 'status', 'bad_mobile', 'do_not_call'];
@@ -50,6 +52,7 @@ function refreshMeezTab(e) {
   var recs = MEEZ_QUERY(soql) || [];
   var calls = meezCalls_();
   var need = meezNeeds_();
+  var cbs = meezCallbacks_();
   var g = function (o, path) {
     var v = o; path.split('.').forEach(function (k) { v = (v == null) ? null : v[k]; });
     return v == null ? '' : v;
@@ -69,7 +72,8 @@ function refreshMeezTab(e) {
       // account's last DM conversation date: what Callable Now (Live) uses, so the page can show callable by hour.
       g(r, 'Callable_From__c'), g(r, 'Callable_Until__c'), g(r, 'Account.Last_DM_Conversation__c'),
       r.Missed_Callback__c ? 1 : 0, g(r, 'Callback_Time__c'),
-      (need[r.AccountId] || {}).no || '', (need[r.AccountId] || {}).mtg || ''
+      (need[r.AccountId] || {}).no || '', (need[r.AccountId] || {}).mtg || '',
+      (cbs[r.Id] || []).join(';')
     ];
   });
   var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1PkISus4fKscG2CacgEUxbx49JMMgZ99SFVs7R6jf8kk');
@@ -107,6 +111,24 @@ function meezCalls_() {
     var day = Utilities.formatDate(new Date(t.CreatedDate), 'America/New_York', 'yyyy-MM-dd');
     (out[t.WhoId] = out[t.WhoId] || []).push(day + '|' + String(res).replace(/[|;]/g, '/') + '|' + (nooks ? 'Nooks' : 'SalesLoft'));
   });
+  return out;
+}
+
+// Callback times set in Nooks on each contact, as "set day|callback day". Each one gives that contact 2 more tries (Meez
+// callbacks.extra_tries), counted from 12/22 and from the day the account was last assigned. Never stops the refresh.
+function meezCallbacks_() {
+  var out = {};
+  try {
+    var recs = MEEZ_QUERY("SELECT WhoId, CreatedDate, Nooks_Callback_Time__c, Account.Distribution_Date__c FROM Task " +
+      "WHERE Nooks_Callback_Time__c != null AND CreatedDate >= 2026-12-22T05:00:00Z AND WhoId IN " +
+      "(SELECT Id FROM Contact WHERE Call_Status__c IN ('Active','Callback','Paused')) ORDER BY CreatedDate") || [];
+    var ny = function (t) { return Utilities.formatDate(new Date(t), 'America/New_York', 'yyyy-MM-dd'); };
+    recs.forEach(function (t) {
+      var set = ny(t.CreatedDate), due = ny(t.Nooks_Callback_Time__c), dist = (t.Account && t.Account.Distribution_Date__c) || '';
+      if (due < set || (dist && set < dist)) return;
+      (out[t.WhoId] = out[t.WhoId] || []).push(set + '|' + due);
+    });
+  } catch (e) { Logger.log('meezCallbacks_: ' + e); }
   return out;
 }
 

@@ -531,19 +531,34 @@
     return 'na';
   }
   var TRY_NAME = { na: 'No answer', cn: 'Connected', bk: 'Booked', rj: 'Rejected' };
+  // A callback time set in Nooks gives that contact 2 more tries (Meez callbacks.extra_tries).
+  function maxTries(c) { return MAX_STEPS + 2 * (c.sets || []).length; }
+  // The call that keeps a callback (first one on the account on or after the day) is not a try.
+  function markCallbacks(rows) {
+    var days = {};
+    rows.forEach(function (c) { (c.hist || []).forEach(function (h) { (days[c.account_id] = days[c.account_id] || []).push(h.d); }); });
+    rows.forEach(function (c) {
+      c.sets = String(c.cb_sets || '').split(';').filter(Boolean).map(function (x) { var p = x.split('|'); return { set: p[0], due: p[1] }; });
+      c.kept = {};
+      c.sets.forEach(function (s) {
+        var k = (days[c.account_id] || []).filter(function (d) { return d >= s.due && d > s.set; }).sort()[0];
+        if (k) c.kept[k] = 1;
+      });
+    });
+  }
   function tries(c) {   // the colour of each try made, oldest first; a day is one try, as Meez counts it
     var best = {}, rank = { na: 1, cn: 2, rj: 3, bk: 4 };
     (c.hist || []).forEach(function (h) {
-      if (!c.seq_start || h.d < c.seq_start) return;
+      if (!c.seq_start || h.d < c.seq_start || (c.kept || {})[h.d]) return;
       var k = tryColor(h.res || ''); if (!best[h.d] || rank[k] > rank[best[h.d]]) best[h.d] = k;
     });
-    var days = Object.keys(best).sort(), n = (+c.attempt || 0) + (c.calledToday ? 1 : 0), out = days.slice(-n || days.length).map(function (d) { return best[d]; });
+    var days = Object.keys(best).sort(), n = (+c.attempt || 0) + (c.calledToday && !(c.kept || {})[TODAY] ? 1 : 0), out = days.slice(-n || days.length).map(function (d) { return best[d]; });
     if (!n) out = [];
     while (out.length < n) out.unshift('na');
     return out;
   }
   function steps(c) {
-    var t = tries(c), slots = Math.max(MAX_STEPS, t.length), txt = t.length + ' of ' + slots;
+    var t = tries(c), slots = Math.max(maxTries(c), t.length), txt = t.length + ' of ' + slots;
     var s = '<span class="steps" title="' + txt + ' tries' + (t.length ? ': ' + t.map(function (k) { return TRY_NAME[k].toLowerCase(); }).join(', ') : '') + '">';
     for (var i = 0; i < slots; i++) s += '<i class="' + (t[i] || '') + '"></i>';
     return s + '</span><span class="steps-n">' + txt + '</span>';
@@ -586,7 +601,7 @@
     var b = a.cs.filter(function (c) { return c.k === 'behind'; }).sort(function (x, y) { return (y.late || 0) - (x.late || 0); })[0];
     if (b) {
       var since = (b.hist || []).filter(function (h) { return h.d >= b.next_date; }).length;
-      return '<div class="why-line">Call ' + (Math.min(MAX_STEPS, (+b.attempt || 0) + 1)) + ' of ' + MAX_STEPS + ' was due ' + esc(shortDay(b.next_date))
+      return '<div class="why-line">Call ' + stepOf(b) + ' of ' + maxTries(b) + ' was due ' + esc(shortDay(b.next_date))
         + ', ' + b.late + ' workday' + (b.late === 1 ? '' : 's') + ' overdue, ' + (since ? since + ' call' + (since === 1 ? '' : 's') + ' logged since' : 'no call since') + '</div>';
     }
     var w = a.cs.filter(function (c) { return c.k === 'held'; })[0];
@@ -775,7 +790,7 @@
     if (now.length && !open) h += '<div class="chips2">' + now.map(function (c) {
       var tel = telHref(c.phone), nm = cname(c.contact, c.channel);
       return '<a class="chip"' + (tel ? ' href="' + esc(tel) + '"' : '') + ' title="' + esc(c.phone || '') + '">' + chIcon(c.channel) + ' ' + esc(nm === 'the restaurant line' ? 'Restaurant line' : nm) + (c.title && nm !== 'the restaurant line' ? ', ' + esc(c.title) : '')
-        + ' <b>' + (+c.missed ? 'missed callback' : 'call ' + stepOf(c) + ' of ' + MAX_STEPS) + '</b></a>'; }).join('') + '</div>';
+        + ' <b>' + (+c.missed ? 'missed callback' : 'call ' + stepOf(c) + ' of ' + maxTries(c)) + '</b></a>'; }).join('') + '</div>';
     var out = notCalled(a), addable = out.filter(function (r) { return r.add; }), noLine = !a.cs.some(function (c) { return c.channel === 'Restaurant'; });
     var called = a.cs.some(function (c) { return (c.hist || []).length || c.last_call || +c.attempt > 0; });
     var know = [a.cs.some(function (c) { return +c.dm_connect === 1; }) ? 'A decision maker was reached here before.' : called ? 'No decision maker reached yet.' : 'Not called yet.'];
@@ -1006,7 +1021,7 @@
       return rows.map(function (r) { return '<div class="cr"><span class="cl">' + r[0] + '</span><span class="cb"><i class="' + (r[2] || cls) + '" style="width:' + Math.round(r[1] / mx * 100) + '%"></i></span><span class="cn">' + r[1] + '</span></div>'; }).join('');
     };
     var age = [0, 0, 0, 0]; toCall.forEach(function (a) { var l = a.late || 0; age[l === 0 ? 0 : l <= 5 ? 1 : l <= 15 ? 2 : 3]++; });
-    var stepN = [0, 0, 0, 0]; toCall.forEach(function (a) { a.cs.forEach(function (c) { if (c.k === 'due' || c.k === 'behind') stepN[stepOf(c) - 1]++; }); });
+    var stepN = [0, 0, 0, 0]; toCall.forEach(function (a) { a.cs.forEach(function (c) { if (c.k === 'due' || c.k === 'behind') stepN[Math.min(MAX_STEPS, stepOf(c)) - 1]++; }); });
     funnel += '<div class="kcharts"><div class="kc"><h4>How overdue the call list is <span>accounts</span></h4>'
         + bar([['Due today', age[0], 'c-due'], ['1 to 5 workdays late', age[1], 'c-late1'], ['6 to 15 workdays late', age[2], 'c-late2'], ['16+ workdays late', age[3], 'c-late3']]) + '</div>'
       + '<div class="kc"><h4>Which call each number is on <span>numbers to dial</span></h4>'
@@ -1146,7 +1161,7 @@
     var rows = ALL.filter(function (c) { return c.account_id === id; });
     return rows.length ? byAccount(rows)[0] : null;
   }
-  function stepOf(c) { return Math.min(MAX_STEPS, (+c.attempt || 0) + 1); }
+  function stepOf(c) { return Math.min(maxTries(c), (+c.attempt || 0) + 1); }
   function who(c) { var n = cname(c.contact, c.channel); return n === 'the restaurant line' ? n : esc(n) + ' <span class="ch2">(' + (c.channel === 'Mobile' ? 'mobile' : 'restaurant line') + ')</span>'; }
   function nextAction(a, ev) {
     var f = function (k) { return a.cs.filter(function (c) { return c.k === k; }); };
@@ -1155,13 +1170,13 @@
     if (hp.on && f('hold').length) return ['', 'Paused until ' + esc(label(hp.until)), 'You paused this account. It comes back on your list that morning, from the same try.'];
     if ((x = f('missed')[0])) return ['cb', 'Missed callback with ' + who(x), 'The callback day passed with no call, so the account is back on your Nooks list. A new callback time in Nooks pauses it again.'];
     if ((x = f('cb_today')[0])) return ['cb', 'Callback today' + (cbClock(x) ? ' at ' + esc(cbClock(x)) : '') + ' with ' + who(x), 'The callback you set in Nooks. The account is paused until it is made.'];
-    if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0])) return ['due', 'Up today: ' + who(x), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + '. On your list since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
-    if ((x = f('due')).length) return ['due', (x[0].ready ? 'Ready to call: ' : 'Up today: ') + x.map(who).join(' and '), x[0].ready ? 'Not started yet. Your first call starts the 4 tries.' : 'Call ' + stepOf(x[0]) + ' of ' + MAX_STEPS + '. Mobiles and the restaurant line go the same day.'];
+    if ((x = f('behind').sort(function (p, q) { return (q.late || 0) - (p.late || 0); })[0])) return ['due', 'Up today: ' + who(x), 'Call ' + stepOf(x) + ' of ' + maxTries(x) + '. On your list since ' + esc(shortDay(x.next_date)) + ' (' + x.late + ' workday' + (x.late === 1 ? '' : 's') + ').'];
+    if ((x = f('due')).length) return ['due', (x[0].ready ? 'Ready to call: ' : 'Up today: ') + x.map(who).join(' and '), x[0].ready ? 'Not started yet. Your first call starts the 4 tries.' : 'Call ' + stepOf(x[0]) + ' of ' + maxTries(x[0]) + '. Mobiles and the restaurant line go the same day.'];
     if ((x = f('cb_miss').concat(f('cb_none'))[0])) return ['', 'Old callback with ' + who(x), 'It never had a callback time. Meez is putting these back on lists, up to 25 a day.'];
     if (demo) return ['cb', 'Demo ' + esc(shortDay(demo.due)), esc(demo.title) + '. Confirm it the day before.'];
     if ((x = f('done').concat(f('cb_done'))).length) return ['done', 'Called today', 'Meez schedules the next call when it runs tomorrow morning.'];
     if ((x = f('cb_up')[0])) return ['cb', 'Callback ' + esc(label(x.next_date)) + (cbClock(x) ? ' at ' + esc(cbClock(x)) : '') + ' with ' + who(x), 'The whole account is paused until then' + (f('paused').length ? ', and its other numbers keep their place.' : '.')];
-    if ((x = f('up').sort(function (p, q) { return p.next_date < q.next_date ? -1 : 1; })[0])) return ['', 'Next call ' + esc(label(x.next_date)), 'Call ' + stepOf(x) + ' of ' + MAX_STEPS + ' to ' + who(x) + '.'];
+    if ((x = f('up').sort(function (p, q) { return p.next_date < q.next_date ? -1 : 1; })[0])) return ['', 'Next call ' + esc(label(x.next_date)), 'Call ' + stepOf(x) + ' of ' + maxTries(x) + ' to ' + who(x) + '.'];
     if ((x = f('held')[0])) return ['', 'Next up', 'Due since ' + esc(shortDay(x.next_date)) + '. Today\'s list was full, so Meez adds it as soon as there\'s room (oldest first).'];
     return ['', 'Nothing scheduled', 'Meez picks this up on its next run.'];
   }
@@ -1434,7 +1449,7 @@
     var nCalls = cnt(function (e) { return e.kind === 'call'; }), nConv = cnt(isConvo), nMail = cnt(function (e) { return e.kind === 'email'; }),
       nRep = cnt(function (e) { return e.kind === 'reply'; }), nTxt = cnt(function (e) { return e.kind === 'text'; }), nNote = cnt(function (e) { return e.kind === 'note'; });
     var upcoming = ev.filter(function (e) { return e.open && e.due >= TODAY; }).sort(function (p, q) { return p.due < q.due ? -1 : 1; });
-    a.cs.forEach(function (c) { if ((c.k === 'up' || c.k === 'cb_up') && c.next_date) upcoming.push({ kind: c.status === 'Callback' ? 'task' : 'call', title: (c.status === 'Callback' ? 'Callback: ' : 'Call ' + stepOf(c) + ' of ' + MAX_STEPS + ': ') + c.contact, due: c.next_date, synthetic: 1 }); });
+    a.cs.forEach(function (c) { if ((c.k === 'up' || c.k === 'cb_up') && c.next_date) upcoming.push({ kind: c.status === 'Callback' ? 'task' : 'call', title: (c.status === 'Callback' ? 'Callback: ' : 'Call ' + stepOf(c) + ' of ' + maxTries(c) + ': ') + c.contact, due: c.next_date, synthetic: 1 }); });
     upcoming.sort(function (p, q) { return p.due < q.due ? -1 : 1; });
 
     var h = '<header class="dr-h"><div><h2 id="dr-title">' + esc(a.name || '(no name)') + '</h2><p class="dr-meta">'
@@ -1577,6 +1592,7 @@
         c.hist = String(c.calls || '').split(';').filter(Boolean).map(function (x) { var p = x.split('|'); return { d: p[0], res: p[1] || '', src: p[2] || '' }; });
         classify(c); return c;
       });
+      markCallbacks(ALL);
       markReady(ALL);
       status = (data.meez_status || [])[0] || {};
       OTHER = {}; (data.meez_other || []).forEach(function (o) { (OTHER[o.account_id] = OTHER[o.account_id] || []).push(o); });
