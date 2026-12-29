@@ -636,9 +636,9 @@
   // How a finished number ended (James 12/29): something that happened on a call, or it simply ran out of tries.
   var END_CALLS = [[/DM Not Interested/i, 'Said no', 't-rej'], [/bad number|wrong number|not in service|bad contact/i, 'Bad number', 't-rej'],
     [/no longer at/i, 'Left the restaurant', 't-rej'], [/business closed/i, 'Business closed', 't-rej'], [/end cadence/i, 'You ended it', 't-rej'],
-    [/booked|meeting|demo/i, 'Meeting booked', 't-done'], [/got dm mobile/i, 'Got the owner\'s mobile', 't-dm']];
+    [/booked|meeting|demo/i, 'Meeting booked', 't-done'], [/got dm mobile/i, 'Got the owner\'s mobile', 't-dm'], [/DM Callback|DM HU|Connected with DM/i, 'Reached', 't-dm']];
   function endInfo(o) {
-    var end = dayStr(o.ended), from = end ? addDays(end, -7) : '', near = function (d) { return !end || (d <= end && d >= from); };
+    var end = dayStr(o.ended), from = end ? addDays(end, -21) : '', near = function (d) { return !end || (d <= end && d >= from); };
     var calls = String(o.end_calls || '').split(';').filter(Boolean).reverse();
     for (var i = 0; i < calls.length; i++) {
       var p = calls[i].split('|'); if (!near(p[0])) continue;
@@ -650,7 +650,7 @@
     var dm = String(o.dm_call || '').split('|');
     if (dm[0] && near(dm[0])) return { tag: 't-dm', text: 'Stopped · ' + (cname(dm[1], '') === 'the restaurant line' || !dm[1] ? 'owner' : cname(dm[1], '')) + ' reached ' + shortDay(dm[0]), tip: 'A decision maker was reached on another number, so Meez stopped this one.' };
     if (o.attempt === undefined) return { text: 'Finished', tip: 'This number already went through a Meez cadence.' };
-    return { text: n ? 'Stopped after ' + n + (n === 1 ? ' try' : ' tries') : 'Stopped · never dialed', tip: 'Meez stopped this number before its tries were used.' };
+    return { text: n ? 'Stopped after ' + n + (n === 1 ? ' try' : ' tries') : 'Stopped before a call', tip: 'Meez stopped this number in this cadence before its tries were used.' };
   }
   function notCalled(a) {
     var inCad = {}, rows = [], lines = {}, order = [];
