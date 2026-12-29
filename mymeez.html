@@ -198,9 +198,15 @@
   table.ct .hist { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
   table.ct .hist b { color: var(--ink); font-weight: 600; }
   table.ct tr.oth td { background: #FBFAF7; }
-  .steps { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
-  .steps i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--mob); display: inline-block; }
-  .steps i.f { background: var(--mob); }
+  .steps { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 6px; }
+  .steps i, .trykey i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--track); box-sizing: border-box; display: inline-block; }
+  .steps i.na, .trykey i.na { background: #E9B100; border-color: #E9B100; }
+  .steps i.cn, .trykey i.cn { background: var(--mob); border-color: var(--mob); }
+  .steps i.bk, .trykey i.bk { background: var(--done); border-color: var(--done); }
+  .steps i.rj, .trykey i.rj { background: var(--late); border-color: var(--late); }
+  .steps-n { font-size: 12.5px; color: var(--muted); margin-right: 8px; white-space: nowrap; }
+  .trykey { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); padding: 8px 0 0; }
+  .trykey i { margin-right: 5px; vertical-align: -1px; }
   .more { font-size: 14px; border: 1px solid var(--border); background: var(--white); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
 
   table.team { width:100%; border-collapse:collapse; background:var(--white); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:14.5px; }
@@ -489,11 +495,32 @@
   function money(n) { return n ? '$' + Math.round(n).toLocaleString('en-US') + '/mo predicted' : ''; }
   function sfLink(obj, id) { return /^[A-Za-z0-9]{15,18}$/.test(String(id)) ? SF + obj + '/' + id + '/view' : '#'; }
   function telHref(p) { var d = String(p || '').replace(/[^\d+]/g, ''); return d ? 'tel:' + d : ''; }
-  function steps(c) {
-    var n = Math.max(0, Math.min(MAX_STEPS, +c.attempt || 0)), s = '<span class="steps" title="' + n + ' of ' + MAX_STEPS + ' calls made">';
-    for (var i = 0; i < MAX_STEPS; i++) s += '<i class="' + (i < n ? 'f' : '') + '"></i>';
-    return s + '</span>';
+  // One dot per try in this round (James 12/29): yellow no answer, blue connected (decision maker), green booked, red rejected.
+  function tryColor(res) {
+    if (/booked (meeting|demo)|phone demo|demo scheduled|^meeting$/i.test(res)) return 'bk';
+    if (/not interested|business closed|end cadence|asked not to/i.test(res)) return 'rj';
+    if (/connected with dm|dm callback/i.test(res)) return 'cn';
+    return 'na';
   }
+  var TRY_NAME = { na: 'No answer', cn: 'Connected', bk: 'Booked', rj: 'Rejected' };
+  function tries(c) {   // the colour of each try made, oldest first; a day is one try, as Meez counts it
+    var best = {}, rank = { na: 1, cn: 2, rj: 3, bk: 4 };
+    (c.hist || []).forEach(function (h) {
+      if (!c.seq_start || h.d < c.seq_start) return;
+      var k = tryColor(h.res || ''); if (!best[h.d] || rank[k] > rank[best[h.d]]) best[h.d] = k;
+    });
+    var days = Object.keys(best).sort(), n = (+c.attempt || 0) + (c.calledToday ? 1 : 0), out = days.slice(-n || days.length).map(function (d) { return best[d]; });
+    if (!n) out = [];
+    while (out.length < n) out.unshift('na');
+    return out;
+  }
+  function steps(c) {
+    var t = tries(c), slots = Math.max(MAX_STEPS, t.length), txt = t.length + ' of ' + slots + ' tries';
+    var s = '<span class="steps" title="' + txt + (t.length ? ': ' + t.map(function (k) { return TRY_NAME[k].toLowerCase(); }).join(', ') : '') + '">';
+    for (var i = 0; i < slots; i++) s += '<i class="' + (t[i] || '') + '"></i>';
+    return s + '</span><span class="steps-n">' + txt + '</span>';
+  }
+  var TRY_KEY = '<div class="trykey">' + Object.keys(TRY_NAME).map(function (k) { return '<span><i class="' + k + '"></i>' + TRY_NAME[k] + '</span>'; }).join('') + '<span><i></i>Not called yet</span></div>';
   function stateTag(c) {
     switch (c.k) {
       case 'due': return '<span class="tag t-today">On today\'s list</span>';
@@ -598,7 +625,7 @@
       + '<div class="hist">' + lastCallText(c) + '</div></td>'
       + '<td class="ch">' + chIcon(c.channel) + ' ' + (c.channel === 'Mobile' ? 'Mobile' : 'Restaurant line') + '</td>'
       + '<td class="ph">' + (tel ? '<a href="' + esc(tel) + '">' + esc(c.phone) + '</a>' : '') + '</td>'
-      + '<td class="st">' + (c.status === 'Active' && !+c.missed ? steps(c) : '') + stateTag(c) + '</td>'
+      + '<td class="st">' + (c.status && c.status !== 'Done' ? steps(c) : '') + stateTag(c) + '</td>'
       + '<td class="act">' + pauseCell(a, c) + reqCell('remove_contact', a, c.contact_id, c.contact, 'Remove', 'Meez stops calling this number on its next morning run and won\'t pick it again.') + '</td></tr>';
   }
   function outRow(a, r) {
@@ -616,7 +643,7 @@
     h += grp('Calling today', '', now.map(function (c) { return inRow(a, c); }).join(''));
     h += grp('In the cadence, not due today', '', later.map(function (c) { return inRow(a, c); }).join(''));
     h += grp('Not being called', 'hover a reason for why', out.map(function (r) { return outRow(a, r); }).join(''));
-    return h || '<p class="know">No contacts on this account yet.</p>';
+    return h ? TRY_KEY + h : '<p class="know">No contacts on this account yet.</p>';
   }
   function newContactLink(a) {
     if (!/^[A-Za-z0-9]{15,18}$/.test(String(a.id))) return '';
