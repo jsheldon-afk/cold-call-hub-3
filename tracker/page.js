@@ -141,15 +141,26 @@
     el.replaceChildren(span('teams', k, 'manager=Company', fmt(k, c[k]), k === 'pacing' ? tone(c[k]) : ''));
   });
 
-  // A progress bar: fill = done, tick = where on-pace would be today.
-  function bar(el, v, mark, label) {
+  // A progress bar: fill = done, tick = where on-pace would be today. The grey track ends at the goal;
+  // when anyone sharing the scale is over goal the track shortens so the fill can run past it.
+  const OVER_CAP = 2.5;
+  const scaleFor = (...vals) => Math.min(OVER_CAP, Math.max(1, ...vals.filter((v) => Number.isFinite(v))));
+  function bar(el, v, mark, label, scale) {
+    const sc = Math.max(1, scale || scaleFor(v));
     const fill = document.createElement('i');
     const pace = mark ? v / mark : null;
-    fill.style.width = Math.max(0, Math.min(v || 0, 1)) * 100 + '%';
+    fill.style.width = Math.max(0, Math.min((v || 0) / sc, 1)) * 100 + '%';
     fill.style.background = pace == null ? dash.colors[0] : pace >= 1 ? 'var(--color-ok)' : pace >= 0.9 ? 'var(--color-warn)' : 'var(--color-bad)';
+    el.style.setProperty('--st-goal', 100 / sc + '%');
     const kids = [fill];
-    if (mark != null && mark > 0 && mark < 1.0001) {
-      const tick = document.createElement('b'); tick.style.left = `calc(${Math.min(mark, 1) * 100}% - 1px)`;
+    const ticked = mark != null && mark > 0 && mark < 1.0001;
+    // Over goal: a light notch on the fill marks where the goal is (unless the pace tick already sits there).
+    if (v > 1.0001 && !(ticked && mark > 0.985)) {
+      const goal = document.createElement('s'); goal.style.left = `calc(${100 / sc}% - 1px)`;
+      kids.push(goal);
+    }
+    if (ticked) {
+      const tick = document.createElement('b'); tick.style.left = `calc(${Math.min(mark, 1) / sc * 100}% - 1px)`;
       kids.push(tick);
     }
     el.replaceChildren(...kids);
@@ -407,7 +418,7 @@
   dash.draw('teambar', (el) => {
     const t = teamRow(), P = period();
     if (!t || !P) return el.replaceChildren();
-    bar(el, t[el.dataset.k], P.pctThrough);
+    bar(el, t[el.dataset.k], P.pctThrough, null, scaleFor(t.pctGoal, t.pctPoints));
   });
   const nameCell = (r, sub) => {
     const nm = document.createElement('td'); nm.className = 'st-name';
@@ -423,10 +434,11 @@
     if (!rows || !P) return waitOrFail(tb, 'reps', 8);
     const mine = rows.filter((r) => r.manager === m);
     if (!mine.length) return emptyRow(tb, 8, 'No account executives on this team this month.');
+    const sc = scaleFor(...mine.flatMap((r) => [r.pctGoal, r.pctPoints]));
     tb.replaceChildren(...mine.slice().sort((a, b) => b.pctPoints - a.pctPoints).map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.name;
-      tr.append(nameCell(r, `${LEVEL(r.ramp)} · ramp ${num(r.ramp, 2)}`), cell(fmt('sold', r.sold), 'n'), cell(fmt('goal', r.goal), 'n'), barCell(r.pctGoal, P.pctThrough), pillCell(r.pacing),
-        barCell(r.pctPoints, P.pctThrough), cell(fmt('points', r.points), 'n st-hide-sm'), ...streakCells(r.name));
+      tr.append(nameCell(r, `${LEVEL(r.ramp)} · ramp ${num(r.ramp, 2)}`), cell(fmt('sold', r.sold), 'n'), cell(fmt('goal', r.goal), 'n'), barCell(r.pctGoal, P.pctThrough, sc), pillCell(r.pacing),
+        barCell(r.pctPoints, P.pctThrough, sc), cell(fmt('points', r.points), 'n st-hide-sm'), ...streakCells(r.name));
       return tr;
     }));
   });
@@ -458,7 +470,7 @@
   dash.draw('mebar', (el) => {
     const r = rowFor('reps'), P = period();
     if (!r || !P) return el.replaceChildren();
-    bar(el, r[el.dataset.k], P.pctThrough);
+    bar(el, r[el.dataset.k], P.pctThrough, null, scaleFor(r.pctGoal, r.pctPoints));
   });
   const PARTS = ['ratePoints', 'extraPoints', 'restGoalPoints', 'kicker', 'pacePoints', 'fcCut', 'geoCut', 'bothCut', 'promoCut', 'adjPoints'];
   dash.draw('mepart', (el) => {
@@ -484,11 +496,11 @@
     a.title = 'Open the opportunity in Salesforce'; a.textContent = text;
     td.append(a); return td;
   };
-  function barCell(v, mark) {
+  function barCell(v, mark, scale) {
     const td = document.createElement('td'); td.className = 'st-barcell';
     const t = document.createElement('span'); t.className = 'st-barval'; t.textContent = pct(v);
     const b = document.createElement('div'); b.className = 'st-mini';
-    bar(b, v, mark);
+    bar(b, v, mark, null, scale);
     td.append(t, b);
     return td;
   }
@@ -549,6 +561,7 @@
     if (!rows || !P) return waitOrFail(tb, 'reps', 8);
     if (!rows.length) return emptyRow(tb, 8, 'No account executives on this month’s roster yet.');
     const pick = chosen(), out = [];
+    const sc = scaleFor(...rows.flatMap((r) => [r.pctGoal, r.pctPoints]));
     let level = null;
     rows.forEach((r) => {
       const lv = `${LEVEL(r.ramp)} · ramp ${num(r.ramp, 2)}`;
@@ -559,8 +572,8 @@
       }
       const tr = document.createElement('tr'); tr.dataset.key = r.name;
       if (r.name === pick || (teamPick() && r.manager === teamPick())) tr.className = 'st-mine';
-      tr.append(nameCell(r, r.manager || ''), cell(fmt('sold', r.sold), 'n'), cell(fmt('goal', r.goal), 'n'), barCell(r.pctGoal, P.pctThrough), pillCell(r.pacing),
-        barCell(r.pctPoints, P.pctThrough), cell(fmt('points', r.points), 'n st-hide-sm'), ...streakCells(r.name));
+      tr.append(nameCell(r, r.manager || ''), cell(fmt('sold', r.sold), 'n'), cell(fmt('goal', r.goal), 'n'), barCell(r.pctGoal, P.pctThrough, sc), pillCell(r.pacing),
+        barCell(r.pctPoints, P.pctThrough, sc), cell(fmt('points', r.points), 'n st-hide-sm'), ...streakCells(r.name));
       out.push(tr);
     });
     tb.replaceChildren(...out);
@@ -569,12 +582,13 @@
   dash.draw('teams', (tb) => {
     const rows = ok('teams'), P = period();
     if (!rows || !P) return waitOrFail(tb, 'teams', 6);
+    const sc = scaleFor(...rows.flatMap((r) => [r.goal ? r.pctGoal : NaN, r.pointsGoal ? r.pctPoints : NaN]));
     tb.replaceChildren(...rows.filter((r) => r.manager !== 'Everyone else' || r.sold > 0).map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.manager;
       if (r.manager === 'Company') tr.className = 'st-total';
       tr.append(cell(r.manager, 'st-name'), cell(fmt('sold', r.sold), 'n'), cell(fmt('goal', r.goal), 'n'),
-        r.goal ? barCell(r.pctGoal, P.pctThrough) : cell('—'), r.goal ? pillCell(r.pacing) : cell('—', 'n'),
-        r.pointsGoal ? barCell(r.pctPoints, P.pctThrough) : cell('—'));
+        r.goal ? barCell(r.pctGoal, P.pctThrough, sc) : cell('—'), r.goal ? pillCell(r.pacing) : cell('—', 'n'),
+        r.pointsGoal ? barCell(r.pctPoints, P.pctThrough, sc) : cell('—'));
       return tr;
     }));
   });
@@ -644,6 +658,7 @@
     if (!rows || !P) return waitOrFail(tb, 'bdrs', 9);
     if (!rows.length) return emptyRow(tb, 9, 'No BDRs on this month’s roster yet.');
     const out = [];
+    const sc = scaleFor(...rows.map((r) => r.pctGoal));
     rows.forEach((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.name; tr.className = 'st-click';
       const open = openBdr === r.name;
@@ -653,7 +668,7 @@
       btn.textContent = r.role === 'AE BDR' ? r.name + ' · AE BDR' : r.name;
       name.append(btn);
       tr.append(name, cell(num(r.demosSet, 0), 'n'), cell(num(r.demosHeld, 0), 'n'), cell(num(r.locations, 0), 'n'),
-        cell(r.multiplier == null ? '—' : num(r.multiplier, 1), 'n'), cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, r.pctThrough == null ? P.pctThrough : r.pctThrough), pillCell(r.pacing));
+        cell(r.multiplier == null ? '—' : num(r.multiplier, 1), 'n'), cell(num(r.points, 1), 'n'), cell(num(r.goal, 0), 'n'), barCell(r.pctGoal, r.pctThrough == null ? P.pctThrough : r.pctThrough, sc), pillCell(r.pacing));
       tr.addEventListener('click', (e) => { if (e.target.closest('a')) return; openBdr = open ? '' : r.name; dash.setParams({}); });
       out.push(tr);
       if (open) {
@@ -805,6 +820,6 @@
   dash.draw('aebar', (el) => {
     const t = ok('teams'), all = t && t.find((r) => r.manager === 'All AEs'), P = period();
     if (!all || !P) { el.replaceChildren(); return; }
-    bar(el, el.dataset.k === 'pctPoints' ? all.pctPoints : all.pctGoal, P.pctThrough);
+    bar(el, el.dataset.k === 'pctPoints' ? all.pctPoints : all.pctGoal, P.pctThrough, null, scaleFor(all.pctGoal, all.pctPoints));
   });
 })();

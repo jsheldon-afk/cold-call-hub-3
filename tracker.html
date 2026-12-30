@@ -43,10 +43,12 @@
 .st-num{font:700 46px/1 var(--font-anthropic-sans);letter-spacing:-.03em}
 .st-num-md{font:700 34px/1 var(--font-anthropic-sans);letter-spacing:-.02em}
 .st-of{font-size:15px;color:var(--color-fg-muted)}
-.st-bar{position:relative;height:14px;border-radius:7px;background:var(--cds-chart-grid)}
+.st-bar{position:relative;height:14px;border-radius:7px}
+.st-bar::before,.st-mini::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--st-goal,100%);border-radius:inherit;background:var(--cds-chart-grid)}
+.st-bar s,.st-mini s{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.8)}
 .st-bar i{position:absolute;inset:0 auto 0 0;border-radius:7px}
 .st-bar b{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:var(--color-fg)}
-.st-mini{position:relative;height:8px;border-radius:4px;background:var(--cds-chart-grid);min-width:70px}
+.st-mini{position:relative;height:8px;border-radius:4px;min-width:70px}
 .st-mini i{position:absolute;inset:0 auto 0 0;border-radius:4px}
 .st-mini b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--color-fg)}
 .st-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:var(--cds-gap-md);margin-top:var(--cds-gap-lg)}
@@ -61,6 +63,8 @@
 .st-key-sold{border-top-color:currentColor}
 .st-key-pace{border-top-style:dashed}
 .st-key-tick{width:3px;height:12px;border:0;background:var(--color-fg);border-radius:2px}
+.st-key-track{width:22px;height:8px;border:0;border-radius:4px;background:var(--cds-chart-grid)}
+.st-key-over{width:22px;height:8px;border:0;border-radius:4px;background:linear-gradient(90deg,var(--cds-chart-grid) 60%,var(--color-ok) 60%)}
 .st-chart{position:relative;min-height:200px;margin-top:var(--cds-gap-sm)}
 .st-svg{display:block;overflow:visible}
 .st-svg .st-grid line{stroke:var(--cds-chart-grid)}
@@ -224,7 +228,7 @@
     <div class="st-eyebrow">Company · <span data-draw="period" data-k="label">—</span></div>
     <div class="st-big"><span class="st-num" data-draw="co" data-k="sold">—</span><span class="st-of">of <span data-draw="co" data-k="goal">—</span> restaurants goal</span></div>
     <div class="st-bar" data-draw="cobar"></div>
-    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where we should be today</span></div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where we should be today</span><span><span class="st-key st-key-track"></span>Grey track ends at the goal</span><span><span class="st-key st-key-over"></span>Bar past the track = over goal</span></div>
     <div class="st-stats">
       <div class="st-stat"><b data-draw="co" data-k="pacing">—</b><span class="st-cap">Pacing (100% = on track)</span></div>
       <div class="st-stat"><b data-draw="co" data-k="toGo">—</b><span class="st-cap">Restaurants still to sell</span></div>
@@ -258,7 +262,7 @@
         <div class="st-bar" data-draw="teambar" data-k="pctPoints"></div>
       </div>
     </div>
-    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where the team should be today</span></div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where the team should be today</span><span><span class="st-key st-key-track"></span>Grey track ends at the goal</span><span><span class="st-key st-key-over"></span>Bar past the track = over goal</span></div>
     <h3>Team restaurants sold, day by day</h3>
     <div class="st-chart" id="team-chart" data-draw="teamdaily"></div>
     <div class="st-legend"><span><span class="st-key st-key-sold" style="color:var(--color-fg)"></span>Team sold so far</span><span><span class="st-key st-key-pace"></span>Steady pace to the team goal</span></div>
@@ -293,7 +297,7 @@
         <p class="st-sub" style="margin-top:10px">Pacing <span data-draw="me" data-k="pointsPacing">—</span> · <span data-draw="me" data-k="pointsLeft">—</span> points to go</p>
       </div>
     </div>
-    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where you should be today</span></div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where you should be today</span><span><span class="st-key st-key-track"></span>Grey track ends at the goal</span><span><span class="st-key st-key-over"></span>Bar past the track = over goal</span></div>
 
     <h3>Restaurants sold, day by day</h3>
     <div class="st-chart" id="rep-chart" data-draw="medaily"></div>
@@ -437,6 +441,7 @@
         <div class="st-bar" data-draw="aebar" data-k="pctPoints"></div>
       </div>
     </div>
+    <div class="st-legend"><span><span class="st-key st-key-tick"></span>Where they should be today</span><span><span class="st-key st-key-track"></span>Grey track ends at the goal</span><span><span class="st-key st-key-over"></span>Bar past the track = over goal</span></div>
     <p class="st-sub" style="margin:4px 0 var(--cds-gap-sm)">Grouped by ramp, highest % of points goal first. Pacing compares where you are with where you should be today.</p>
     <div class="st-scroll">
       <table class="st-table">
