@@ -297,6 +297,9 @@
   #sme-modal .sme-btn:disabled { opacity:.6; cursor:default; }
   #sme-modal .sme-status { font-size:12px; margin-top:10px; line-height:1.5; min-height:18px; }
   #sme-modal .sme-status.ok { color:#1E7B4F; } #sme-modal .sme-status.err { color:#C0392B; }
+  #sme-modal .sme-sig { margin-top:10px; padding:10px 12px; border:1px dashed var(--border); border-radius:6px; font-size:12px; line-height:1.5; color:var(--muted); overflow:auto; max-height:180px; }
+  #sme-modal .sme-sig-h { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+  #sme-modal .sme-sig img { max-width:100%; height:auto; }
   .sme-inline { margin:10px 12px 12px; }
   #manual-modal { position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:500; display:none; align-items:center; justify-content:center; padding:16px; }
   #manual-modal .m-card { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:24px; max-width:400px; width:100%; box-shadow:0 8px 24px rgba(0,0,0,0.15); }
@@ -2031,17 +2034,14 @@ window.setObjAud = setObjAud;
 <div id="sme-modal" onclick="if(event.target===this)closeSendEmail()">
   <div class="sme-card">
     <h2>📧 Send Me an Email</h2>
-    <div class="sme-intro">For prospects who say "just send me some info." Fill in who it's going to, tweak anything you want, and it saves to <b>your Gmail drafts</b> so you can review and send from Gmail.</div>
+    <div class="sme-intro">For prospects who say "just send me some info." Fill in who it's going to, tweak anything you want, and it saves to <b>your Gmail drafts</b> with your Gmail signature, so you can review and send from Gmail.</div>
     <div class="sme-row">
       <div><label for="sme-to">Send to (separate emails with commas)</label><input id="sme-to" type="text" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="owner@restaurant.com, gm@restaurant.com" autocomplete="off"></div>
       <div><label for="sme-owner">Owner first name</label><input id="sme-owner" type="text" placeholder="e.g. Maria" oninput="smeRefresh()"></div>
     </div>
-    <div class="sme-row">
-      <div><label for="sme-repname">Your name</label><input id="sme-repname" type="text" oninput="smeRefresh()"></div>
-      <div><label for="sme-repcell">Your cell</label><input id="sme-repcell" type="tel" placeholder="(555) 555-5555" oninput="smeRefresh()"></div>
-    </div>
     <label for="sme-subject">Subject</label><input id="sme-subject" type="text">
     <label for="sme-body">Email</label><textarea id="sme-body" oninput="this.dataset.edited='1'"></textarea>
+    <div class="sme-sig" id="sme-sig"></div>
     <div class="sme-status" id="sme-status"></div>
     <div class="sme-actions">
       <button class="sme-btn" onclick="closeSendEmail()">Cancel</button>
@@ -2052,11 +2052,16 @@ window.setObjAud = setObjAud;
 </div>
 <script>
 // ── "Send Me an Email": build the follow-up and save it to the rep's Gmail drafts ──
-// Asks for Gmail "compose" access only when a rep first saves a draft (that scope can
-// create drafts; it can't read their inbox). If the Gmail API call fails for any
-// reason, falls back to a pre-filled Gmail compose window, which Gmail saves as a draft.
+// Gmail does NOT add a signature to drafts created through its API (only to ones
+// started in the Gmail window), so we read the rep's own signature from their Gmail
+// settings and put it under the email ourselves.
+// Asks for two Gmail permissions the first time a rep saves a draft: "compose"
+// (create drafts) and "settings.basic" (the only non-inbox scope that can read the
+// signature). Neither can read their inbox. If the signature can't be read, the
+// draft is signed with the rep's name. If the Gmail API call fails for any reason,
+// falls back to a pre-filled Gmail compose window, where Gmail adds the signature.
 (function() {
-  var GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.compose';
+  var GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.settings.basic';
   var gmailToken = null, gmailTokenExp = 0, gmailClient = null;
   var DEFAULT_SUBJECT = 're: weekday guests?';
   var DEFAULT_BODY =
@@ -2064,10 +2069,10 @@ window.setObjAud = setObjAud;
     "Thanks for the time earlier. Here's the short version.\n\n" +
     "Seated puts restaurants in front of a curated group of diners they wouldn't otherwise reach: employees at {companies}{biltClause}, and {members} Seated members in {city}. They're already choosing where to eat on our platforms.\n\n" +
     "Right now we have more diners looking for great places to eat than we have restaurants to recommend. {partnersLine}{nameCap}'s reviews stood out as a great fit.\n\n" +
-    'Which nights of the week do you usually have a few seats sitting empty?\n\n' +
-    '{repName}\n{repCell}';
+    'Which nights of the week do you usually have a few seats sitting empty?';
 
   function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function repEmail() {
     try {
       var keys = ['seated_cch_auth', 'seated_home_auth'];
@@ -2089,34 +2094,78 @@ window.setObjAud = setObjAud;
       members: c.members || 'thousands of', companies: c.companies || 'companies like Bank of America',
       biltClause: c.bilt ? ', Bilt residents in apartment buildings near you' : '',
       partnersLine: c.partnersLine || '',
-      repName: el('sme-repname').value.trim(), repCell: el('sme-repcell').value.trim()
+      repName: repEmail().name || '', repCell: ''
     };
   }
   window.smeRefresh = function() {
     var c = window.__smeCtx || {}, v = vals();
+    // The sign-off now comes from the rep's Gmail signature, so drop a name/cell ending from the template.
+    var tpl = (c.bodyTpl || DEFAULT_BODY).replace(/(\s*\{rep(Name|Cell)\})+\s*$/, '');
     el('sme-subject').value = fill(c.subjectTpl || DEFAULT_SUBJECT, v);
-    if (el('sme-body').dataset.edited !== '1') el('sme-body').value = fill(c.bodyTpl || DEFAULT_BODY, v).replace(/\n+$/, '');
-    try { localStorage.setItem('seated_sme_rep', JSON.stringify({ name: v.repName, cell: v.repCell })); } catch (e) {}
+    if (el('sme-body').dataset.edited !== '1') el('sme-body').value = fill(tpl, v).replace(/\s+$/, '');
   };
+
+  // ── Signature: read from the rep's Gmail settings, remembered on this computer for the preview ──
+  function cleanSig(html) {
+    try {
+      var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+      [].forEach.call(doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form'), function(n) { n.parentNode.removeChild(n); });
+      [].forEach.call(doc.querySelectorAll('*'), function(n) {
+        [].slice.call(n.attributes).forEach(function(a) { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); });
+      });
+      return doc.body.firstChild.innerHTML;
+    } catch (e) { return ''; }
+  }
+  function sigText(html) {
+    try {
+      var doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|tr|li)>/gi, '\n'), 'text/html');
+      return (doc.body.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    } catch (e) { return ''; }
+  }
+  function sigCached() {
+    try {
+      var c = JSON.parse(localStorage.getItem('seated_sme_sig') || 'null');
+      if (c && c.email && c.email === repEmail().email) return c.html || '';
+    } catch (e) {}
+    return '';
+  }
+  function showSig(html) {
+    el('sme-sig').innerHTML = html
+      ? '<div class="sme-sig-h">Your Gmail signature (added to the draft)</div>' + html
+      : 'Your Gmail signature gets added when you save. The first time, Google asks for permission to read it.';
+  }
+  function fetchSignature(tok) {
+    return fetch('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs', { headers: { Authorization: 'Bearer ' + tok } })
+      .then(function(res) { if (!res.ok) throw new Error('Gmail ' + res.status); return res.json(); })
+      .then(function(d) {
+        var list = (d && d.sendAs) || [], pick = null;
+        list.forEach(function(s) { if (s.isPrimary) pick = s; });
+        if (!pick) list.forEach(function(s) { if (s.isDefault) pick = pick || s; });
+        var html = cleanSig((pick || list[0] || {}).signature || '');
+        if (!sigText(html) && !/<img/i.test(html)) html = '';
+        try { localStorage.setItem('seated_sme_sig', JSON.stringify({ email: repEmail().email || '', html: html })); } catch (e) {}
+        return { html: html, err: '' };
+      })
+      .catch(function(e) { return { html: '', err: String(e.message || e) }; });
+  }
+
   window.openSendEmail = function() {
     if (!window.__smeCtx) { alert('Open a prospect first.'); return; }
-    var saved = {}; try { saved = JSON.parse(localStorage.getItem('seated_sme_rep') || '{}') || {}; } catch (e) {}
-    var prof = repEmail();
     if (window.__smeCtx.id !== el('sme-modal').dataset.acct) {       // new prospect: start clean
       el('sme-to').value = ''; el('sme-owner').value = ''; el('sme-body').dataset.edited = '';
       el('sme-modal').dataset.acct = window.__smeCtx.id;
     }
-    el('sme-repname').value = saved.name || prof.name || '';
-    el('sme-repcell').value = saved.cell || '';
     status('', '');
     smeRefresh();
+    showSig(sigCached());
     el('sme-modal').style.display = 'flex';
     el(el('sme-to').value ? 'sme-owner' : 'sme-to').focus();
   };
   window.closeSendEmail = function() { el('sme-modal').style.display = 'none'; };
   function status(msg, cls) { var s = el('sme-status'); s.innerHTML = msg; s.className = 'sme-status ' + (cls || ''); }
   window.smeCopy = function() {
-    var txt = el('sme-subject').value + '\n\n' + el('sme-body').value;
+    var sig = sigText(sigCached());
+    var txt = el('sme-subject').value + '\n\n' + el('sme-body').value.replace(/\s+$/, '') + (sig ? '\n\n' + sig : '');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
       function(){ status('Copied the subject and email.', 'ok'); },
       function(){ status('Could not copy. Select the text and copy it by hand.', 'err'); });
@@ -2124,15 +2173,18 @@ window.setObjAud = setObjAud;
 
   function b64utf8(str) { return btoa(unescape(encodeURIComponent(str))); }
   function b64url(str) { return b64utf8(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function mime(to, subject, body) {
+  function part(type, text) {
+    return ['Content-Type: ' + type + '; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '',
+            b64utf8(text).replace(/(.{76})/g, '$1\r\n')].join('\r\n');
+  }
+  function mime(to, subject, plain, html) {
+    var b = 'sme_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var lines = [];
     if (to) lines.push('To: ' + to);
     lines.push('Subject: =?UTF-8?B?' + b64utf8(subject) + '?=');
     lines.push('MIME-Version: 1.0');
-    lines.push('Content-Type: text/plain; charset="UTF-8"');
-    lines.push('Content-Transfer-Encoding: base64');
-    lines.push('');
-    lines.push(b64utf8(body.replace(/\r?\n/g, '\r\n')).replace(/(.{76})/g, '$1\r\n'));
+    lines.push('Content-Type: multipart/alternative; boundary="' + b + '"');
+    lines.push('', '--' + b, part('text/plain', plain.replace(/\r?\n/g, '\r\n')), '--' + b, part('text/html', html), '--' + b + '--', '');
     return lines.join('\r\n');
   }
   function getGmailToken() {
@@ -2167,16 +2219,26 @@ window.setObjAud = setObjAud;
     return out;
   }
   window.smeSaveDraft = function() {
-    var list = recipients(el('sme-to').value), to = list.join(', '), subject = el('sme-subject').value.trim(), body = el('sme-body').value;
+    var list = recipients(el('sme-to').value), to = list.join(', '), subject = el('sme-subject').value.trim(), body = el('sme-body').value.replace(/\s+$/, '');
     var bad = list.filter(function(a) { return !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(a); });
-    if (bad.length) { status('This email address doesn\u2019t look right: ' + bad[0].replace(/&/g,'&amp;').replace(/</g,'&lt;'), 'err'); el('sme-to').focus(); return; }
+    if (bad.length) { status('This email address doesn\u2019t look right: ' + esc(bad[0]), 'err'); el('sme-to').focus(); return; }
     if (/\[|\]/.test(body)) { status('Fill in the [bracketed] parts before saving.', 'err'); return; }
     var btn = el('sme-save'); btn.disabled = true; status('Saving to your Gmail drafts\u2026', '');
-    var prof = repEmail();
+    var prof = repEmail(), sig = { html: '', err: '' };
     getGmailToken().then(function(tok) {
-      return fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: { raw: b64url(mime(to, subject, body)) } })
+      return fetchSignature(tok).then(function(s) {
+        sig = s; showSig(s.html);
+        var plain = body, html = esc(body).replace(/\r?\n/g, '<br>');
+        if (s.html) {
+          plain += '\n\n' + sigText(s.html);
+          html += '<br><br><div class="gmail_signature" data-smartmail="gmail_signature">' + s.html + '</div>';
+        } else if (prof.name) {                      // no signature to use: sign with their name
+          plain += '\n\n' + prof.name; html += '<br><br>' + esc(prof.name);
+        }
+        return fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: { raw: b64url(mime(to, subject, plain, '<div dir="ltr">' + html + '</div>')) } })
+        });
       }).then(function(res) {
         if (res.status === 401) { gmailToken = null; }
         if (!res.ok) return res.text().then(function(t){ throw new Error('Gmail ' + res.status + ': ' + t.slice(0, 160)); });
@@ -2186,11 +2248,13 @@ window.setObjAud = setObjAud;
       var mid = d && d.message && d.message.id;
       var base = 'https://mail.google.com/mail/' + (prof.email ? '?authuser=' + encodeURIComponent(prof.email) : '');
       var link = base + '#drafts' + (mid ? '?compose=' + mid : '');
-      status('✓ Saved to your Gmail drafts' + (to ? ' (to ' + to.replace(/</g,'&lt;') + ')' : '') + '. <a href="' + link + '" target="_blank" rel="noopener">Open it in Gmail</a> to review and send.', 'ok');
+      var note = sig.html ? '' :
+        ' <b>Your Gmail signature wasn\u2019t added</b> (' + (sig.err ? 'couldn\u2019t read it: ' + esc(sig.err) : 'you don\u2019t have one set up in Gmail') + '), so it\u2019s signed with just your name.';
+      status('✓ Saved to your Gmail drafts' + (to ? ' (to ' + esc(to) + ')' : '') + '. <a href="' + link + '" target="_blank" rel="noopener">Open it in Gmail</a> to review and send.' + note, 'ok');
     }).catch(function(e) {
       if (window.console) console.warn('Send Me an Email: Gmail draft failed, opening compose instead', e);
       window.open(gmailCompose(to, subject, body), '_blank', 'noopener');
-      status('Couldn\u2019t save the draft directly (' + String(e.message || e).replace(/</g,'&lt;') + '), so I opened it in a Gmail compose window instead. Gmail keeps it in your drafts.', 'err');
+      status('Couldn\u2019t save the draft directly (' + esc(String(e.message || e)) + '), so I opened it in a Gmail compose window instead. Gmail keeps it in your drafts.', 'err');
     }).then(function() { btn.disabled = false; });
   };
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && el('sme-modal') && el('sme-modal').style.display === 'flex') closeSendEmail(); });
