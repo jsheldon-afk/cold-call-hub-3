@@ -220,6 +220,11 @@
   .status-partner { background:#E6F7EE; color:#0A5E36; }
   .status-churned { background:#FCEBEB; color:#A32D2D; }
   .status-other   { background:#F0F0F0; color:#555; }
+  .grp-page { grid-column:1/-1; max-width:760px; width:100%; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  .grp-page-note { font-size:12px; color:var(--muted); }
+  .grp-page-head { padding:16px 14px 12px; }
+  .grp-page-head h2 { font-size:18px; font-weight:700; color:var(--purple); }
+  .grp-page-head p { font-size:12px; color:var(--muted); margin-top:3px; }
   .grp-more { padding:7px 14px; font-size:11px; color:var(--muted); font-style:italic; }
 
   /* SCRIPT */
@@ -644,7 +649,7 @@ function armRefreshOnFirstClick() {
       accessToken = t;
       return networkLoad();
     }).then(function() {
-      reindex(); if (current) render(); else tryDeepLink();
+      reindex(); if (current) render(); else tryDeepLink(true);
       pill.remove();
     }).catch(function() {
       pill.textContent = 'Couldn’t refresh — click to try again';
@@ -668,12 +673,12 @@ function afterAuth(opts) {
   }
   return loadCache().then(function(hit) {
     if (hit) {
-      finishUI(); initApp();                              // instant from cache
+      finishUI(); initApp(!!opts.skipNetwork);            // instant from cache (final only if no refresh is coming)
       if (opts.skipNetwork) return;                       // no token yet — refreshed on first click
-      networkLoad().then(function() { reindex(); if (current) render(); else tryDeepLink(); }).catch(function(){}); // refresh in background + re-render open account (or retry a deep link that missed the stale cache)
+      networkLoad().then(function() { reindex(); if (current) render(); else tryDeepLink(true); }).catch(function(){ if (!current) tryDeepLink(true); }); // refresh in background + re-render open account (or retry a deep link that missed the stale cache)
       return;
     }
-    return networkLoad().then(function() { finishUI(); initApp(); });
+    return networkLoad().then(function() { finishUI(); initApp(true); });
   });
 }
 
@@ -1049,6 +1054,7 @@ function slugify(s) {
 var slugToIdx = {};
 var idxToSlug = [];
 var idToSlug = {};   // Full Account ID -> slug (for linking to sibling call sheets)
+var groupSlugToGids = {};  // slug of a parent group's name -> [Parent Group ID] (group records have no call sheet of their own; same-named groups share a slug)
 function buildSlugs() {
   slugToIdx = {}; idxToSlug = []; idToSlug = {};
   // Group rows by base slug, then resolve duplicate names deterministically by
@@ -1075,6 +1081,17 @@ function buildSlugs() {
       if (PROSPECTS[idx].id) idToSlug[PROSPECTS[idx].id] = slug;
     }
   }
+  // Parent groups: same slug rule on the group name. Groups that share a name share a slug.
+  groupSlugToGids = {};
+  var gids = Object.keys(GROUPS_BY_ID).sort();
+  for (var q = 0; q < gids.length; q++) {
+    var gb = slugify((GROUPS_BY_ID[gids[q]][0] || {}).group); if (!gb) continue;
+    (groupSlugToGids[gb] = groupSlugToGids[gb] || []).push(gids[q]);
+  }
+}
+// Group IDs for a link slug. A trailing "-2" style suffix (added to links when two accounts share a name) is ignored.
+function groupsForSlug(slug) {
+  return groupSlugToGids[slug] || groupSlugToGids[String(slug).replace(/-\d+$/, '')] || null;
 }
 
 function reindex() {
@@ -1088,30 +1105,32 @@ function reindex() {
   buildSlugs();
   buildCuisineList();
 }
-function initApp() {
+function initApp(finalData) {
   reindex();
   buildCuisineList();
   document.getElementById('export-csv-btn').style.display = 'inline-block';
   document.getElementById('manual-btn').style.display = 'inline-block';
-  tryDeepLink();
+  tryDeepLink(finalData);
 }
 
-// Resolve a ?a=<Salesforce Account Id> or ?r=<slug> deep link to a prospect.
-// Returns true if it selected one. Safe to re-run after a background data refresh.
-function tryDeepLink() {
+// Resolve a ?a=<Salesforce Account Id> or ?r=<slug> deep link to a prospect, or to a
+// parent group (which opens a list of its locations). Returns true if it showed one.
+// Safe to re-run after a background data refresh. finalData = the data is fresh, so a
+// link that still matches nothing gets a "not found" message instead of a blank page.
+function tryDeepLink(finalData) {
   // ?a=<Id> is the stable, SF-friendly form
   var amatch = window.location.search.match(/[?&]a=([^&]+)/);
-  if (amatch) {
-    var aid = decodeURIComponent(amatch[1]);
+  var aid = amatch ? decodeURIComponent(amatch[1]) : '';
+  var match = window.location.search.match(/[?&]r=([^&]+)/);
+  var slug = match ? decodeURIComponent(match[1]) : '';
+  if (aid) {
     var aslug = idToSlug[aid];
     if (aslug !== undefined && slugToIdx[aslug] !== undefined) { selectProspect(slugToIdx[aslug]); return true; }
   }
-  // ?r=<slug>
-  var match = window.location.search.match(/[?&]r=([^&]+)/);
-  if (match) {
-    var slug = decodeURIComponent(match[1]);
-    if (slugToIdx[slug] !== undefined) { selectProspect(slugToIdx[slug]); return true; }
-  }
+  if (slug && slugToIdx[slug] !== undefined) { selectProspect(slugToIdx[slug]); return true; }
+  if (aid && GROUPS_BY_ID[aid]) { showGroups([aid]); return true; }
+  if (slug && groupsForSlug(slug)) { showGroups(groupsForSlug(slug)); return true; }
+  if (finalData && (aid || slug)) showLinkNotFound();
   return false;
 }
 
@@ -1460,6 +1479,79 @@ function computeGroup(p) {
            revTotal: revAny ? revTotal : null };
 }
 
+// One location row in a group list (the group card on a call sheet, and the group page).
+function groupMemberRow(m, newTab) {
+  var cls = isPartnerStatus(m.status) ? 'status-partner' : (/churn/i.test(m.status) ? 'status-churned' : 'status-other');
+  var loc = [m.neighborhood, m.market].filter(Boolean).join(' · ');
+  var slug = idToSlug[m.id];
+  var hubLink = slug
+    ? '<a class="grp-link" href="?r=' + encodeURIComponent(slug) + '"' + (newTab ? ' target="_blank" rel="noopener"' : '') + '>Open call sheet ' + (newTab ? '↗' : '→') + '</a>'
+    : '<span class="grp-link-off">not in hub</span>';
+  var gq = encodeURIComponent(m.name + (m.market ? ' ' + m.market : ''));
+  var gzip = '<a class="grp-link" href="https://www.google.com/search?q=' + gq + '" target="_blank" rel="noopener">🔎 G/ZIP</a>';
+  var mrev = revOf(m.id), mclub = isClub(m.id);
+  var revTag = mrev != null ? '<div class="grp-rev' + (mclub ? ' club' : '') + '">' + (mclub ? '🏅 ' : '') + revInline(mrev) + '</div>' : '';
+  return '<div class="grp-sib"><div class="s-left"><div class="s-name">' + esc(m.name) + '</div>'
+    + (loc ? '<div class="s-sub">' + esc(loc) + '</div>' : '')
+    + '<div class="s-links">' + hubLink + ' <span class="s-dot">·</span> ' + gzip + '</div></div>'
+    + '<div class="s-right"><span class="status-badge ' + cls + '">' + esc(m.status || '—') + '</span>' + revTag + '</div></div>';
+}
+
+// A link to a parent group (a Salesforce group record, not a restaurant): list its
+// locations so the rep can open the call sheet for the one they are calling.
+// Takes a list because two groups can share a name; each gets its own card.
+function groupCardHtml(gid) {
+  var members = (GROUPS_BY_ID[gid] || []).slice();
+  if (!members.length) return '';
+  members.sort(function(a, b) {
+    var pa = isPartnerStatus(a.status) ? 0 : 1, pb = isPartnerStatus(b.status) ? 0 : 1;
+    if (pa !== pb) return pa - pb;                       // partners first
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+  var pc = members.filter(function(m) { return isPartnerStatus(m.status); }).length;
+  var revTotal = 0, revAny = false, mkts = [];
+  for (var i = 0; i < members.length; i++) {
+    var rv = revOf(members[i].id); if (rv != null) { revTotal += rv; revAny = true; }
+    if (members[i].market && mkts.indexOf(members[i].market) < 0) mkts.push(members[i].market);
+  }
+  var mktTxt = mkts.length ? ' · ' + (mkts.length > 2 ? mkts.length + ' markets' : mkts.join(' and ')) : '';
+  var partnerLine = pc > 0
+    ? '<div class="grp-partner" style="margin-bottom:8px">✅ ' + pc + ' location' + (pc > 1 ? 's' : '') + ' in this group already ' + (pc > 1 ? 'work' : 'works') + ' with Seated — lead with that.</div>'
+    : '';
+  var totalRow = revAny
+    ? '<div class="grp-total"><span><span class="rv-yr">Total Group Annual Revenue Prediction</span><span class="rv-mo">Total Group Monthly Revenue Prediction</span></span><b>' + revInline(revTotal) + '</b></div>'
+    : '';
+  return '<div class="card">'
+    + '<div class="grp-page-head"><h2>🏢 ' + esc(members[0].group || 'This group') + '</h2>'
+    + '<p>' + members.length + ' location' + (members.length > 1 ? 's' : '') + esc(mktTxt) + ' · pick one to open its call sheet</p></div>'
+    + partnerLine
+    + members.map(function(m) { return groupMemberRow(m, false); }).join('')
+    + totalRow
+    + '</div>';
+}
+function showGroups(gids) {
+  var cards = gids.map(groupCardHtml).filter(Boolean);
+  if (!cards.length) return;
+  var name = (GROUPS_BY_ID[gids[0]][0] || {}).group || 'group';
+  current = null;
+  dd.style.display = 'none';
+  input.value = '';
+  document.getElementById('mkt-label').textContent = '';
+  document.getElementById('search-hint').textContent = 'Showing group: ' + name;
+  document.getElementById('main').innerHTML = '<div class="grp-page">'
+    + (cards.length > 1 ? '<div class="grp-page-note">' + cards.length + ' groups share this name.</div>' : '')
+    + cards.join('') + '</div>';
+}
+
+// A ?r= / ?a= link that matches no restaurant or group in the hub.
+function showLinkNotFound() {
+  document.getElementById('main').innerHTML = '<div class="empty-state">'
+    + '<div class="e-icon">🔍</div>'
+    + '<h2>This link doesn’t match a restaurant in the hub</h2>'
+    + '<p>The account may be new, renamed, or missing an address. Search for it by name above.</p>'
+    + '</div>';
+}
+
 function render() {
   var p = current;
   if (!p) return;
@@ -1472,22 +1564,7 @@ function render() {
     var partnerLine = pc > 0
       ? '<div class="grp-partner">✅ ' + pc + ' location' + (pc > 1 ? 's' : '') + ' in this group already ' + (pc > 1 ? 'work' : 'works') + ' with Seated — lead with that.</div>'
       : '';
-    var sibHtml = gInfo.sibs.map(function(m) {
-      var cls = isPartnerStatus(m.status) ? 'status-partner' : (/churn/i.test(m.status) ? 'status-churned' : 'status-other');
-      var loc = [m.neighborhood, m.market].filter(Boolean).join(' · ');
-      var slug = idToSlug[m.id];
-      var hubLink = slug
-        ? '<a class="grp-link" href="?r=' + encodeURIComponent(slug) + '" target="_blank" rel="noopener">Open call sheet ↗</a>'
-        : '<span class="grp-link-off">not in hub</span>';
-      var gq = encodeURIComponent(m.name + (m.market ? ' ' + m.market : ''));
-      var gzip = '<a class="grp-link" href="https://www.google.com/search?q=' + gq + '" target="_blank" rel="noopener">🔎 G/ZIP</a>';
-      var mrev = revOf(m.id), mclub = isClub(m.id);
-      var revTag = mrev != null ? '<div class="grp-rev' + (mclub ? ' club' : '') + '">' + (mclub ? '🏅 ' : '') + revInline(mrev) + '</div>' : '';
-      return '<div class="grp-sib"><div class="s-left"><div class="s-name">' + esc(m.name) + '</div>'
-        + (loc ? '<div class="s-sub">' + esc(loc) + '</div>' : '')
-        + '<div class="s-links">' + hubLink + ' <span class="s-dot">·</span> ' + gzip + '</div></div>'
-        + '<div class="s-right"><span class="status-badge ' + cls + '">' + esc(m.status || '—') + '</span>' + revTag + '</div></div>';
-    }).join('');
+    var sibHtml = gInfo.sibs.map(function(m) { return groupMemberRow(m, true); }).join('');
     var totalRow = gInfo.revTotal != null
       ? '<div class="grp-total"><span><span class="rv-yr">Total Group Annual Revenue Prediction</span><span class="rv-mo">Total Group Monthly Revenue Prediction</span></span><b>' + revInline(gInfo.revTotal) + '</b></div>'
       : '';
