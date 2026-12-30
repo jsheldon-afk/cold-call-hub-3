@@ -2033,7 +2033,7 @@ window.setObjAud = setObjAud;
     <h2>📧 Send Me an Email</h2>
     <div class="sme-intro">For prospects who say "just send me some info." Fill in who it's going to, tweak anything you want, and it saves to <b>your Gmail drafts</b> so you can review and send from Gmail.</div>
     <div class="sme-row">
-      <div><label for="sme-to">Send to (email)</label><input id="sme-to" type="email" placeholder="owner@restaurant.com" autocomplete="off"></div>
+      <div><label for="sme-to">Send to (separate emails with commas)</label><input id="sme-to" type="text" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="owner@restaurant.com, gm@restaurant.com" autocomplete="off"></div>
       <div><label for="sme-owner">Owner first name</label><input id="sme-owner" type="text" placeholder="e.g. Maria" oninput="smeRefresh()"></div>
     </div>
     <div class="sme-row">
@@ -2157,9 +2157,19 @@ window.setObjAud = setObjAud;
     return 'https://mail.google.com/mail/?view=cm&fs=1' + (prof.email ? '&authuser=' + encodeURIComponent(prof.email) : '') +
       '&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   }
+  // One or more addresses, split by commas, semicolons, spaces or new lines.
+  // Also takes "Name <email>" as pasted from Gmail.
+  function recipients(raw) {
+    var out = [];
+    raw.replace(/[^,;<>]*<([^<>]*)>/g, ' $1 ').split(/[\s,;]+/).forEach(function(a) {
+      if (a && out.indexOf(a) === -1) out.push(a);
+    });
+    return out;
+  }
   window.smeSaveDraft = function() {
-    var to = el('sme-to').value.trim(), subject = el('sme-subject').value.trim(), body = el('sme-body').value;
-    if (to && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) { status('That email address doesn\u2019t look right.', 'err'); el('sme-to').focus(); return; }
+    var list = recipients(el('sme-to').value), to = list.join(', '), subject = el('sme-subject').value.trim(), body = el('sme-body').value;
+    var bad = list.filter(function(a) { return !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(a); });
+    if (bad.length) { status('This email address doesn\u2019t look right: ' + bad[0].replace(/&/g,'&amp;').replace(/</g,'&lt;'), 'err'); el('sme-to').focus(); return; }
     if (/\[|\]/.test(body)) { status('Fill in the [bracketed] parts before saving.', 'err'); return; }
     var btn = el('sme-save'); btn.disabled = true; status('Saving to your Gmail drafts\u2026', '');
     var prof = repEmail();
